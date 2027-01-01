@@ -1203,6 +1203,17 @@ Ask level: Strict
 - Revisit when: The job screen needs a different order or another reason to reconnect.
 - Check: The tests in internal/live and internal/server.
 
+### D113 Small details inside the sandbox code
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Building the sandbox, the link and the setup command to D86 to D92 settled small details that were not on a card; they were listed in pull request 9 and approved together.
+- Decision: The core listens on the address in JAMJAR_LISTEN_ADDRESS and refuses one that covers every network. One job may run 150 processes at once, of the sandbox's 512. Files a job makes are private to it, also in /tmp. Commands see only PATH, HOME (the job's folder) and LANG. Past 1 MB, output is thrown away but the command still finishes, so its exit code is true. Two commands of one job take turns. A command killed by a signal answers 128 plus the signal's number, and unreadable bytes become the replacement character. If a command's leftovers cannot be stopped, the job fails. Shared memory and message queues are closed off or freed when a command ends. The core waits 5 seconds to reach the helper, then fails the job with the reason. Setup makes the settings file readable by the owner alone, adds only missing lines, and stops if the key line is empty. The container check lists every failure in one run.
+- Options considered: Approve as listed (the plainest behaviour fitting the earlier answers; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: Two gaps remain: a job's folder has no size limit, so a job could fill the disk, and jobs can see each other's command lines.
+- Revisit when: Either gap matters in use, or a job needs more than 150 processes.
+- Check: The tests in internal/sandboxd and internal/sandbox, and the container check.
+
 ## Proposed
 
 ## Delegations
