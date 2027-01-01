@@ -9,6 +9,7 @@ import type { AddressInfo } from "node:net";
 interface Reply {
   pieces: string[];
   steps?: { command: string; description?: string }[];
+  webCalls?: { tool: string; arguments: Record<string, string> }[];
   before?: Promise<void>;
   beforeEnd?: Promise<void>;
 }
@@ -24,6 +25,9 @@ export interface StandIn {
   replies: Reply[];
   commands: Ran[];
   asked: unknown[];
+  verdicts: string[];
+  webAnswers: string[];
+  webCalls: unknown[];
   stop: () => Promise<void>;
 }
 
@@ -57,14 +61,23 @@ async function answerAsModel(response: ServerResponse, reply: Reply) {
     send({ role: "assistant", content: piece });
   }
   await reply.beforeEnd;
-  const steps = reply.steps ?? [];
+  const steps = [
+    ...(reply.steps ?? []).map((step) => ({
+      name: "run_command",
+      arguments: JSON.stringify(step),
+    })),
+    ...(reply.webCalls ?? []).map((call) => ({
+      name: call.tool,
+      arguments: JSON.stringify(call.arguments),
+    })),
+  ];
   if (steps.length > 0) {
     send({
       tool_calls: steps.map((step, index) => ({
         index,
         id: `call-${index}`,
         type: "function",
-        function: { name: "run_command", arguments: JSON.stringify(step) },
+        function: step,
       })),
     });
   }
@@ -81,13 +94,78 @@ async function answerAsSandbox(response: ServerResponse, ran: Ran) {
   response.end(`${JSON.stringify({ exit_code: ran.exitCode ?? 0 })}\n`);
 }
 
+const webTools = ["web_search", "read_page"].map((name) => ({
+  name,
+  description: name,
+  inputSchema: { type: "object", properties: {}, required: [] },
+}));
+
+interface WebRequest {
+  id?: number;
+  method: string;
+  params: { name: string; protocolVersion: string };
+}
+
+function answerAsWeb(
+  response: ServerResponse,
+  { id, method, params }: WebRequest,
+  webCalls: unknown[],
+  webAnswers: string[],
+) {
+  if (id === undefined) {
+    response.writeHead(202).end();
+    return;
+  }
+  const answer = () => {
+    switch (method) {
+      case "initialize":
+        return {
+          result: {
+            protocolVersion: params.protocolVersion,
+            capabilities: { tools: {} },
+            serverInfo: { name: "stand-in", version: "1" },
+          },
+        };
+      case "tools/list":
+        return { result: { tools: webTools } };
+      case "tools/call": {
+        webCalls.push(params);
+        const text = webAnswers.shift() ?? "";
+        return { result: { content: [{ type: "text", text }] } };
+      }
+    }
+    return { error: { code: -32601, message: `There is no ${method}.` } };
+  };
+  response.writeHead(200, { "Content-Type": "application/json" });
+  response.end(JSON.stringify({ jsonrpc: "2.0", id, ...answer() }));
+}
+
+export const checkerModel = "checker";
+
 export async function startStandIn(): Promise<StandIn> {
   const replies: Reply[] = [];
   const commands: Ran[] = [];
   const asked: unknown[] = [];
+  const verdicts: string[] = [];
+  const webAnswers: string[] = [];
+  const webCalls: unknown[] = [];
   const server = createServer((request, response) => {
     void (async () => {
+      if (request.method !== "POST") {
+        response.writeHead(405).end();
+        return;
+      }
       const body = await bodyOf(request);
+      if (request.url === "/") {
+        answerAsWeb(response, body as WebRequest, webCalls, webAnswers);
+        return;
+      }
+      if ((body as { model?: string }).model === checkerModel) {
+        await answerAsModel(response, {
+          pieces: [verdicts.shift() ?? "No verdict"],
+        });
+        return;
+      }
       if (request.url?.endsWith("/chat/completions")) {
         asked.push(body);
         const reply = replies.shift();
@@ -113,6 +191,9 @@ export async function startStandIn(): Promise<StandIn> {
     replies,
     commands,
     asked,
+    verdicts,
+    webAnswers,
+    webCalls,
     async stop() {
       server.closeAllConnections();
       server.close();

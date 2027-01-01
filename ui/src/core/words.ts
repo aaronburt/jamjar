@@ -1,4 +1,4 @@
-import type { JobStatus } from "./jobs";
+import type { Check, JobStatus } from "./jobs";
 
 const words: Record<JobStatus, string> = {
   queued: "Queued",
@@ -40,4 +40,46 @@ export function statusLine(
     year: ended.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
   return `${word} on ${day}`;
+}
+
+interface Request {
+  question: string;
+  call: string;
+  allow: string;
+}
+
+export function requestWords(check: Check): Request {
+  switch (check.tool) {
+    case "web_search":
+      return {
+        question: "Let this job search the web?",
+        call: `Web search · “${check.call}”`,
+        allow: "Allow this search",
+      };
+    case "read_page":
+      return {
+        question: "Let this job open a web page?",
+        call: `Web page · ${check.call}`,
+        allow: "Allow this page",
+      };
+  }
+  return {
+    question: "Let this job make this call?",
+    call: `${check.tool} · ${check.call}`,
+    allow: "Allow this call",
+  };
+}
+
+export function verdictLine(check: Check): string | undefined {
+  if (check.waiting) {
+    return undefined;
+  }
+  if (check.answer !== "") {
+    return check.answer === "allowed"
+      ? "You allowed this."
+      : "You denied this.";
+  }
+  return check.verdict === "allowed"
+    ? "Allowed by the safety check."
+    : "Refused by the safety check.";
 }

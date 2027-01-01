@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startStandIn, type StandIn } from "./stand-in";
+import { checkerModel, startStandIn, type StandIn } from "./stand-in";
 
 async function freePort(): Promise<number> {
   const server = createServer().listen(0, "127.0.0.1");
@@ -18,7 +18,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore(standIn: StandIn) {
+async function startCore(standIn: StandIn, checked: boolean) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
@@ -34,6 +34,7 @@ async function startCore(standIn: StandIn) {
       JAMJAR_TEST_DATABASE: join(folder, "jamjar.db"),
       JAMJAR_TEST_SANDBOX: standIn.address,
       JAMJAR_TEST_WEB: standIn.address,
+      JAMJAR_CLASSIFIER_MODEL: checked ? `vllm/${checkerModel}` : "",
       VLLM_URL: standIn.address,
     },
   });
@@ -68,6 +69,7 @@ async function startCore(standIn: StandIn) {
 
 export const test = base.extend<{
   standIn: StandIn;
+  checked: boolean;
   coreAddress: string;
   complaints: string[];
 }>({
@@ -77,8 +79,9 @@ export const test = base.extend<{
     await provide(standIn);
     await standIn.stop();
   },
-  coreAddress: async ({ standIn }, provide) => {
-    const core = await startCore(standIn);
+  checked: [true, { option: true }],
+  coreAddress: async ({ standIn, checked }, provide) => {
+    const core = await startCore(standIn, checked);
     await provide(core.address);
     await core.stop();
   },

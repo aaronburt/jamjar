@@ -26,6 +26,7 @@ test("each address has its screen and any other address has the not-found screen
   expect(screenAt("/nowhere")).toEqual({ name: "not-found" });
   expect(screenAt("//")).toEqual({ name: "not-found" });
   expect(screenAt("/jobs")).toEqual({ name: "jobs" });
+  expect(screenAt("/settings")).toEqual({ name: "settings" });
   expect(screenAt("/jobs/12")).toEqual({ name: "job", id: 12 });
   for (const path of [
     "/jobs/",

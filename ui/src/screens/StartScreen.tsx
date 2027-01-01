@@ -1,9 +1,10 @@
-import { useRef, useState, type Ref } from "react";
-import type { JobProblem, Jobs, JobsState } from "../core/jobs";
+import type { Ref } from "react";
+import type { JobProblem, Jobs, JobsState, Settings } from "../core/jobs";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { TextField } from "../parts/Field";
+import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
+import { ModelField } from "./ModelField";
 import { Page } from "./Shell";
 
 export function problemWords(problem: JobProblem): string {
@@ -16,6 +17,8 @@ export function problemWords(problem: JobProblem): string {
       return "JamJar could not accept that. Check it and try again.";
     case "job_already_ended":
       return "This job has already ended.";
+    case "check_not_waiting":
+      return "This call is no longer waiting for an answer.";
     case "unreachable":
       return "JamJar could not be reached. Check that it is running, then try again.";
     case "failed":
@@ -30,57 +33,13 @@ interface StartScreenProps {
   onStarted: (id: number) => void;
 }
 
-function ModelForm({
-  current,
-  onSave,
-}: {
-  current: string;
-  onSave: (model: string) => Promise<JobProblem | undefined>;
-}) {
-  const [model, setModel] = useState(current);
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
-  const save = async () => {
-    if (!/^[^/\s]+\/\S+$/.test(model)) {
-      setError(
-        "Write it as provider/model, such as anthropic/claude-sonnet-5-6.",
-      );
-      input.current?.focus();
-      return;
-    }
-    setBusy(true);
-    const problem = await onSave(model);
-    setBusy(false);
-    if (problem) {
-      setError(problemWords(problem));
-      input.current?.focus();
-    }
-  };
-
-  return (
-    <form
-      noValidate
-      className="flex flex-col items-start gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <TextField
-        label="Default model"
-        hint="Written as provider/model. Every new job runs on it."
-        value={model}
-        error={error}
-        inputRef={input}
-        onChange={setModel}
-      />
-      <Button type="submit" busy={busy}>
-        Save this model
-      </Button>
-    </form>
-  );
+function webAccess(settings: Settings): string {
+  if (settings.classifier_model === "") {
+    return "It cannot use the web, because the safety check has no model.";
+  }
+  return settings.web_access
+    ? "It can search the web and read pages, and each time the safety check looks first."
+    : "It cannot use the web, because you switched that off.";
 }
 
 export function StartScreen({
@@ -89,8 +48,8 @@ export function StartScreen({
   titleRef,
   onStarted,
 }: StartScreenProps) {
-  const [changing, setChanging] = useState(false);
-  const model = state.defaultModel;
+  const { settings } = state;
+  const model = settings?.default_model;
   return (
     <Page>
       <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
@@ -106,31 +65,33 @@ export function StartScreen({
           </Button>
         </>
       ) : null}
-      {model === "" || changing ? (
+      {model === "" ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            {model === ""
-              ? "First choose the model your jobs run on. Its provider has to be turned on in the settings file."
-              : "New jobs use this model. Jobs that exist keep theirs."}
+            First choose the model your jobs run on. Its provider has to be
+            turned on in the settings file.
           </p>
-          <ModelForm
-            current={model ?? ""}
+          <ModelField
+            current=""
+            hint="Written as provider/model. Every new job runs on it."
+            action="Save this model"
             onSave={async (chosen) => {
-              const outcome = await jobs.setDefaultModel(chosen);
-              if (!outcome.ok) {
-                return outcome.problem;
-              }
-              setChanging(false);
-              return undefined;
+              const outcome = await jobs.saveSettings({
+                default_model: chosen,
+              });
+              return outcome.ok ? undefined : problemWords(outcome.problem);
             }}
           />
         </>
       ) : null}
-      {model && !changing ? (
+      {settings && model ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            Say what you want done. JamJar works in its own sandbox, which has
-            no internet.
+            Say what you want done. JamJar works in its own sandbox.{" "}
+            {webAccess(settings)}{" "}
+            <Link to="/settings" className={textLink}>
+              Change this in Settings
+            </Link>
           </p>
           <MessageBox
             tall
@@ -146,15 +107,6 @@ export function StartScreen({
               return undefined;
             }}
           />
-          <div>
-            <Button
-              type="button"
-              kind="quiet"
-              onPress={() => setChanging(true)}
-            >
-              Change the model
-            </Button>
-          </div>
         </>
       ) : null}
     </Page>

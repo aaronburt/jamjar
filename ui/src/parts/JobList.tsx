@@ -46,7 +46,20 @@ export function JobList({ jobs, currentID }: JobListProps) {
   );
 }
 
-export function JobBar({ jobs, currentID }: JobListProps) {
+export const settingsLink =
+  "inline-flex min-h-control flex-none items-center rounded-sm text-ui underline underline-offset-4";
+
+interface JobBarProps extends JobListProps {
+  showSettings: boolean;
+  atSettings: boolean;
+}
+
+export function JobBar({
+  jobs,
+  currentID,
+  showSettings,
+  atSettings,
+}: JobBarProps) {
   const active = jobs.filter(
     (job) => !isEnded(job.status) && job.id !== currentID,
   );
@@ -81,6 +94,15 @@ export function JobBar({ jobs, currentID }: JobListProps) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {showSettings ? (
+        <Link
+          to="/settings"
+          current={atSettings}
+          className={`${settingsLink} ${atSettings ? "font-bold" : ""}`}
+        >
+          Settings
+        </Link>
       ) : null}
     </nav>
   );

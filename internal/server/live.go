@@ -48,8 +48,8 @@ func toLiveJSON(event live.Event) (liveJSON, error) {
 		message, err := toMessageJSON(*event.Message)
 		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobID, Message: &message}, err
 	case event.Check != nil:
-		check := toCheckJSON(*event.Check)
-		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobID, Check: &check}, nil
+		check, err := toCheckJSON(*event.Check)
+		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobID, Check: &check}, err
 	default:
 		return liveJSON{Type: liveTypeText, JobID: event.Text.JobID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
 	}

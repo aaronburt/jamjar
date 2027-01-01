@@ -7,6 +7,7 @@ import { JobList } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, startLink } from "./Shell";
+import { SettingsScreen } from "./SettingsScreen";
 import { StartScreen } from "./StartScreen";
 
 interface SignedInProps {
@@ -43,6 +44,8 @@ export function signedInTitle(screen: Screen, state: JobsState): string {
       return "Start a job";
     case "jobs":
       return "Jobs";
+    case "settings":
+      return "Settings";
     case "not-found":
       return "Nothing at this address";
     case "job": {
@@ -92,6 +95,34 @@ export function SignedIn({
               Start a job
             </Link>
             <JobList jobs={state.jobs} />
+          </Plain>
+        );
+      case "settings":
+        if (state.settings) {
+          return (
+            <SettingsScreen
+              settings={state.settings}
+              jobs={jobs}
+              titleRef={titleRef}
+            />
+          );
+        }
+        return (
+          <Plain title={title} titleRef={titleRef}>
+            {state.reading === "failed" ? (
+              <>
+                <Banner headline="JamJar could not read your settings.">
+                  Check that it is running, then try again.
+                </Banner>
+                <Button type="button" onPress={() => void jobs.load()}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <output className="text-body text-ink-muted">
+                Reading your settings.
+              </output>
+            )}
           </Plain>
         );
       case "job": {
@@ -156,11 +187,7 @@ export function SignedIn({
   };
 
   return (
-    <Shell
-      jobs={state.jobs}
-      currentID={openID}
-      atStart={screen.name === "start"}
-    >
+    <Shell jobs={state.jobs} currentID={openID} at={screen.name}>
       {body()}
     </Shell>
   );

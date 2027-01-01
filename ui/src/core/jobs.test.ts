@@ -4,9 +4,12 @@ import {
   conversation,
   createJobs,
   emptyJobs,
+  waitingCheck,
+  type Check,
   type Job,
   type JobsState,
   type Message,
+  type Settings,
 } from "./jobs";
 import { createStore } from "./store";
 
@@ -51,23 +54,45 @@ function jobsAnswering(
   return { calls, store, jobs, signedOut: () => signedOut };
 }
 
+const settings: Settings = {
+  default_model: "openai/test-model",
+  classifier_model: "openai/checker",
+  classifier_strictness: "balanced",
+  web_access: true,
+};
+
+function check(id: number, change: Partial<Check> = {}): Check {
+  return {
+    id,
+    message_id: 2,
+    step_id: "a",
+    tool: "web_search",
+    call: "shoes",
+    reason: "Find shoes",
+    verdict: "refused",
+    note: "Search for the weather.",
+    waiting: true,
+    answer: "",
+    created_at: "2027-01-01T12:00:00Z",
+    ...change,
+  };
+}
+
 const openJobOne = (...call: unknown[]) =>
   call[1] === "/api/jobs"
     ? { jobs: [job(1)] }
     : { job: job(1), messages: [message(1)] };
 
-test("loading reads the newest jobs and the default model", async () => {
+test("loading reads the newest jobs and the settings", async () => {
   const { jobs, store, calls } = jobsAnswering((_, address) =>
-    address === "/api/jobs"
-      ? { jobs: [job(2), job(1)] }
-      : { settings: { default_model: "openai/test-model" } },
+    address === "/api/jobs" ? { jobs: [job(2), job(1)] } : { settings },
   );
 
   await jobs.load();
 
   expect(calls.map((call) => call[1])).toEqual(["/api/jobs", "/api/settings"]);
   expect(store.get().jobs.map((each) => each.id)).toEqual([2, 1]);
-  expect(store.get().defaultModel).toBe("openai/test-model");
+  expect(store.get().settings).toEqual(settings);
 });
 
 test("opening a job reads it with its messages", async () => {
@@ -79,6 +104,7 @@ test("opening a job reads it with its messages", async () => {
     id: 1,
     reading: "ready",
     messages: [message(1)],
+    checks: [],
   });
   expect(store.get().jobs).toEqual([job(1)]);
 });
@@ -90,7 +116,12 @@ test("opening a job that does not exist says so", async () => {
 
   await jobs.open(7);
 
-  expect(store.get().open).toEqual({ id: 7, reading: "missing", messages: [] });
+  expect(store.get().open).toEqual({
+    id: 7,
+    reading: "missing",
+    messages: [],
+    checks: [],
+  });
 });
 
 test("a reading that ends after another job was opened is thrown away", async () => {
@@ -228,16 +259,18 @@ test("replying and stopping call the job's own addresses", async () => {
   ]);
 });
 
-test("the default model is saved and kept", async () => {
+test("a changed setting is sent alone and kept", async () => {
   const { jobs, store, calls } = jobsAnswering(() => ({
-    settings: { default_model: "openai/other" },
+    settings: { ...settings, default_model: "openai/other" },
   }));
 
-  expect(await jobs.setDefaultModel("openai/other")).toEqual({ ok: true });
+  expect(await jobs.saveSettings({ default_model: "openai/other" })).toEqual({
+    ok: true,
+  });
   expect(calls).toEqual([
     ["PUT", "/api/settings", { default_model: "openai/other" }],
   ]);
-  expect(store.get().defaultModel).toBe("openai/other");
+  expect(store.get().settings?.default_model).toBe("openai/other");
 });
 
 const step = (id: string, description = `Step ${id}`) => ({
@@ -262,6 +295,7 @@ test("a conversation joins an agent's messages and pairs each step with its resu
       message(5, { role: "agent", text: "Done." }),
       message(6),
     ],
+    [],
     job(1, { status: "done" }),
     undefined,
   );
@@ -296,6 +330,7 @@ test("a result belongs to the latest step of its name", () => {
       message(3, { role: "agent", steps: [step("a")] }),
       result(4, "a"),
     ],
+    [],
     job(1),
     undefined,
   );
@@ -313,7 +348,7 @@ test("in a working job the first step without a result is working and shows live
     result(2, "a"),
   ];
 
-  const turns = conversation(messages, job(1), {
+  const turns = conversation(messages, [], job(1), {
     source: "command",
     text: "half",
   });
@@ -329,6 +364,7 @@ test("in a working job the first step without a result is working and shows live
 test("in a job that is not working a step without a result did not finish", () => {
   const turns = conversation(
     [message(1, { role: "agent", steps: [step("a")] })],
+    [],
     job(1, { status: "stopped" }),
     undefined,
   );
@@ -340,8 +376,72 @@ test("in a job that is not working a step without a result did not finish", () =
 test("a reply being written shows in the agent's turn", () => {
   const live = { source: "reply" as const, text: "Let me" };
 
-  expect(conversation([message(1)], job(1), live)).toEqual([
+  expect(conversation([message(1)], [], job(1), live)).toEqual([
     { key: 1, who: "owner", text: "Message 1" },
     { key: "writing", who: "agent", parts: [], writing: "Let me" },
   ]);
+});
+
+test("a call that waits for the owner says so, with the steps after it next", () => {
+  const messages = [
+    message(2, { role: "agent", steps: [step("a"), step("b")] }),
+  ];
+  const states = (status: Job["status"], waiting: boolean) => {
+    const turns = conversation(
+      messages,
+      [check(1, { waiting })],
+      job(1, { status }),
+      undefined,
+    );
+    const steps = turns[0]?.who === "agent" ? turns[0].parts[0]?.steps : [];
+    return steps?.map((each) => [each.state, each.check?.id]);
+  };
+
+  expect(states("waiting", true)).toEqual([
+    ["waiting", 1],
+    ["next", undefined],
+  ]);
+  expect(states("running", false)).toEqual([
+    ["working", 1],
+    ["next", undefined],
+  ]);
+  expect(states("stopped", true)).toEqual([
+    ["unfinished", 1],
+    ["unfinished", undefined],
+  ]);
+});
+
+test("only a job that waits for the owner has a waiting call", () => {
+  const checks = [check(1, { waiting: false }), check(2)];
+
+  expect(waitingCheck(checks, job(1, { status: "waiting" }))?.id).toBe(2);
+  expect(waitingCheck(checks, job(1, { status: "stopped" }))).toBeUndefined();
+});
+
+test("a check heard live replaces the one that was read", async () => {
+  const { jobs, store } = jobsAnswering(() => ({
+    job: job(1),
+    messages: [message(1)],
+    checks: [check(1)],
+  }));
+  await jobs.open(1);
+
+  const answered = check(1, { waiting: false, answer: "allowed" });
+  jobs.hear({ type: "check", job_id: 1, check: answered });
+  jobs.hear({ type: "check", job_id: 2, check: check(9) });
+
+  expect(store.get().open?.checks).toEqual([answered]);
+});
+
+test("answering a call sends the answer to that call", async () => {
+  const { jobs, calls, store } = jobsAnswering(() => ({
+    job: job(1, { status: "queued" }),
+  }));
+
+  expect(await jobs.answer(check(3), 1, "denied")).toEqual({ ok: true });
+
+  expect(calls).toEqual([
+    ["POST", "/api/jobs/1/checks/3", { answer: "denied" }],
+  ]);
+  expect(store.get().jobs[0]?.status).toBe("queued");
 });

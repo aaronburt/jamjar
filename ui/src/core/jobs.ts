@@ -31,6 +31,27 @@ export interface Message {
   failed?: boolean;
 }
 
+export interface Check {
+  id: number;
+  message_id: number;
+  step_id: string;
+  tool: string;
+  call: string;
+  reason: string;
+  verdict: "allowed" | "refused" | "unclear";
+  note: string;
+  waiting: boolean;
+  answer: "" | "allowed" | "denied";
+  created_at: string;
+}
+
+export interface Settings {
+  default_model: string;
+  classifier_model: string;
+  classifier_strictness: "lenient" | "balanced" | "strict";
+  web_access: boolean;
+}
+
 export interface LiveText {
   source: "reply" | "command";
   text: string;
@@ -39,6 +60,7 @@ export interface LiveText {
 export type LiveEvent =
   | { type: "job"; job: Job }
   | { type: "message"; job_id: number; message: Message }
+  | { type: "check"; job_id: number; check: Check }
   | {
       type: "live";
       job_id: number;
@@ -51,12 +73,13 @@ export interface OpenJob {
   id: number;
   reading: "reading" | "ready" | "missing" | "failed";
   messages: Message[];
+  checks: Check[];
 }
 
 export interface JobsState {
   jobs: Job[];
   reading: "reading" | "ready" | "failed";
-  defaultModel?: string;
+  settings?: Settings;
   open?: OpenJob;
   live: Record<number, LiveText>;
   connectionLost: boolean;
@@ -74,6 +97,7 @@ export type JobProblem =
   | "provider_not_configured"
   | "invalid_request"
   | "job_already_ended"
+  | "check_not_waiting"
   | "failed"
   | "unreachable";
 
@@ -81,9 +105,7 @@ export type JobOutcome = { ok: true } | { ok: false; problem: JobProblem };
 export type StartOutcome =
   { ok: true; id: number } | { ok: false; problem: JobProblem };
 
-interface Settings {
-  settings: { default_model: string };
-}
+type SettingsChange = Partial<Omit<Settings, "classifier_model">>;
 
 export interface Jobs {
   load(): Promise<void>;
@@ -94,7 +116,12 @@ export interface Jobs {
   start(message: string): Promise<StartOutcome>;
   reply(id: number, message: string): Promise<JobOutcome>;
   stop(id: number): Promise<JobOutcome>;
-  setDefaultModel(model: string): Promise<JobOutcome>;
+  answer(
+    check: Check,
+    jobID: number,
+    answer: "allowed" | "denied",
+  ): Promise<JobOutcome>;
+  saveSettings(settings: SettingsChange): Promise<JobOutcome>;
   clear(): void;
 }
 
@@ -104,10 +131,8 @@ function withJob(jobs: Job[], job: Job): Job[] {
   );
 }
 
-function withMessages(messages: Message[], more: Message[]): Message[] {
-  const byID = new Map(
-    [...messages, ...more].map((message) => [message.id, message]),
-  );
+function merged<Row extends { id: number }>(rows: Row[], more: Row[]): Row[] {
+  const byID = new Map([...rows, ...more].map((row) => [row.id, row]));
   return [...byID.values()].toSorted((a, b) => a.id - b.id);
 }
 
@@ -126,6 +151,7 @@ function problemOf(error: unknown): JobProblem {
     case "provider_not_configured":
     case "invalid_request":
     case "job_already_ended":
+    case "check_not_waiting":
       return error.code;
   }
   return "failed";
@@ -198,12 +224,12 @@ export function createJobs(
         try {
           const [list, settings] = await Promise.all([
             call<{ jobs: Job[] }>("GET", "/api/jobs"),
-            call<Settings>("GET", "/api/settings"),
+            call<{ settings: Settings }>("GET", "/api/settings"),
           ]);
           keepRead(list.jobs);
           change({
             reading: "ready",
-            defaultModel: settings.settings.default_model,
+            settings: settings.settings,
           });
         } catch {
           change({ reading: "failed" });
@@ -213,31 +239,39 @@ export function createJobs(
       reading(async () => {
         const already = store.get().open;
         if (already?.id !== id) {
-          change({ open: { id, reading: "reading", messages: [] } });
+          change({
+            open: { id, reading: "reading", messages: [], checks: [] },
+          });
         }
-        const finish = (reached: OpenJob["reading"], read: Message[]) => {
+        const finish = (
+          reached: OpenJob["reading"],
+          read: Message[],
+          checks: Check[],
+        ) => {
           const open = store.get().open;
           if (open?.id === id) {
             change({
               open: {
                 id,
                 reading: reached,
-                messages: withMessages(read, open.messages),
+                messages: merged(read, open.messages),
+                checks: merged(checks, open.checks),
               },
             });
           }
         };
         try {
-          const answer = await call<{ job: Job; messages: Message[] }>(
-            "GET",
-            `/api/jobs/${id}`,
-          );
+          const answer = await call<{
+            job: Job;
+            messages: Message[];
+            checks?: Check[];
+          }>("GET", `/api/jobs/${id}`);
           keepRead([answer.job]);
-          finish("ready", answer.messages);
+          finish("ready", answer.messages, answer.checks ?? []);
         } catch (error) {
           const missing =
             error instanceof ApiError && error.code === "job_not_found";
-          finish(missing ? "missing" : "failed", []);
+          finish(missing ? "missing" : "failed", [], []);
         }
       }),
     leave: () => change({ open: undefined }),
@@ -256,7 +290,7 @@ export function createJobs(
               open?.id === event.job_id
                 ? {
                     ...open,
-                    messages: withMessages(open.messages, [event.message]),
+                    messages: merged(open.messages, [event.message]),
                   }
                 : open,
             live:
@@ -264,6 +298,15 @@ export function createJobs(
                 ? live
                 : without(live, event.job_id),
           });
+          return;
+        }
+        case "check": {
+          const { open } = store.get();
+          if (open?.id === event.job_id) {
+            change({
+              open: { ...open, checks: merged(open.checks, [event.check]) },
+            });
+          }
           return;
         }
         case "live": {
@@ -307,20 +350,32 @@ export function createJobs(
         );
         keepJob(job);
       }),
-    setDefaultModel: (model) =>
+    answer: (check, jobID, answer) =>
       attempt(async () => {
-        const answer = await call<Settings>("PUT", "/api/settings", {
-          default_model: model,
-        });
-        change({ defaultModel: answer.settings.default_model });
+        const { job } = await call<{ job: Job }>(
+          "POST",
+          `/api/jobs/${jobID}/checks/${check.id}`,
+          { answer },
+        );
+        keepJob(job);
+      }),
+    saveSettings: (settings) =>
+      attempt(async () => {
+        const answer = await call<{ settings: Settings }>(
+          "PUT",
+          "/api/settings",
+          settings,
+        );
+        change({ settings: answer.settings });
       }),
     clear: () => store.set(emptyJobs),
   };
 }
 
 export interface ShownStep extends Step {
-  state: "done" | "failed" | "working" | "next" | "unfinished";
+  state: "done" | "failed" | "working" | "waiting" | "next" | "unfinished";
   output?: string;
+  check?: Check;
 }
 
 export interface AgentPart {
@@ -338,8 +393,15 @@ export type Turn =
       writing?: string;
     };
 
+export function waitingCheck(checks: Check[], job: Job): Check | undefined {
+  return job.status === "waiting"
+    ? checks.find((check) => check.waiting)
+    : undefined;
+}
+
 export function conversation(
   messages: Message[],
+  checks: Check[],
   job: Job,
   live: LiveText | undefined,
 ): Turn[] {
@@ -368,6 +430,10 @@ export function conversation(
         const steps = (message.steps ?? []).map((step): ShownStep => ({
           ...step,
           state: "unfinished",
+          check: checks.find(
+            (check) =>
+              check.message_id === message.id && check.step_id === step.id,
+          ),
         }));
         shown.push(...steps);
         agentTurn(message.id).parts.push({
@@ -386,15 +452,20 @@ export function conversation(
       }
     }
   }
-  if (job.status !== "running") {
-    return turns;
-  }
   const lastTurn = turns[turns.length - 1];
   const latest = lastTurn?.who === "agent" ? lastTurn.parts.at(-1) : undefined;
   const open = latest?.steps.filter((step) => step.state === "unfinished");
+  const asking = waitingCheck(checks, job) !== undefined;
+  if (job.status !== "running" && !asking) {
+    return turns;
+  }
   open?.forEach((step, place) => {
-    step.state = place === 0 ? "working" : "next";
+    const first = asking ? "waiting" : "working";
+    step.state = place === 0 ? first : "next";
   });
+  if (asking) {
+    return turns;
+  }
   if (live?.source === "command" && open?.[0]) {
     open[0].output = live.text;
   }
