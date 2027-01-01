@@ -19,7 +19,7 @@ signedInTest(
     await expect(box).toBeVisible();
 
     const words = await page
-      .getByRole("heading", { name: "What should JamJar do?" })
+      .getByRole("heading", { name: "What should Jammy do?" })
       .evaluate((heading) => {
         const range = document.createRange();
         range.selectNodeContents(heading);
@@ -133,14 +133,26 @@ signedInTest(
     await name.press("Enter");
     await expect(page.getByText("Saved.")).toBeAttached();
     await expect(page).toHaveTitle("Appearance settings · Aunt Marmalade");
+    const agent = page.getByLabel("Agent’s name");
+    await expect(agent).toHaveAttribute("placeholder", "Jammy");
+    await agent.fill("Paddington");
+    await agent.press("Enter");
+    await expect(agent).toHaveValue("Paddington");
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get("/api/settings")).json()).settings
+            .agent_name,
+      )
+      .toBe("Paddington");
 
     await page.goto(chat);
     await expect(
-      page.getByRole("heading", { name: "Aunt Marmalade said" }),
+      page.getByRole("heading", { name: "Paddington said" }),
     ).toBeAttached();
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "What should Aunt Marmalade do?" }),
+      page.getByRole("heading", { name: "What should Paddington do?" }),
     ).toBeVisible();
     await page.goto(isMobile ? "/chats" : "/");
     await expect(
@@ -168,7 +180,7 @@ signedInTest(
     await expect(page.getByRole("main")).toContainText("Raised beds");
     await page.goto("/");
     const heading = page.getByRole("main").getByRole("heading");
-    await expect(heading).toHaveText("What should JamJar do?");
+    await expect(heading).toHaveText("What should Jammy do?");
 
     const suggested = "Hello, Sam. <b>Back</b> to the garden?";
     standIn.replies.push({ pieces: [JSON.stringify({ heading: suggested })] });
@@ -188,7 +200,7 @@ signedInTest(
     await expect(on).not.toBeChecked();
     await expect(page.getByText("Saved.")).toBeAttached();
     await page.goto("/");
-    await expect(heading).toHaveText("What should JamJar do?");
+    await expect(heading).toHaveText("What should Jammy do?");
     expect(complaints).toEqual([]);
   },
 );

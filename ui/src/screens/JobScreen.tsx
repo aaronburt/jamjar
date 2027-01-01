@@ -20,7 +20,7 @@ import {
   statusLine,
 } from "../core/words";
 import { Banner } from "../parts/Banner";
-import { useServiceName } from "../parts/ServiceName";
+import { useAgentName } from "../parts/AgentName";
 import { Dialog } from "../parts/Dialog";
 import { Conversation } from "../parts/Conversation";
 import { NoteRequestBlock } from "../parts/NoteRequestBlock";
@@ -105,7 +105,7 @@ export function JobScreen({
   titleRef,
   onDeleted,
 }: JobScreenProps) {
-  const name = useServiceName();
+  const name = useAgentName();
   const now = useNow();
   const [ending, setEnding] = useState<"stop" | "markDone">();
   const [endProblem, setEndProblem] = useState<{

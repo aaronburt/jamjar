@@ -202,7 +202,7 @@ interface FieldRowProps {
   children: ReactNode;
 }
 
-function FieldRow({ id, label, error, children }: FieldRowProps) {
+export function FieldRow({ id, label, error, children }: FieldRowProps) {
   return (
     <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
       <label htmlFor={id} className="flex-auto text-ui font-semibold text-ink">
@@ -225,7 +225,7 @@ interface BackButtonProps {
   onPress: () => void;
 }
 
-function BackButton({ to, onPress }: BackButtonProps) {
+export function BackButton({ to, onPress }: BackButtonProps) {
   return (
     <IconButton
       type="button"

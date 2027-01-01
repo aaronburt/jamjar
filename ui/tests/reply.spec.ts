@@ -44,7 +44,7 @@ signedInTest(
     ).toBeVisible();
     ending.open();
     await expect(
-      chat.getByRole("heading", { name: "JamJar said" }),
+      chat.getByRole("heading", { name: "Jammy said" }),
     ).toBeVisible();
     await expect(chat.getByRole("cell", { name: "£499" })).toBeVisible();
     await expect(

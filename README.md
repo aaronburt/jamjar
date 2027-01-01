@@ -57,7 +57,7 @@ Only OpenCode Go is checked against the real service. The others rest on Bifrost
 
 Most of JamJar's starting values and limits can be changed in Settings. The ones you rarely need are folded under More at the end of each section, and an arrow beside a changed value puts the starting one back. The limits that keep JamJar safe, such as chats never reaching your home network, can't be changed.
 
-You can give JamJar a name of its own in Settings, under Appearance. The page's title and the agent then use it.
+You can give JamJar and its agent names of their own in Settings, under Appearance. They start as JamJar and Jammy. The page's title uses the first, and chats use the second. The logo can be changed there too: pick a PNG, JPEG or WebP picture. Your browser shrinks it to fit 256 by 256 pixels before it is sent. The sign-in page always shows the jar.
 
 JamJar also asks for your name before your first chat. It shows beside Settings, where you can change it by pressing it, and it is sent to a chat's model with every call.
 

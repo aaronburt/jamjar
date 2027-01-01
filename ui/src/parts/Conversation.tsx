@@ -22,7 +22,7 @@ import {
   type Turn,
 } from "../core/jobs";
 import { FileName } from "./FileName";
-import { useServiceName } from "./ServiceName";
+import { useAgentName } from "./AgentName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Reply } from "./Reply";
 import { ReplyActions } from "./ReplyActions";
@@ -352,7 +352,7 @@ export function Conversation({
   onRegenerate,
   onShowReply,
 }: ConversationProps) {
-  const name = useServiceName();
+  const name = useAgentName();
   const [open, setOpen] = useState(false);
   const shown = turns.map((turn, place) =>
     turn.who === "owner" ? (

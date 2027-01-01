@@ -181,11 +181,11 @@ func TestTheAgentIsToldTheOwnersNameOnceItIsKnown(t *testing.T) {
 
 func TestTheAgentGoesByTheNameItsOwnerChose(t *testing.T) {
 	for own, told := range map[string]string{
-		"":             strings.Replace(StandingInstructions, "You are JamJar,", "You are Marmalade,", 1),
+		"":             strings.Replace(StandingInstructions, "You are Jammy,", "You are Marmalade,", 1),
 		"Be cheerful.": "Be cheerful. Your name is Marmalade.",
 	} {
 		w := newWebWorld(t, &fakeGate{})
-		require.NoError(t, w.store.SetSetting(t.Context(), ServiceNameSetting, "Marmalade", noon))
+		require.NoError(t, w.store.SetSetting(t.Context(), AgentNameSetting, "Marmalade", noon))
 		require.NoError(t, w.store.SetSetting(t.Context(), InstructionsSetting, own, noon))
 		w.start()
 		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true})

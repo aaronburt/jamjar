@@ -23,7 +23,7 @@ const (
 	MaxInstructions     = 4000
 	InstructionsSetting = "instructions"
 
-	StandingInstructions = "You are " + defaultServiceName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
+	StandingInstructions = "You are " + defaultAgentName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
 	cutOffNote        = "The model's reply was cut off at %s tokens."
@@ -33,7 +33,7 @@ const (
 	askingCommandNote = "Waiting for you to allow or deny a command."
 	askingSiteNote    = "Waiting for you to allow or deny a website."
 
-	serviceNameInstruction = " Your name is %s."
+	agentNameInstruction   = " Your name is %s."
 	ownerNameInstruction   = " The owner's name is %s."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
@@ -499,12 +499,12 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	if err != nil {
 		return "", err
 	}
-	called, _, err := r.store.Setting(ctx, ServiceNameSetting)
-	if err != nil {
-		return "", err
-	}
-	if called != "" && instructions != starting {
-		instructions += fmt.Sprintf(serviceNameInstruction, called)
+	if instructions != starting {
+		called, _, err := r.store.Setting(ctx, AgentNameSetting)
+		if err != nil {
+			return "", err
+		}
+		instructions += fmt.Sprintf(agentNameInstruction, cmp.Or(called, defaultAgentName))
 	}
 	name, _, err := r.store.Setting(ctx, OwnerNameSetting)
 	if err != nil {
@@ -540,14 +540,11 @@ type Settings interface {
 }
 
 func Instructions(ctx context.Context, settings Settings) (current, starting string, err error) {
-	starting = StandingInstructions
-	called, _, err := settings.Setting(ctx, ServiceNameSetting)
+	called, _, err := settings.Setting(ctx, AgentNameSetting)
 	if err != nil {
 		return "", "", err
 	}
-	if called != "" {
-		starting = strings.Replace(starting, defaultServiceName, called, 1)
-	}
+	starting = strings.Replace(StandingInstructions, defaultAgentName, cmp.Or(called, defaultAgentName), 1)
 	own, _, err := settings.Setting(ctx, InstructionsSetting)
 	if err != nil {
 		return "", "", err

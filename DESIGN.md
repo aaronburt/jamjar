@@ -27,7 +27,7 @@ The values behind the names used here (every colour, size and duration) live in 
 
 ## Words
 
-- Use the name the owner gave JamJar (`useServiceName`) where it is a title, a question or the speaker of a reply. Messages about the program itself, and the signed-out pages, say JamJar.
+- JamJar and its agent have a name each, and the owner can change both. Use JamJar's (`useServiceName`) above the chats and in the browser tab. Use the agent's (`useAgentName`) in a question, as the speaker of a reply and for anything the agent does in a chat. Messages about the program itself, and the signed-out pages, say JamJar.
 - A chat is a "chat". Never job, task, run, thread or session. Names in the code still say job.
 - The six statuses are always these words: Queued, Working, Waiting for you, Done, Failed, Stopped.
 - A button says what it does: "Start a chat", "Allow this search". Never "OK", "Submit" or "Confirm".
@@ -104,7 +104,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, Thinking, Thoughts, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Logo, LogoField, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, Thinking, Thoughts, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -136,6 +136,13 @@ Colours are roles. Use the role, never a value.
 - A switch shows the word On or Off beside its track. A chosen option of Segmented is bold as well as filled. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
 - Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks. With the safety check off the block is compact: the question, the call with its icon, Deny and Allow.
+
+## Logo
+
+- The logo is the jar with a face, drawn once in `ui/src/theme/logo.svg` with its own colours, the same in both themes. The browser tab uses the same file.
+- The owner can put a picture of their own in its place in Settings. It then shows in the bar above the chats and in the browser tab, fitted whole into the same square. An EntryCard always shows the jar.
+- It stands only beside or above JamJar's name: in the bar above the chats and over an EntryCard. Settings also shows it in its LogoField. It is hidden from screen readers there, because the name follows it.
+- It never moves, never shows a status and never stands for the agent in a chat.
 
 ## Icons
 

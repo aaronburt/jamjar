@@ -19,13 +19,21 @@ import {
 } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore, type Ref } from "react";
 import type { Devices, DevicesState } from "../core/devices";
-import type { Jobs, JobsState, Settings, SettingsChange } from "../core/jobs";
+import type {
+  JobOutcome,
+  Jobs,
+  JobsState,
+  Settings,
+  SettingsChange,
+} from "../core/jobs";
 import { settingsSections, type SettingsSection } from "../core/router";
 import type { Session } from "../core/session";
 import type { Theme, ThemeChoice } from "../core/theme";
+import { defaultAgentName, useAgentName } from "../parts/AgentName";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { NameField, TimeField } from "../parts/Field";
+import { LogoField } from "../parts/LogoField";
 import { Fold } from "../parts/Fold";
 import { IconToggles } from "../parts/IconToggles";
 import { IconLink } from "../parts/JobList";
@@ -36,7 +44,7 @@ import { Rows } from "../parts/Rows";
 import { SearchSelect } from "../parts/SearchSelect";
 import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
-import { defaultServiceName, useServiceName } from "../parts/ServiceName";
+import { defaultServiceName } from "../parts/ServiceName";
 import { Switch } from "../parts/Switch";
 import { useWide } from "../parts/useWide";
 import { internetLevels } from "./ChatControls";
@@ -289,6 +297,8 @@ function SectionBody({
         return (
           <Appearance
             settings={settings}
+            jobs={jobs}
+            onDone={setSaid}
             theme={theme}
             onSave={save}
             onSaveInPlace={saveInPlace}
@@ -571,6 +581,8 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
 
 interface AppearanceProps {
   settings: Settings;
+  jobs: Jobs;
+  onDone: (words: string) => void;
   theme: Theme;
   onSave: (change: SettingsChange) => void;
   onSaveInPlace: (change: SettingsChange) => Promise<string | undefined>;
@@ -578,15 +590,28 @@ interface AppearanceProps {
 
 function Appearance({
   settings,
+  jobs,
+  onDone,
   theme,
   onSave,
   onSaveInPlace,
 }: AppearanceProps) {
   const wide = useWide();
   const chosen = useSyncExternalStore(theme.subscribe, theme.get);
+  const afterLogo = (outcome: JobOutcome) => {
+    onDone(outcome.ok ? "Saved." : "");
+    return outcome.ok ? undefined : problemWords(outcome.problem);
+  };
   return (
     <>
       <Rows label="Appearance">
+        <li>
+          <LogoField
+            own={settings.logo}
+            onSave={(picture) => jobs.saveLogo(picture).then(afterLogo)}
+            onRemove={() => jobs.removeLogo().then(afterLogo)}
+          />
+        </li>
         <li>
           <NameField
             label="JamJar’s name"
@@ -595,6 +620,16 @@ function Appearance({
             most={30}
             capitals="words"
             onSave={(service_name) => onSaveInPlace({ service_name })}
+          />
+        </li>
+        <li>
+          <NameField
+            label="Agent’s name"
+            value={settings.agent_name}
+            example={defaultAgentName}
+            most={30}
+            capitals="words"
+            onSave={(agent_name) => onSaveInPlace({ agent_name })}
           />
         </li>
         <ListRow title="Theme" under>
@@ -638,7 +673,7 @@ const partsOfDay = [
 ] as const;
 
 function HomeHeading({ settings, onSave, onSaveInPlace }: ChatsProps) {
-  const name = useServiceName();
+  const name = useAgentName();
   return (
     <Section title="Home page heading">
       <Rows label="Home page heading">
