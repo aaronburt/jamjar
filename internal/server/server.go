@@ -27,6 +27,12 @@ type Store interface {
 	DeleteSession(ctx context.Context, idHash string) error
 	DeleteOtherSessions(ctx context.Context, keepIDHash string) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
+	CreateJob(ctx context.Context, title, firstMessage string, at time.Time) (store.Job, store.Message, error)
+	FindJob(ctx context.Context, id int64) (store.Job, bool, error)
+	ListJobs(ctx context.Context, beforeID int64, limit int) ([]store.Job, error)
+	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
+	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
+	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.StopOutcome, error)
 }
 
 type Config struct {
@@ -84,7 +90,12 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/session", s.postSession)
 	mux.HandleFunc("DELETE /api/session", s.deleteSession)
 	mux.HandleFunc("PUT /api/password", s.putPassword)
-	mux.HandleFunc("/api/", s.otherAPI)
+	mux.HandleFunc("POST /api/jobs", s.requireSession(s.postJob))
+	mux.HandleFunc("GET /api/jobs", s.requireSession(s.getJobs))
+	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
+	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
+	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
+	mux.HandleFunc("/api/", s.requireSession(s.notFound))
 	return s.refuseOtherWebsites(mux), nil
 }
 

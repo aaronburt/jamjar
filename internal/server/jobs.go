@@ -1,0 +1,197 @@
+package server
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/aaronburt/jamjar/internal/store"
+)
+
+const (
+	jobsPerPage    = 50
+	maxTitleLength = 80
+)
+
+type jobJSON struct {
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
+	Status    string `json:"status"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type messageJSON struct {
+	ID        int64  `json:"id"`
+	Role      string `json:"role"`
+	Text      string `json:"text"`
+	CreatedAt string `json:"created_at"`
+}
+
+type jobEnvelope struct {
+	Job      jobJSON       `json:"job"`
+	Message  *messageJSON  `json:"message,omitempty"`
+	Messages []messageJSON `json:"messages,omitempty"`
+}
+
+type jobListEnvelope struct {
+	Jobs []jobJSON `json:"jobs"`
+}
+
+func toJobJSON(job store.Job) jobJSON {
+	return jobJSON{
+		ID:        job.ID,
+		Title:     job.Title,
+		Status:    job.Status,
+		CreatedAt: job.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt: job.UpdatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func toMessageJSON(message store.Message) messageJSON {
+	return messageJSON{
+		ID:        message.ID,
+		Role:      message.Role,
+		Text:      message.Text,
+		CreatedAt: message.CreatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
+	text, ok := s.readMessage(w, r)
+	if !ok {
+		return
+	}
+	job, _, err := s.store.CreateJob(r.Context(), titleFrom(text), text, s.now())
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job)})
+}
+
+func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
+	var beforeID int64
+	if raw := r.URL.Query().Get("before"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed < 1 {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "before must be a job's id.")
+			return
+		}
+		beforeID = parsed
+	}
+	jobs, err := s.store.ListJobs(r.Context(), beforeID, jobsPerPage)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	list := jobListEnvelope{Jobs: make([]jobJSON, 0, len(jobs))}
+	for _, job := range jobs {
+		list.Jobs = append(list.Jobs, toJobJSON(job))
+	}
+	s.writeJSON(w, r, http.StatusOK, list)
+}
+
+func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
+	id, ok := jobID(r)
+	if !ok {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	job, found, err := s.store.FindJob(r.Context(), id)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if !found {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	messages, err := s.store.JobMessages(r.Context(), id)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
+	for _, message := range messages {
+		envelope.Messages = append(envelope.Messages, toMessageJSON(message))
+	}
+	s.writeJSON(w, r, http.StatusOK, envelope)
+}
+
+func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
+	id, ok := jobID(r)
+	if !ok {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	text, ok := s.readMessage(w, r)
+	if !ok {
+		return
+	}
+	job, message, found, err := s.store.AddOwnerMessage(r.Context(), id, text, s.now())
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if !found {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	added := toMessageJSON(message)
+	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job), Message: &added})
+}
+
+func (s *server) postJobStop(w http.ResponseWriter, r *http.Request) {
+	id, ok := jobID(r)
+	if !ok {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	job, outcome, err := s.store.StopJob(r.Context(), id, s.now())
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	switch outcome {
+	case store.JobMissing:
+		s.writeJobNotFound(w, r)
+	case store.AlreadyEnded:
+		s.writeError(w, r, http.StatusConflict, "job_already_ended", "This job has already ended.")
+	default:
+		s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
+	}
+}
+
+func (s *server) readMessage(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var request struct {
+		Message string `json:"message"`
+	}
+	if !s.readJSON(w, r, &request) {
+		return "", false
+	}
+	if strings.TrimSpace(request.Message) == "" {
+		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "The message is empty.")
+		return "", false
+	}
+	return request.Message, true
+}
+
+func (s *server) writeJobNotFound(w http.ResponseWriter, r *http.Request) {
+	s.writeError(w, r, http.StatusNotFound, "job_not_found", "There is no job with this id.")
+}
+
+func jobID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
+func titleFrom(message string) string {
+	firstLine, _, _ := strings.Cut(strings.TrimSpace(message), "\n")
+	title := []rune(strings.TrimSpace(firstLine))
+	if len(title) > maxTitleLength {
+		title = title[:maxTitleLength]
+	}
+	return string(title)
+}

@@ -126,16 +126,22 @@ func (s *server) putPassword(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, r, http.StatusOK, sessionStatus{PasswordSet: true, SignedIn: true})
 }
 
-func (s *server) otherAPI(w http.ResponseWriter, r *http.Request) {
-	_, signedIn, err := s.currentSession(r)
-	if err != nil {
-		s.writeInternalError(w, r, err)
-		return
+func (s *server) requireSession(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		_, signedIn, err := s.currentSession(r)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		if !signedIn {
+			s.writeError(w, r, http.StatusUnauthorized, "not_signed_in", notSignedInMessage)
+			return
+		}
+		next(w, r)
 	}
-	if !signedIn {
-		s.writeError(w, r, http.StatusUnauthorized, "not_signed_in", notSignedInMessage)
-		return
-	}
+}
+
+func (s *server) notFound(w http.ResponseWriter, r *http.Request) {
 	s.writeError(w, r, http.StatusNotFound, "not_found", "There is nothing at this address.")
 }
 

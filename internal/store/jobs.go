@@ -1,0 +1,269 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+)
+
+const (
+	StatusQueued  = "queued"
+	StatusRunning = "running"
+	StatusWaiting = "waiting"
+	StatusDone    = "done"
+	StatusFailed  = "failed"
+	StatusStopped = "stopped"
+
+	RoleOwner = "owner"
+	RoleAgent = "agent"
+	RoleTool  = "tool"
+)
+
+type Job struct {
+	ID        int64
+	Title     string
+	Status    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Message struct {
+	ID        int64
+	JobID     int64
+	Role      string
+	Text      string
+	CreatedAt time.Time
+}
+
+type StopOutcome int
+
+const (
+	Stopped StopOutcome = iota
+	AlreadyEnded
+	JobMissing
+)
+
+type queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func (s *Store) CreateJob(ctx context.Context, title, firstMessage string, at time.Time) (job Job, message Message, err error) {
+	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx,
+			"INSERT INTO jobs (title, status, created_at, updated_at) VALUES (?, ?, ?, ?)",
+			title, StatusQueued, formatTime(at), formatTime(at))
+		if err != nil {
+			return err
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return err
+		}
+		job = Job{ID: id, Title: title, Status: StatusQueued, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		message, err = insertOwnerMessage(ctx, tx, id, firstMessage, at)
+		return err
+	})
+	if err != nil {
+		return Job{}, Message{}, fmt.Errorf("create job: %w", err)
+	}
+	return job, message, nil
+}
+
+func (s *Store) FindJob(ctx context.Context, id int64) (Job, bool, error) {
+	job, found, err := findJob(ctx, s.db, id)
+	if err != nil {
+		return Job{}, false, fmt.Errorf("find job: %w", err)
+	}
+	return job, found, nil
+}
+
+func (s *Store) ListJobs(ctx context.Context, beforeID int64, limit int) ([]Job, error) {
+	query := "SELECT id, title, status, created_at, updated_at FROM jobs ORDER BY id DESC LIMIT ?"
+	args := []any{limit}
+	if beforeID > 0 {
+		query = "SELECT id, title, status, created_at, updated_at FROM jobs WHERE id < ? ORDER BY id DESC LIMIT ?"
+		args = []any{beforeID, limit}
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list jobs: %w", err)
+	}
+	defer rows.Close()
+
+	jobs := []Job{}
+	for rows.Next() {
+		job, err := scanJob(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("list jobs: %w", err)
+		}
+		jobs = append(jobs, job)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list jobs: %w", err)
+	}
+	return jobs, nil
+}
+
+func (s *Store) JobMessages(ctx context.Context, jobID int64) ([]Message, error) {
+	rows, err := s.db.QueryContext(ctx,
+		"SELECT id, role, content_text, created_at FROM messages WHERE job_id = ? ORDER BY id", jobID)
+	if err != nil {
+		return nil, fmt.Errorf("read job messages: %w", err)
+	}
+	defer rows.Close()
+
+	messages := []Message{}
+	for rows.Next() {
+		message := Message{JobID: jobID}
+		var createdAt string
+		if err := rows.Scan(&message.ID, &message.Role, &message.Text, &createdAt); err != nil {
+			return nil, fmt.Errorf("read job messages: %w", err)
+		}
+		if message.CreatedAt, err = time.Parse(time.RFC3339, createdAt); err != nil {
+			return nil, fmt.Errorf("read job messages: %w", err)
+		}
+		messages = append(messages, message)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read job messages: %w", err)
+	}
+	return messages, nil
+}
+
+func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (job Job, message Message, found bool, err error) {
+	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx,
+			`UPDATE jobs SET updated_at = ?,
+				status = CASE WHEN status IN (?, ?) THEN status ELSE ? END
+			WHERE id = ?`,
+			formatTime(at), StatusQueued, StatusRunning, StatusQueued, jobID)
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil || rows == 0 {
+			return err
+		}
+		found = true
+		if message, err = insertOwnerMessage(ctx, tx, jobID, text, at); err != nil {
+			return err
+		}
+		job, _, err = findJob(ctx, tx, jobID)
+		return err
+	})
+	if err != nil {
+		return Job{}, Message{}, false, fmt.Errorf("add owner message: %w", err)
+	}
+	return job, message, found, nil
+}
+
+func (s *Store) StopJob(ctx context.Context, jobID int64, at time.Time) (job Job, outcome StopOutcome, err error) {
+	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx,
+			"UPDATE jobs SET status = ?, updated_at = ? WHERE id = ? AND status IN (?, ?, ?)",
+			StatusStopped, formatTime(at), jobID, StatusQueued, StatusRunning, StatusWaiting)
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		var found bool
+		if job, found, err = findJob(ctx, tx, jobID); err != nil {
+			return err
+		}
+		switch {
+		case !found:
+			outcome = JobMissing
+		case rows == 0:
+			outcome = AlreadyEnded
+		default:
+			outcome = Stopped
+		}
+		return nil
+	})
+	if err != nil {
+		return Job{}, JobMissing, fmt.Errorf("stop job: %w", err)
+	}
+	return job, outcome, nil
+}
+
+func (s *Store) SetJobStatus(ctx context.Context, jobID int64, status string, at time.Time) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE jobs SET status = ?, updated_at = ? WHERE id = ?", status, formatTime(at), jobID)
+	if err != nil {
+		return fmt.Errorf("set job status: %w", err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("set job status: %w", err)
+	}
+	if rows != 1 {
+		return fmt.Errorf("set job status: no job %d", jobID)
+	}
+	return nil
+}
+
+func (s *Store) inTransaction(ctx context.Context, work func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := work(tx); err != nil {
+		return errors.Join(err, tx.Rollback())
+	}
+	return tx.Commit()
+}
+
+func insertOwnerMessage(ctx context.Context, tx *sql.Tx, jobID int64, text string, at time.Time) (Message, error) {
+	content, err := json.Marshal(map[string]string{"text": text})
+	if err != nil {
+		return Message{}, err
+	}
+	result, err := tx.ExecContext(ctx,
+		"INSERT INTO messages (job_id, role, content_text, content_json, created_at) VALUES (?, ?, ?, ?, ?)",
+		jobID, RoleOwner, text, string(content), formatTime(at))
+	if err != nil {
+		return Message{}, err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return Message{}, err
+	}
+	return Message{ID: id, JobID: jobID, Role: RoleOwner, Text: text, CreatedAt: storedTime(at)}, nil
+}
+
+func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
+	job, err := scanJob(db.QueryRowContext(ctx,
+		"SELECT id, title, status, created_at, updated_at FROM jobs WHERE id = ?", id).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
+	return job, true, nil
+}
+
+func scanJob(scan func(dest ...any) error) (Job, error) {
+	var job Job
+	var createdAt, updatedAt string
+	if err := scan(&job.ID, &job.Title, &job.Status, &createdAt, &updatedAt); err != nil {
+		return Job{}, err
+	}
+	var err error
+	if job.CreatedAt, err = time.Parse(time.RFC3339, createdAt); err != nil {
+		return Job{}, err
+	}
+	if job.UpdatedAt, err = time.Parse(time.RFC3339, updatedAt); err != nil {
+		return Job{}, err
+	}
+	return job, nil
+}
+
+func storedTime(at time.Time) time.Time {
+	return at.UTC().Truncate(time.Second)
+}

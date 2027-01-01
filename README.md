@@ -2,7 +2,7 @@
 
 A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, a health address and password sign-in. There is no page yet.
+So far this is the core program with its database, a health address, password sign-in and job records. There is no page yet, and nothing runs a job yet: a new job stays queued.
 
 ## Run
 
