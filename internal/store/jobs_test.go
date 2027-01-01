@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -11,6 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const versionSeven = `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`
 
 func newJob(t *testing.T, s *Store, title string) Job {
 	t.Helper()
@@ -26,8 +31,8 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	job, message, err := s.CreateJob(ctx, "Sort the photos", "openai/test-model", "Sort the photos\nby year", noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
-	assert.Equal(t, Message{ID: 1, JobID: 1, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
+	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Message{ID: 1, JobID: 1, JobPublicID: job.PublicID, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)
 	assert.True(t, ok)
@@ -51,6 +56,89 @@ func TestJobIDsCountUpAndAreNeverReused(t *testing.T) {
 	assert.Equal(t, int64(3), third.ID)
 }
 
+func TestChatsCreatedAtOnceGetDifferentRandomIDs(t *testing.T) {
+	s, _ := openTemp(t)
+	const together = 20
+	created := make(chan Job, together)
+	start := make(chan struct{})
+	var all sync.WaitGroup
+	for range together {
+		all.Go(func() {
+			<-start
+			job, _, err := s.CreateJob(context.Background(), "at once", "openai/test-model", "hello", noon)
+			assert.NoError(t, err)
+			created <- job
+		})
+	}
+	close(start)
+	all.Wait()
+	close(created)
+
+	seen := map[string]bool{}
+	for job := range created {
+		assert.Regexp(t, versionSeven, job.PublicID)
+		seen[job.PublicID] = true
+		found, ok, err := s.FindJobByPublicID(context.Background(), job.PublicID)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.Equal(t, job, found)
+	}
+	assert.Len(t, seen, together)
+}
+
+func TestAJobIsNotFoundByItsPrivateNumber(t *testing.T) {
+	s, _ := openTemp(t)
+	newJob(t, s, "one")
+
+	_, ok, err := s.FindJobByPublicID(context.Background(), "1")
+
+	require.NoError(t, err)
+	assert.False(t, ok)
+}
+
+func TestJobsFromBeforeRandomIDsGetOneThatSortsByWhenTheyWereCreated(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "jamjar.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	ctx := context.Background()
+	created := storedTime(time.Now().Add(-time.Hour))
+	earlier := fstest.MapFS{}
+	for _, name := range shippedMigrations[:9] {
+		body, err := migrationFiles.ReadFile("migrations/" + name)
+		require.NoError(t, err)
+		earlier["migrations/"+name] = &fstest.MapFile{Data: body}
+	}
+	require.NoError(t, migrate(ctx, db, earlier))
+	for _, title := range []string{"one", "two", "three"} {
+		_, err := db.Exec("INSERT INTO jobs (title, status, created_at, updated_at) VALUES (?, 'done', ?, ?)", title, formatTime(created), formatTime(created))
+		require.NoError(t, err)
+	}
+	_, err = db.Exec("INSERT INTO messages (job_id, role, content_text, content_json, created_at) VALUES (2, 'owner', 'hello', '{}', ?)", formatTime(created))
+	require.NoError(t, err)
+
+	require.NoError(t, migrate(ctx, db, migrationFiles))
+
+	s := &Store{db: db}
+	newest := newJob(t, s, "four")
+	listed, err := s.ListJobs(ctx, "", 10)
+	require.NoError(t, err)
+	require.Len(t, listed, 4)
+	assert.Equal(t, newest, listed[0])
+	for place, title := range []string{"three", "two", "one"} {
+		job := listed[place+1]
+		assert.Equal(t, title, job.Title)
+		assert.Equal(t, int64(3-place), job.ID)
+		assert.Regexp(t, versionSeven, job.PublicID)
+		milliseconds, err := strconv.ParseInt(strings.ReplaceAll(job.PublicID[:13], "-", ""), 16, 64)
+		require.NoError(t, err)
+		assert.Equal(t, created.UnixMilli(), milliseconds)
+	}
+	messages, err := s.JobMessages(ctx, 2)
+	require.NoError(t, err)
+	require.Len(t, messages, 1)
+	assert.Equal(t, listed[2].PublicID, messages[0].JobPublicID)
+}
+
 func TestEachNewJobTakesTheJamColourAfterTheNewestJobs(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
@@ -61,7 +149,7 @@ func TestEachNewJobTakesTheJamColourAfterTheNewestJobs(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"raspberry", "apricot", "greengage", "blackcurrant", "blueberry", "raspberry", "apricot"}, jams)
-	listed, err := s.ListJobs(ctx, 0, 3)
+	listed, err := s.ListJobs(ctx, "", 3)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"apricot", "raspberry", "blueberry"}, []string{listed[0].Jam, listed[1].Jam, listed[2].Jam})
 }
@@ -142,9 +230,9 @@ func TestListJobsIsNewestFirstInPages(t *testing.T) {
 		newJob(t, s, title)
 	}
 
-	firstPage, err := s.ListJobs(ctx, 0, 2)
+	firstPage, err := s.ListJobs(ctx, "", 2)
 	require.NoError(t, err)
-	secondPage, err := s.ListJobs(ctx, firstPage[1].ID, 2)
+	secondPage, err := s.ListJobs(ctx, firstPage[1].PublicID, 2)
 	require.NoError(t, err)
 
 	assert.Equal(t, []int64{5, 4}, []int64{firstPage[0].ID, firstPage[1].ID})
@@ -172,7 +260,7 @@ func TestAddOwnerMessageQueuesAJobThatWasNotMoving(t *testing.T) {
 		assert.True(t, found, before)
 		assert.Equal(t, after, updated.Status, before)
 		assert.Equal(t, later, updated.UpdatedAt, before)
-		assert.Equal(t, Message{ID: 2, JobID: job.ID, Role: RoleOwner, Text: "and another thing", Content: `{"text":"and another thing"}`, CreatedAt: later}, message, before)
+		assert.Equal(t, Message{ID: 2, JobID: job.ID, JobPublicID: job.PublicID, Role: RoleOwner, Text: "and another thing", Content: `{"text":"and another thing"}`, CreatedAt: later}, message, before)
 	}
 }
 

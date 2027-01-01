@@ -16,26 +16,27 @@ const (
 	AnswerAllowed = "allowed"
 	AnswerDenied  = "denied"
 
-	checkColumns = "id, job_id, message_id, call_id, server, tool, arguments, reason, verdict, note, pending, answer, started, created_at"
+	checkColumns = "id, job_id, " + jobPublicID + ", message_id, call_id, server, tool, arguments, reason, verdict, note, pending, answer, started, created_at"
 )
 
 var ErrCheckNotWaiting = errors.New("the call is not waiting for an answer")
 
 type Check struct {
-	ID        int64
-	JobID     int64
-	MessageID int64
-	CallID    string
-	Server    string
-	Tool      string
-	Arguments string
-	Reason    string
-	Verdict   string
-	Note      string
-	Pending   bool
-	Answer    string
-	Started   bool
-	CreatedAt time.Time
+	ID          int64
+	JobID       int64
+	JobPublicID string
+	MessageID   int64
+	CallID      string
+	Server      string
+	Tool        string
+	Arguments   string
+	Reason      string
+	Verdict     string
+	Note        string
+	Pending     bool
+	Answer      string
+	Started     bool
+	CreatedAt   time.Time
 }
 
 func (s *Store) AddCheck(ctx context.Context, check Check, at time.Time) (Check, error) {
@@ -126,7 +127,7 @@ func denyPendingChecks(ctx context.Context, db execer, jobID int64) error {
 func scanCheck(scan func(dest ...any) error) (Check, error) {
 	var check Check
 	var createdAt string
-	if err := scan(&check.ID, &check.JobID, &check.MessageID, &check.CallID, &check.Server, &check.Tool, &check.Arguments, &check.Reason,
+	if err := scan(&check.ID, &check.JobID, &check.JobPublicID, &check.MessageID, &check.CallID, &check.Server, &check.Tool, &check.Arguments, &check.Reason,
 		&check.Verdict, &check.Note, &check.Pending, &check.Answer, &check.Started, &createdAt); err != nil {
 		return Check{}, err
 	}

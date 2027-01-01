@@ -845,10 +845,9 @@ func TestEveryModelCallOfAJobCarriesThatJobsSessionName(t *testing.T) {
 
 	requests := w.model.seen()
 	require.Len(t, requests, 4)
-	assert.Equal(t, "jamjar-job-1", requests[0].Session)
-	assert.Equal(t, "jamjar-job-1", requests[1].Session)
-	assert.Equal(t, "jamjar-job-2", requests[2].Session)
-	assert.Equal(t, "jamjar-job-2", requests[3].Session)
-	assert.EqualValues(t, 1, first.ID)
-	assert.EqualValues(t, 2, second.ID)
+	assert.Equal(t, first.PublicID, requests[0].Session)
+	assert.Equal(t, first.PublicID, requests[1].Session)
+	assert.Equal(t, second.PublicID, requests[2].Session)
+	assert.Equal(t, second.PublicID, requests[3].Session)
+	assert.NotEqual(t, first.PublicID, second.PublicID)
 }

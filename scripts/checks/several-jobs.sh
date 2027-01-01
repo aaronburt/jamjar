@@ -1,5 +1,5 @@
 statuses() {
-  api GET /jobs | jq --raw-output '[.jobs[] | select(.id | IN($ARGS.positional[]))] | sort_by(.id) | map(.status) | join(" ")' --jsonargs "$@"
+  api GET /jobs | jq --raw-output '[.jobs[] | select(.id | IN($ARGS.positional[]))] | sort_by(.id) | map(.status) | join(" ")' --args "$@"
 }
 
 eventually() {
@@ -38,7 +38,7 @@ run_several_jobs() {
   wait_for_job "$first"
   same "the redirected job finishes" "done" "$(jq --raw-output "$how_it_ended" <<<"$job")"
   same "the message changed its next step" $'changed\nno plan.txt\n{"exit_code":0}' \
-    "$(as_job "$first" 'cat change.txt; if [ -e plan.txt ]; then echo plan.txt is there; else echo no plan.txt; fi')"
+    "$(as_job "$(private_number "$first")" 'cat change.txt; if [ -e plan.txt ]; then echo plan.txt is there; else echo no plan.txt; fi')"
   api POST "/jobs/$third/done" >/dev/null
   api POST "/jobs/$fourth/done" >/dev/null
 

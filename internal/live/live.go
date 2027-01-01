@@ -26,10 +26,10 @@ type Event struct {
 }
 
 type Text struct {
-	JobID  int64
-	Source string
-	Text   string
-	Start  bool
+	JobPublicID string
+	Source      string
+	Text        string
+	Start       bool
 }
 
 type JobFinder interface {
@@ -54,10 +54,11 @@ type Page struct {
 }
 
 type Run struct {
-	hub    *Hub
-	jobID  int64
-	source string
-	text   strings.Builder
+	hub         *Hub
+	jobID       int64
+	jobPublicID string
+	source      string
+	text        strings.Builder
 }
 
 func NewHub(jobs JobFinder, logger *slog.Logger) *Hub {
@@ -76,7 +77,7 @@ func (h *Hub) Join(cut func()) *Page {
 	h.pages[page] = struct{}{}
 	for _, jobID := range slices.Sorted(maps.Keys(h.runs)) {
 		if run := h.runs[jobID]; run.text.Len() > 0 {
-			h.send(page, Event{Text: &Text{JobID: jobID, Source: run.source, Text: run.text.String(), Start: true}})
+			h.send(page, Event{Text: &Text{JobPublicID: run.jobPublicID, Source: run.source, Text: run.text.String(), Start: true}})
 		}
 	}
 	return page
@@ -124,11 +125,11 @@ func (h *Hub) CheckSaved(check store.Check) {
 	h.sendAll(Event{Check: &check})
 }
 
-func (h *Hub) Follow(jobID int64) *Run {
+func (h *Hub) Follow(job store.Job) *Run {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	run := &Run{hub: h, jobID: jobID}
-	h.runs[jobID] = run
+	run := &Run{hub: h, jobID: job.ID, jobPublicID: job.PublicID}
+	h.runs[job.ID] = run
 	return run
 }
 
@@ -147,7 +148,7 @@ func (r *Run) Write(text string) {
 	}
 	start := r.text.Len() == 0
 	r.text.WriteString(text)
-	r.hub.sendAll(Event{Text: &Text{JobID: r.jobID, Source: r.source, Text: text, Start: start}})
+	r.hub.sendAll(Event{Text: &Text{JobPublicID: r.jobPublicID, Source: r.source, Text: text, Start: start}})
 }
 
 func (r *Run) End() {

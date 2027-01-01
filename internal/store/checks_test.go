@@ -32,7 +32,7 @@ func TestAChecksWholeRecordIsReadBack(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []Check{{
-		ID: 1, JobID: job.ID, MessageID: check.MessageID, CallID: "c1", Server: "web", Tool: "web_search",
+		ID: 1, JobID: job.ID, JobPublicID: job.PublicID, MessageID: check.MessageID, CallID: "c1", Server: "web", Tool: "web_search",
 		Arguments: `{"words":"shoes"}`, Reason: "Find shoes", Verdict: VerdictRefused, Note: "Search for the weather.", Pending: true, CreatedAt: noon,
 	}}, checks)
 }

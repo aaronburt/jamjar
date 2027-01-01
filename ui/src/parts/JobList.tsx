@@ -9,7 +9,7 @@ import { useNow } from "./useNow";
 
 interface JobListProps {
   jobs: Job[];
-  currentID?: number;
+  currentID?: string;
   onOlder?: () => Promise<string | undefined>;
 }
 
@@ -83,7 +83,7 @@ export const settingsLink =
 
 interface JobBarProps {
   jobs: Job[];
-  currentID?: number;
+  currentID?: string;
   showSettings: boolean;
   atSettings: boolean;
 }

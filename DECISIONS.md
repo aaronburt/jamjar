@@ -697,17 +697,6 @@ Ask level: Strict
 - Revisit when: Tool activity needs to be searched or counted across jobs.
 - Check: none yet; the jobs tests will cover it.
 
-### D66 Jobs are numbered by counting
-- Date: 2027-01-01
-- Decided by: user
-- Area: data
-- Context: A job's id appears in its web address and will name its sandbox user and folder (D2). Everything sits behind sign-in, so an id need not be secret. Jammy uses 16 random hexadecimal characters.
-- Decision: A job's id is a counting number: 1, 2, 3 and so on.
-- Options considered: Counting numbers (readable in addresses, logs and folder names; ids would clash if two databases were merged). Random ids, as Jammy (cannot be guessed or clash; unreadable, no order). Time-ordered ids, UUID version 7 (never clash, sort by time; too long for a Linux user name). Changing the form later rewrites every stored job and message and renames sandbox folders.
-- Consequences: A job's sandbox user can be named after its number. Ids show how many jobs exist and cannot be merged across installs.
-- Revisit when: Jobs ever need to move between installs.
-- Check: none yet; the jobs tests will cover it.
-
 ### D67 Job tables, addresses and answers
 - Date: 2027-01-01
 - Decided by: user
@@ -1685,6 +1674,17 @@ Ask level: Strict
 - Revisit when: The two words cause a mistake, or the API gets other users.
 - Check: ui/src/core/router.test.ts and the browser tests.
 
+### D158 Each chat has a random ID
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner said "I want random chat IDs instead of counting", so that two clients can never talk to the same chat by mistake. Counting (D66) was safe for chats made at once, but restoring an older backup could reuse a number.
+- Decision: A chat's ID is a UUID version 7, made by Go's own uuid package. The page's addresses, the API, the live channel and the session name sent to model providers use it, and the chat list is ordered by it. A private counting number stays in the database, the sandbox (D90) and JamJar's logs, and is never shown. Chats from before get an ID at the next start and keep their messages and files. Old addresses such as /chats/1 say "There is no chat at this address." The heading shows only the model, and a chat that is still loading is titled "Chat".
+- Options considered: UUID version 7 (standard; sorts by time; shows when a chat was made). UUID version 4 (fully random; no useful order). A short code (shortest address; JamJar's own format). In the heading: only the model, the start time and model, or a piece of the ID.
+- Consequences: Matching a log line to a chat needs a look in the database. This changes the addresses in D121 and D157, the heading in D117, and the session name in x-opencode-session, which loses its jamjar-job- start.
+- Revisit when: A private number has to leave the core or the sandbox.
+- Check: internal/store, internal/server, ui/src/core/router.test.ts and the browser tests.
+
 ## Proposed
 
 ## Delegations
@@ -1695,5 +1695,6 @@ Ask level: Strict
 ## Superseded
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
 - D24 Secrets live in the settings file only. Replaced by D147, 2027-01-01.
+- D66 Jobs are numbered by counting. Replaced by D158, 2027-01-01.
 - D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
 - D84 Agent and tool messages are stored in JamJar's own shape. Replaced by D102, 2027-01-01.

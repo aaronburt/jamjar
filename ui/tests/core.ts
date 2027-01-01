@@ -126,6 +126,15 @@ export const signedInTest = test.extend({
   },
 });
 
+export const chatAddress =
+  /\/chats\/[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
+
+export async function startChat(page: Page, message: string): Promise<string> {
+  const answer = await page.request.post("/api/jobs", { data: { message } });
+  const { job } = (await answer.json()) as { job: { id: string } };
+  return `/chats/${job.id}`;
+}
+
 export async function expectAccessible(
   page: Page,
   { searching = false }: { searching?: boolean } = {},
