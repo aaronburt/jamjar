@@ -7,7 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/agent"
 )
+
+const untouchedInstructions = `,"instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","note_length":500,"memory_size":8192,"search_results":50`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -16,7 +20,7 @@ func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	response := h.do(http.MethodGet, "/api/settings", "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, response.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, response.Body.String())
 }
 
 func TestTheDefaultModelCanBeSetAndReadBack(t *testing.T) {
@@ -26,8 +30,8 @@ func TestTheDefaultModelCanBeSetAndReadBack(t *testing.T) {
 	changed := h.do(http.MethodPut, "/api/settings", `{"default_model":"anthropic/test-model"}`, cookie)
 
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
 }
 
 func TestADefaultModelNeedsAProviderWithAKey(t *testing.T) {
@@ -39,7 +43,7 @@ func TestADefaultModelNeedsAProviderWithAKey(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, response.Code, model)
 		assert.Equal(t, "provider_not_configured", readError(t, response).Error.Code, model)
 	}
-	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
 }
 
 func TestADefaultModelMustBeNamedAsProviderAndModel(t *testing.T) {
@@ -69,10 +73,10 @@ func TestTheClassifierSettingsChangeOneAtATime(t *testing.T) {
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
 	changed = h.do(http.MethodPut, "/api/settings", `{"web_access":false}`, cookie)
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":false,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":false,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, changed.Body.String())
 
 	changed = h.do(http.MethodPut, "/api/settings", `{"web_access":true}`, cookie)
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, changed.Body.String())
 }
 
 func TestABadClassifierSettingChangesNothing(t *testing.T) {
@@ -82,14 +86,14 @@ func TestABadClassifierSettingChangesNothing(t *testing.T) {
 	for _, body := range []string{`{"web_access":false,"classifier_strictness":"none"}`, `{"web_access":false,"classifier_model":"small"}`, `{"web_access":"off"}`} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", body, cookie), http.StatusBadRequest, "invalid_request")
 	}
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
 }
 
 func TestTheTwoNumbersAreKeptWithinTheirLimits(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.setFirstPassword()
 
-	for _, body := range []string{`{"jobs_at_once":0}`, `{"jobs_at_once":11}`, `{"jobs_at_once":2.5}`, `{"pause_after":9}`, `{"pause_after":501}`} {
+	for _, body := range []string{`{"jobs_at_once":0}`, `{"jobs_at_once":11}`, `{"jobs_at_once":2.5}`, `{"pause_after":9}`, `{"pause_after":501}`, `{"note_length":99}`, `{"memory_size":2047}`, `{"memory_size":65537}`, `{"search_results":201}`} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", body, cookie), http.StatusBadRequest, "invalid_request")
 	}
 	changed := h.do(http.MethodPut, "/api/settings", `{"jobs_at_once":10,"pause_after":500}`, cookie)
@@ -107,7 +111,7 @@ func TestTheClassifierModelIsSetLikeTheDefaultModel(t *testing.T) {
 	changed := h.do(http.MethodPut, "/api/settings", `{"classifier_model":"openai/small"}`, cookie)
 
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"openai/small","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"openai/small","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50,"fold_steps":true,"classifier_relaxed_about":"","classifier_strict_about":"","check_commands":false,"title_model":"","automatic_summaries":true,"owner_name":""`+untouchedInstructions+`}}`, changed.Body.String())
 }
 
 func TestFoldingStepsCanBeSwitchedOffAndOn(t *testing.T) {

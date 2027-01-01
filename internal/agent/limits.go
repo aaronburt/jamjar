@@ -1,13 +1,10 @@
 package agent
 
+import "github.com/aaronburt/jamjar/internal/store"
+
 const OwnerNameSetting = "owner_name"
 
-type Limit struct {
-	Setting string
-	Start   int
-	Least   int
-	Most    int
-}
+type Limit = store.Limit
 
 var (
 	JobsAtOnce = Limit{Setting: "jobs_at_once", Start: 3, Least: 1, Most: 10}

@@ -1,4 +1,5 @@
 import {
+  BrainIcon,
   CaretDownIcon,
   GlobeIcon,
   ShieldCheckIcon,
@@ -69,6 +70,7 @@ export function ChatModel({
 export interface Permissions {
   web: boolean;
   commands: boolean;
+  memory: boolean;
   safety_check: boolean;
 }
 
@@ -78,8 +80,8 @@ interface PermissionsProps {
   onChange: Change;
 }
 
-export function isLimited({ web, commands, safety_check }: Permissions) {
-  return !web || !commands || !safety_check;
+export function isLimited(chat: Permissions) {
+  return !chat.web || !chat.commands || !chat.memory || !chat.safety_check;
 }
 
 export function PermissionSwitches({
@@ -122,6 +124,12 @@ export function PermissionSwitches({
         on={chat.commands}
         onChange={(chosen) => void onChange({ commands: chosen })}
       />
+      <Switch
+        icon={BrainIcon}
+        label="Memory"
+        on={chat.memory}
+        onChange={(chosen) => void onChange({ memory: chosen })}
+      />
     </div>
   );
 }
@@ -132,10 +140,11 @@ export function ChatPermissions({
   onChange,
 }: PermissionsProps) {
   const Shield = chat.safety_check ? ShieldCheckIcon : ShieldSlashIcon;
-  const limited = !chat.web || !chat.commands;
+  const limited = !chat.web || !chat.commands || !chat.memory;
   const allowed = [
     { on: chat.web, name: "web", icon: GlobeIcon },
     { on: chat.commands, name: "commands", icon: TerminalWindowIcon },
+    { on: chat.memory, name: "memory", icon: BrainIcon },
   ].filter(({ on }) => on);
   const names = limited
     ? allowed.map(({ name }) => name).join(", ") || "only answer"

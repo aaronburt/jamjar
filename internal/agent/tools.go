@@ -97,6 +97,9 @@ func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCa
 		if tool.Name == outside.CommandTool {
 			return r.runCommand(ctx, message, job, tool, call, output)
 		}
+		if tool.Name == SuggestNote && !job.Memory {
+			return Result{Output: memoryOffResult, Failed: true}, false, nil
+		}
 		if call.invalid {
 			return Result{Output: badArgumentsResult, Failed: true}, false, nil
 		}

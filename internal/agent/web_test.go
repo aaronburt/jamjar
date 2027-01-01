@@ -387,7 +387,7 @@ func (w *world) change(id int64, change store.JobChange) {
 
 func (w *world) uncheckedJob(text string) store.Job {
 	w.t.Helper()
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Web: true, Commands: true, Message: store.NewMessage{Text: text}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text}}, noon)
 	require.NoError(w.t, err)
 	w.runner.Wake()
 	return job

@@ -36,7 +36,17 @@ test("each address has its screen and any other address has the not-found screen
     name: "job",
     id: "01a2d04f-3441-70d0-b29f-5b432471c6ff",
   });
-  for (const path of ["/chats/", "/chats/a%2Fb", "/chats/1/2"]) {
+  expect(screenAt("/chats/01a2/7")).toEqual({
+    name: "job",
+    id: "01a2",
+    message: 7,
+  });
+  for (const path of [
+    "/chats/",
+    "/chats/a%2Fb",
+    "/chats/1/two",
+    "/chats/1/2/3",
+  ]) {
     expect(screenAt(path)).toEqual({ name: "not-found" });
   }
 });
@@ -84,7 +94,7 @@ test("a listener that has unsubscribed hears nothing more", () => {
   expect(heard).toBe(0);
 });
 
-test.each(["/", "/chats", "/chats/01a2"])(
+test.each(["/", "/chats", "/chats/01a2", "/chats/01a2/7"])(
   "the screen at %s can be gone back to from Settings",
   (path) => {
     expect(addressOf(screenAt(path))).toBe(path);

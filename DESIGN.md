@@ -65,7 +65,7 @@ Colours are roles. Use the role, never a value.
 - Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. At most one `text-title-xl` per screen.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
 - `font-mono` with `text-output` is only for sandbox output, commands and code in a reply.
-- Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links, no capitals for emphasis.
+- Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links and on the words a search found, no capitals for emphasis.
 - Running text is at most `max-w-prose` wide. A reply's tables and code blocks use the full width of the conversation.
 - A reply's own headings sit below the chat's: `text-title-sm`, then `text-title-xs`, then bold and semibold `text-body`. Its italics show as `font-semibold`.
 - A link in a reply opens in a new tab, and only web and email addresses become links. A picture in a reply becomes a link. The owner's own messages are shown as typed.
@@ -83,7 +83,7 @@ Colours are roles. Use the role, never a value.
 - The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-xs` from `wide:` up, `size-lid-md` with bold `text-ui` below it. It shows the lid and the title, and the status word is for screen readers and on hover.
 - The Start screen's question sits in the middle of the page with the message box right under it. Below `wide:` the box sits at the bottom edge, as in a chat, and the question and the shield are in the middle of the space above it. The box is the same one as in a chat: one line that grows with the text. The question that asks for the owner's name is laid out the same way.
 - A conversation is at most `max-w-conversation` wide, the Start screen `max-w-start` and every other page `max-w-measure`.
-- The chat list is `max-w-sidebar`: the name on top, one line a chat, and the owner at the bottom: the first letter of their name in a circle, the name, and Settings. Pressing the name changes it.
+- The chat list is `max-w-sidebar`: the name on top, the search and New chat, one line a chat, and the owner at the bottom: the first letter of their name in a circle, the name, and Settings. Pressing the name changes it.
 - While Settings is open its list of sections takes the chat list's place, with an arrow back to the chat the owner came from. On a phone Settings opens as that list, each row with what is chosen, and a section fills the screen under a top bar with its name.
 
 ## Motion
@@ -103,7 +103,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -111,16 +111,18 @@ Colours are roles. Use the role, never a value.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label, except the message box, whose label is for screen readers only. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - The message box holds one filled round button, which is Stop while the chat works and the box is empty, otherwise Send, and a quiet paperclip. Files to send sit at the top of the box, each with its size or its progress and a cross to take it out. One that could not be added is outlined in `danger` with the reason.
-- What a chat can do sits behind a shield: switches for Web, Safety check and Commands, level with each other. The shield is struck through while the safety check is off. When the web or commands are off, icons of what is still on stand beside it. On a phone the switches are in the chat's menu, and the shield shows beside that menu only when something is off.
+- What a chat can do sits behind a shield: switches for Web, Safety check, Commands and Memory, level with each other. The shield is struck through while the safety check is off. When the web, commands or memory is off, icons of what is still on stand beside it. On a phone the switches are in the chat's menu, and the shield shows beside that menu only when something is off.
 - The paperclip is hidden in a chat whose commands are off.
 - A setting is one row of Rows: its name on the left and its control on the right, with a rule under it. On a phone a wide control goes under the name. A line that states the obvious is left out.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.
-- Settings are saved as they are changed, except the boxes of the safety check, the owner's name, the password, and a provider's key or address, which have a Save button.
+- Settings are saved as they are changed, except the instructions, the boxes of the safety check, a note, the owner's name, the password, and a provider's key or address, which have a Save button.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
 - In the chat list only a chat that waits for the owner or has failed shows its lid, at the right in place of the time. Those chats come first, waiting before failed, and a rule divides them from the rest. The two parts are lists named for screen readers.
+- The heading of the chat list holds a magnifying glass and a plus. The magnifying glass turns the heading into a search box with a cross, and the results take the list's place: the title and time, then the words around the match.
+- A suggested note is a quiet block on `surface` with a check and a cross, never `jam-solid`, because the chat doesn't wait for it. The same suggestion stands first in Settings, under Memory, which shows how many wait.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen option of Segmented is bold as well as filled. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.

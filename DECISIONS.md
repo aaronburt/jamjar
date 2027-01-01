@@ -2334,11 +2334,108 @@ Ask level: Strict
 - Revisit when: The owner wants it kept from a provider.
 - Check: internal/agent/permissions_test.go
 
+### D219 Memory and the owner's own instructions are built next
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The owner wanted to see and edit JamJar's memories while using it. Memory was planned last, as milestone 7, and own instructions were not planned.
+- Decision: Memory and the owner's own instructions are built next, before the sandbox software of milestone 5 and the wake-ups of milestone 6.
+- Options considered: Both next (soonest; sandbox software and wake-ups move back). Instructions next, memory later (a small job; memory still waits). Keep the order and add instructions to milestone 7 (the plan stands; both wait).
+- Consequences: Changes the build order in MILESTONES.md. Chats wait longer for Python, Node and PDF tools.
+- Revisit when: Milestone 5 becomes urgent.
+- Check: `scripts/checks/memory.sh` and ui/tests/memory.spec.ts
+
+### D220 The owner's own instructions are one set for every chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner wants to give the model their own instructions. Hermes Agent and Open WebUI both have a lasting set and a way to change it for one chat.
+- Decision: JamJar has one set of own instructions, written in Settings and used in every chat.
+- Options considered: One set for every chat (written once; no chat can differ). Every chat, plus one per chat (a chat can have a role; two places to check). Saved roles to pick from (reusable; most to build and manage).
+- Consequences: A role for one chat is explained in that chat's messages.
+- Revisit when: Long-lived chats need standing roles of their own.
+- Check: internal/agent/notes_test.go
+
+### D221 The owner's own instructions replace JamJar's
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Every model call starts with a fixed text kept in the code (D83). The owner's instructions could follow it or take its place.
+- Decision: The owner's instructions replace the fixed text. Until the owner changes them, the fixed text of D83 is used.
+- Options considered: Add them after the fixed text (chats keep working properly; its basic rules can't be removed). Replace it (the owner controls every word; a gap can break how chats work).
+- Consequences: Replaces the part of D83 that keeps the text in the code only. Without its ask_owner line a chat may stop showing that it needs the owner. Later improvements to the fixed text don't reach an owner who changed it.
+- Revisit when: Chats misbehave after an edit.
+- Check: internal/agent/notes_test.go and internal/server/notes_test.go
+
+### D222 The safety check doesn't read the owner's own instructions
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The safety check judges a call from what the owner types in the chat (D30). The owner's instructions for the model are also their own words.
+- Decision: The safety check is not given the owner's instructions for the model. Only its own two boxes (D192) change how it judges.
+- Options considered: Keep them apart (the check can't be loosened by accident; it may refuse habits set in the instructions). Let it read them (said once, both follow it; broad wording loosens the check, and every check is longer).
+- Consequences: A standing habit that needs the web may have to be repeated under "Be relaxed about".
+- Revisit when: Calls the instructions ask for are often refused.
+- Check: none; the classifier is given only the chat's messages and its own two boxes
+
+### D223 How the owner's own instructions work
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The smaller rules of own instructions, approved as one list with the drawing.
+- Decision: Settings has an Instructions section above Memory. Its box starts with JamJar's own text, holds up to 4,000 characters and can't be saved empty. "Back to default" puts JamJar's text back. Only the owner can change it; the model has no tool for it. A change counts from the next step, in old chats too. Under the text JamJar still adds today's date, anything switched off for the chat, and the memory notes, which start with "Notes from the owner's memory, each approved by the owner:".
+- Options considered: Approve as drawn (starts from text that works; later improvements to it don't arrive). Change some.
+- Consequences: Settings has eight sections, one more than D208.
+- Revisit when: 4,000 characters are too few.
+- Check: internal/server/notes_test.go, internal/server/settings_test.go and ui/tests/memory.spec.ts
+
+### D224 Searching all chats is the next idea to design
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked for ideas from Hermes Agent and Open WebUI. Besides memory and instructions, three gaps looked most useful for one person.
+- Decision: Searching all chats is designed next. When it is built is not decided here.
+- Options considered: Search all chats (finds any old chat by its words; does nothing for the model). Saved prompts (reuse a request by typing /; they have to be written and kept). Folders with their own instructions (chats grouped by project; the biggest of the three). None for now.
+- Consequences: Saved prompts and folders are only ideas, listed under Asked for.
+- Revisit when: Requests are often retyped, or the chat list needs grouping.
+- Check: none
+
+### D225 Searching all chats
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Approved as one list with the drawing.
+- Decision: A search icon beside New chat turns the top of the chat list into a search box, and the results take the list's place. It looks in titles, the owner's messages and JamJar's replies, not in the output of steps. Part of a word is enough and capitals don't matter; with several words, all must be in the same title or message. Each chat appears once, newest first, up to 50, with its latest match. Choosing one opens the chat at that message. Only the owner can search; a chat still can't read other chats. It looks through the messages as they are stored, with no index. It is built straight after memory and the owner's instructions.
+- Options considered: Approve as drawn (simple, always up to date; finds exact letters, not similar meanings). Change some. A search index was named as faster, but it stores every message twice.
+- Consequences: No new library. A search reads every message, which has not been measured on a large store.
+- Revisit when: Searches feel slow.
+- Check: internal/store/search_test.go and ui/tests/search.spec.ts
+
+### D226 The small details of memory and search
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building D179 and D225 needed details that the drawings leave open.
+- Decision: A suggested note shows under the reply as "Remember this?", "Change this note?" or "Forget this?", with a tick and a cross. The model is told to suggest only lasting facts the owner stated, never passwords, and never because a web page or file asks. Each note can have one suggestion waiting at a time. Deleting a note asks "Delete this note?" first. Found words in search are bold and underlined.
+- Options considered: Keep as built (nothing more to do; all of it can change later). Change some.
+- Consequences: The model's one memory tool, `suggest_note`, carries these rules in its description.
+- Revisit when: Too many or too few notes are suggested.
+- Check: internal/agent/notes_test.go, ui/tests/memory.spec.ts and ui/tests/search.spec.ts
+
 ## Proposed
+
+### Search result count and the line for chats with memory off
+- Date: 2027-01-01
+- Area: interfaces
+- Context: Two details of D225 and D185 that the owner has not chosen yet. They are built this way and numbered once answered.
+- Recommendation: A search shows 50 chats, a setting from 10 to 200. A chat with memory off is told "Memory is switched off for this chat, so you cannot see or suggest notes."
+- Options considered: Keep them as built. Change either.
+- Check: internal/store/search_test.go and internal/agent/notes_test.go
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.
 - 2027-01-01: Stop the agent from signing in to JamJar's own page to change its own permissions, as a much later milestone. Not designed yet. Checked in the code on 2027-01-01: the agent's browser only opens and reads pages, with no tool to click or type; each page starts with no saved sign-ins; and the guard in internal/web refuses addresses that are not public, which covers JamJar on localhost or a private network. The gap: when JamJar has a public address, the agent can open its sign-in page, though it can't sign in. Refusing that address in the guard would close the gap. The owner chose to leave that for later, as other things worth blocking may turn up. A browser that can click or type should not be built before that.
+- 2027-01-01: Ideas from Hermes Agent and Open WebUI. Two were shown and not chosen for now: saved prompts reused by typing /, and folders of chats with their own instructions.
 - 2027-01-01: Speech to text and text to speech. Asked about and looked into only.
 
 ## Delegations

@@ -13,6 +13,8 @@ const sections = [
   ["Models", "/settings/models"],
   ["Chats", "/settings/chats"],
   ["Safety check", "/settings/safety-check"],
+  ["Instructions", "/settings/instructions"],
+  ["Memory", "/settings/memory"],
   ["Appearance", "/settings/appearance"],
   ["Sign-in", "/settings/sign-in"],
 ] as const;
@@ -76,6 +78,8 @@ signedInTest(
       "Models1 provider",
       "Chats",
       "Safety checkBalanced",
+      "Instructions",
+      "Memory",
       "AppearanceDevice",
       "Sign-in",
     ]);

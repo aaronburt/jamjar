@@ -49,12 +49,12 @@ func TestAChatIsNeverGivenAToolThatIsOffAndIsToldSo(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := newWebWorld(t, &fakeGate{off: kind.webOffEverywhere})
 			w.start()
-			job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: kind.web, Commands: kind.commands})
+			job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: kind.web, Commands: kind.commands, Memory: true})
 			w.waitForStatus(job.ID, store.StatusDone)
 
 			request := w.model.seen()[0]
 			assert.Equal(t, kind.tools, toolNames(request))
-			assert.Equal(t, standingInstructions+kind.told, request.System)
+			assert.Equal(t, StandingInstructions+kind.told, request.System)
 		})
 	}
 }
@@ -63,7 +63,7 @@ func TestACallToAToolThatIsOffIsRefused(t *testing.T) {
 	gate := &fakeGate{}
 	w := newWebWorld(t, gate, turn(commandCall("c1", "ls"), search("c2", "rain")))
 	w.start()
-	job := w.limitedJob(store.NewJob{SafetyCheck: true})
+	job := w.limitedJob(store.NewJob{SafetyCheck: true, Memory: true})
 	w.waitForStatus(job.ID, store.StatusDone)
 
 	assert.Equal(t, []string{commandsOffResult, "There is no tool named web_search."}, w.results(job.ID))
@@ -103,7 +103,7 @@ func TestOnlyAChatWithoutCommandsMayBrowseAnyTopic(t *testing.T) {
 		gate := &fakeGate{verdicts: []outside.Verdict{allowed}}
 		w := newWebWorld(t, gate, turn(search("c1", "rain")))
 		w.start()
-		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Commands: commands})
+		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Commands: commands, Memory: true})
 		w.waitForStatus(job.ID, store.StatusDone)
 
 		require.Len(t, gate.asked(), 1)
@@ -124,7 +124,7 @@ func TestACommandIsJudgedOnlyWhileBothSwitchesAreOn(t *testing.T) {
 			gate := &fakeGate{commands: kind.checkCommands, verdicts: []outside.Verdict{allowed}}
 			w := newWebWorld(t, gate, turn(commandCall("c1", "ls")))
 			w.start()
-			job := w.limitedJob(store.NewJob{SafetyCheck: kind.safetyCheck, Web: true, Commands: true})
+			job := w.limitedJob(store.NewJob{SafetyCheck: kind.safetyCheck, Web: true, Commands: true, Memory: true})
 			w.waitForStatus(job.ID, store.StatusDone)
 
 			assert.Equal(t, []string{"ran ls"}, w.results(job.ID))
@@ -172,8 +172,8 @@ func TestTheAgentIsToldTheOwnersNameOnceItIsKnown(t *testing.T) {
 	w := newWebWorld(t, &fakeGate{})
 	require.NoError(t, w.store.SetSetting(t.Context(), OwnerNameSetting, "Sam", noon))
 	w.start()
-	job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true})
+	job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Memory: true})
 	w.waitForStatus(job.ID, store.StatusDone)
 
-	assert.Equal(t, standingInstructions+" The owner's name is Sam."+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
+	assert.Equal(t, StandingInstructions+" The owner's name is Sam."+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
 }

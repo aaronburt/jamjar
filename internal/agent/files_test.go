@@ -32,7 +32,7 @@ func (w *world) addFile(id string) {
 
 func (w *world) jobWithFiles(text string, files ...string) store.Job {
 	w.t.Helper()
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: "files", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: text, Files: files}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: "files", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text, Files: files}}, noon)
 	require.NoError(w.t, err)
 	w.runner.Wake()
 	return job

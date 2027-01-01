@@ -34,6 +34,12 @@ export function problemWords(problem: JobProblem): string {
       return "JamJar no longer holds one of these files. Take them out and add them again.";
     case "commands_off":
       return "This chat can’t take files while Commands is off. Take the files out, or switch Commands on.";
+    case "memory_full":
+      return "Memory is full. Delete or shorten a note first.";
+    case "note_known":
+      return "Memory already holds this note.";
+    case "note_not_found":
+      return "This note is no longer there.";
     case "unreachable":
       return "JamJar could not be reached. Check that it is running, then try again.";
     case "failed":
@@ -112,6 +118,7 @@ export function StartScreen({
     const chat = {
       web: choices.web ?? true,
       commands: choices.commands ?? true,
+      memory: choices.memory ?? true,
       safety_check: choices.safety_check ?? true,
     };
     const missing = chat.web

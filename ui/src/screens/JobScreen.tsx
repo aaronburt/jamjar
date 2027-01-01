@@ -19,6 +19,7 @@ import {
 } from "../core/words";
 import { Banner } from "../parts/Banner";
 import { Conversation } from "../parts/Conversation";
+import { NoteRequestBlock } from "../parts/NoteRequestBlock";
 import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
 import { Panel, PanelRow } from "../parts/Panel";
@@ -38,17 +39,35 @@ interface JobScreenProps {
   open: OpenJob;
   job: Job;
   jobs: Jobs;
+  found?: number;
   titleRef: Ref<HTMLHeadingElement>;
 }
 
 const nearTheEnd = 48;
 
-function useStayingAtTheEnd() {
+const aboveTheFound = 16;
+
+function useStayingAtTheEnd(found: number | undefined) {
   const region = useRef<HTMLDivElement>(null);
   const request = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const reached = useRef<number>(undefined);
   useLayoutEffect(() => {
-    if (!region.current || !atEnd.current) {
+    if (!region.current) {
+      return;
+    }
+    if (found !== reached.current) {
+      reached.current = found;
+      const message = region.current.querySelector(`[data-message="${found}"]`);
+      if (message) {
+        atEnd.current = false;
+        region.current.scrollTop +=
+          message.getBoundingClientRect().top -
+          region.current.getBoundingClientRect().top -
+          aboveTheFound;
+      }
+    }
+    if (!atEnd.current) {
       return;
     }
     region.current.scrollTop = region.current.scrollHeight;
@@ -75,6 +94,7 @@ export function JobScreen({
   open,
   job,
   jobs,
+  found,
   titleRef,
 }: JobScreenProps) {
   const now = useNow();
@@ -87,7 +107,7 @@ export function JobScreen({
   const live = state.live[job.id];
   const turns = conversation(open.messages, open.checks, job, live);
   const asking = waitingCheck(open.checks, job);
-  const { region, request, onScroll } = useStayingAtTheEnd();
+  const { region, request, onScroll } = useStayingAtTheEnd(found);
   const latestReply = open.messages.findLast(
     (message) => message.role === "agent" && message.text !== "",
   );
@@ -144,6 +164,19 @@ export function JobScreen({
     if (outcome.ok) {
       region.current?.focus();
     }
+  };
+
+  const answerNote = async (id: number, chosen: "allowed" | "denied") => {
+    const outcome = await jobs.changeMemory({
+      kind: "answer",
+      id,
+      answer: chosen,
+    });
+    if (!outcome.ok) {
+      return problemWords(outcome.problem);
+    }
+    region.current?.focus();
+    return undefined;
   };
 
   return (
@@ -260,8 +293,19 @@ export function JobScreen({
         <div className="flex w-full max-w-conversation flex-col gap-4 wide:gap-5">
           <Conversation
             turns={turns}
+            found={found}
             folds={state.settings?.fold_steps ?? true}
           />
+          {state.memory.waiting
+            .filter(({ job_id }) => job_id === job.id)
+            .map((noted) => (
+              <NoteRequestBlock
+                key={noted.id}
+                request={noted}
+                notes={state.memory.notes}
+                onAnswer={(chosen) => answerNote(noted.id, chosen)}
+              />
+            ))}
           {asking ? (
             <div ref={request}>
               <RequestBlock
