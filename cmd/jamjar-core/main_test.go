@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/llm"
 )
 
 func TestRunServesHealthzUntilCancelled(t *testing.T) {
@@ -22,7 +24,7 @@ func TestRunServesHealthzUntilCancelled(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	go func() {
-		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080")
+		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080", nil)
 	}()
 
 	url := "http://" + listener.Addr().String() + "/healthz"
@@ -51,7 +53,7 @@ func TestRunFailsWhenTheDatabaseCannotBeOpened(t *testing.T) {
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "missing", "jamjar.db"), "http://localhost:8080")
+	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "missing", "jamjar.db"), "http://localhost:8080", nil)
 
 	require.Error(t, err)
 }
@@ -62,8 +64,19 @@ func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)
 
-		err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), publicURL)
+		err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), publicURL, nil)
 
 		require.ErrorContains(t, err, "JAMJAR_PUBLIC_URL")
 	}
+}
+
+func TestRunFailsWhenAModelProviderIsNotOneOfTheAgreedThree(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	providers := map[string]llm.Provider{"mistral": {APIKey: "key"}}
+
+	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080", providers)
+
+	require.ErrorContains(t, err, "mistral")
 }

@@ -1,0 +1,246 @@
+package llm
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type seenRequest struct {
+	path string
+	key  string
+	body string
+}
+
+type standIn struct {
+	server *httptest.Server
+	mu     sync.Mutex
+	seen   []seenRequest
+	reply  func(w http.ResponseWriter, r *http.Request)
+}
+
+func newStandIn(t *testing.T) *standIn {
+	t.Helper()
+	s := &standIn{}
+	s.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		key := r.Header.Get("Authorization") + r.Header.Get("x-api-key") + r.Header.Get("x-goog-api-key")
+		s.mu.Lock()
+		s.seen = append(s.seen, seenRequest{path: r.URL.Path, key: key, body: string(body)})
+		reply := s.reply
+		s.mu.Unlock()
+		if reply != nil {
+			reply(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
+			writeEvents(w, openAIReply...)
+		case strings.HasSuffix(r.URL.Path, "/messages"):
+			writeEvents(w, anthropicReply...)
+		case strings.Contains(r.URL.Path, ":streamGenerateContent"):
+			writeEvents(w, geminiReply...)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(s.server.Close)
+	return s
+}
+
+func (s *standIn) requests() []seenRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]seenRequest(nil), s.seen...)
+}
+
+func writeEvents(w http.ResponseWriter, events ...string) {
+	for _, event := range events {
+		fmt.Fprint(w, event+"\n\n")
+		w.(http.Flusher).Flush()
+	}
+}
+
+var openAIReply = []string{
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","content":"Hel"},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"content":"lo"},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+	`data: [DONE]`,
+}
+
+var anthropicReply = []string{
+	"event: message_start\n" + `data: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"test-model","content":[],"stop_reason":null,"usage":{"input_tokens":5,"output_tokens":0}}}`,
+	"event: content_block_start\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"lo"}}`,
+	"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":0}`,
+	"event: message_delta\n" + `data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`,
+	"event: message_stop\n" + `data: {"type":"message_stop"}`,
+}
+
+var geminiReply = []string{
+	`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Hel"}]},"index":0}]}`,
+	`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"lo"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}`,
+}
+
+func newClient(t *testing.T, providers map[string]Provider) *Client {
+	t.Helper()
+	client, err := New(context.Background(), providers, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	require.NoError(t, err)
+	t.Cleanup(client.Close)
+	return client
+}
+
+func allThree(baseURL string) map[string]Provider {
+	return map[string]Provider{
+		"anthropic": {APIKey: "key-for-anthropic", BaseURL: baseURL},
+		"openai":    {APIKey: "key-for-openai", BaseURL: baseURL},
+		"gemini":    {APIKey: "key-for-gemini", BaseURL: baseURL},
+	}
+}
+
+func collect(t *testing.T, client *Client, ctx context.Context, model string) (text string, end *End, err error) {
+	t.Helper()
+	request := Request{Model: model, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
+	for piece, pieceErr := range client.Stream(ctx, request) {
+		if pieceErr != nil {
+			return text, end, pieceErr
+		}
+		require.Nil(t, end, "a piece arrived after the end piece")
+		text += piece.Text
+		end = piece.End
+	}
+	return text, end, nil
+}
+
+func TestStreamPassesOnEachPieceAndEndsWithTokenCounts(t *testing.T) {
+	provider := newStandIn(t)
+	client := newClient(t, allThree(provider.server.URL))
+
+	for _, name := range []string{"openai", "anthropic", "gemini"} {
+		text, end, err := collect(t, client, context.Background(), name+"/test-model")
+
+		require.NoError(t, err, name)
+		assert.Equal(t, "Hello", text, name)
+		require.NotNil(t, end, name)
+		assert.Equal(t, End{InputTokens: 5, OutputTokens: 2}, *end, name)
+	}
+
+	requests := provider.requests()
+	require.Len(t, requests, 3)
+	assert.Equal(t, "/v1/chat/completions", requests[0].path)
+	assert.Equal(t, "Bearer key-for-openai", requests[0].key)
+	assert.Equal(t, "/v1/messages", requests[1].path)
+	assert.Equal(t, "key-for-anthropic", requests[1].key)
+	assert.Equal(t, "/models/test-model:streamGenerateContent", requests[2].path)
+	assert.Equal(t, "key-for-gemini", requests[2].key)
+	for _, request := range requests {
+		assert.Contains(t, request.body, "Say hello")
+	}
+}
+
+func TestStreamRefusesAProviderWithNoKeyWithoutCallingAnyone(t *testing.T) {
+	provider := newStandIn(t)
+	client := newClient(t, map[string]Provider{"openai": {APIKey: "key-for-openai", BaseURL: provider.server.URL}})
+
+	for _, model := range []string{"anthropic/test-model", "mistral/test-model"} {
+		_, _, err := collect(t, client, context.Background(), model)
+		assert.ErrorIs(t, err, ErrProviderNotConfigured, model)
+	}
+	assert.Empty(t, provider.requests())
+}
+
+func TestStreamRefusesAModelNotNamedAsProviderAndModel(t *testing.T) {
+	client := newClient(t, allThree("http://127.0.0.1:1"))
+
+	for _, model := range []string{"", "test-model", "openai/", "/test-model"} {
+		_, _, err := collect(t, client, context.Background(), model)
+		assert.ErrorIs(t, err, ErrModelName, model)
+	}
+}
+
+func TestStreamReportsTheProvidersOwnError(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"error":{"message":"that key is not valid","type":"invalid_request_error"}}`)
+	}
+	client := newClient(t, allThree(provider.server.URL))
+
+	text, end, err := collect(t, client, context.Background(), "openai/test-model")
+
+	require.ErrorContains(t, err, "that key is not valid")
+	assert.Empty(t, text)
+	assert.Nil(t, end)
+}
+
+func TestStreamStopsWhenTheCallerCancels(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeEvents(w, openAIReply[0])
+		<-r.Context().Done()
+	}
+	client := newClient(t, allThree(provider.server.URL))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var text string
+	var streamErr error
+	for piece, err := range client.Stream(ctx, Request{Model: "openai/test-model", Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}) {
+		if err != nil {
+			streamErr = err
+			break
+		}
+		text += piece.Text
+		require.Nil(t, piece.End)
+		cancel()
+	}
+
+	assert.Equal(t, "Hel", text)
+	assert.ErrorIs(t, streamErr, context.Canceled)
+}
+
+func TestProvidersListsTheEnabledOnesInOrder(t *testing.T) {
+	client := newClient(t, map[string]Provider{"openai": {APIKey: "a"}, "anthropic": {APIKey: "b"}})
+
+	assert.Equal(t, []string{"anthropic", "openai"}, client.Providers())
+}
+
+func TestNewRefusesAProviderOutsideTheAgreedThreeOrWithoutAKey(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	_, unknown := New(context.Background(), map[string]Provider{"mistral": {APIKey: "a"}}, logger)
+	_, keyless := New(context.Background(), map[string]Provider{"openai": {}}, logger)
+
+	require.Error(t, unknown)
+	require.Error(t, keyless)
+}
+
+func TestProvidersFromEnvTurnsOnOnlyProvidersWithAKey(t *testing.T) {
+	env := map[string]string{"ANTHROPIC_API_KEY": "key-a", "OPENAI_API_KEY": "", "GEMINI_API_KEY": "key-g"}
+
+	providers := ProvidersFromEnv(func(name string) string { return env[name] })
+
+	assert.Equal(t, map[string]Provider{"anthropic": {APIKey: "key-a"}, "gemini": {APIKey: "key-g"}}, providers)
+}
+
+func TestSplitModelSeparatesProviderFromModelAtTheFirstSlash(t *testing.T) {
+	provider, model, ok := SplitModel("openai/org/test-model")
+
+	assert.True(t, ok)
+	assert.Equal(t, "openai", provider)
+	assert.Equal(t, "org/test-model", model)
+}

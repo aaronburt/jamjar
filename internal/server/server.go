@@ -27,18 +27,21 @@ type Store interface {
 	DeleteSession(ctx context.Context, idHash string) error
 	DeleteOtherSessions(ctx context.Context, keepIDHash string) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
-	CreateJob(ctx context.Context, title, firstMessage string, at time.Time) (store.Job, store.Message, error)
+	CreateJob(ctx context.Context, title, model, firstMessage string, at time.Time) (store.Job, store.Message, error)
 	FindJob(ctx context.Context, id int64) (store.Job, bool, error)
 	ListJobs(ctx context.Context, beforeID int64, limit int) ([]store.Job, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
 	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.StopOutcome, error)
+	Setting(ctx context.Context, key string) (value string, set bool, err error)
+	SetSetting(ctx context.Context, key, value string, at time.Time) error
 }
 
 type Config struct {
 	Store     Store
 	Logger    *slog.Logger
 	PublicURL *url.URL
+	Providers []string
 	Now       func() time.Time
 }
 
@@ -47,6 +50,7 @@ type server struct {
 	logger       *slog.Logger
 	now          func() time.Time
 	publicOrigin string
+	providers    []string
 	secureCookie bool
 	crossOrigin  *http.CrossOriginProtection
 	limiter      *auth.GuessLimiter
@@ -76,6 +80,7 @@ func New(config Config) (http.Handler, error) {
 		logger:       config.Logger,
 		now:          config.Now,
 		publicOrigin: origin(config.PublicURL),
+		providers:    config.Providers,
 		secureCookie: config.PublicURL.Scheme == "https",
 		crossOrigin:  http.NewCrossOriginProtection(),
 		limiter:      auth.NewGuessLimiter(config.Now),
@@ -95,6 +100,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
+	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
+	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))
 	return s.refuseOtherWebsites(mux), nil
 }

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/server"
 	"github.com/aaronburt/jamjar/internal/store"
 )
@@ -33,13 +34,13 @@ func main() {
 		logger.Error("jamjar-core could not listen", "address", listenAddress, "error", err)
 		os.Exit(1)
 	}
-	if err := run(ctx, logger, listener, databasePath, os.Getenv(publicURLVariable)); err != nil {
+	if err := run(ctx, logger, listener, databasePath, os.Getenv(publicURLVariable), llm.ProvidersFromEnv(os.Getenv)); err != nil {
 		logger.Error("jamjar-core stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databasePath, rawPublicURL string) (err error) {
+func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databasePath, rawPublicURL string, providers map[string]llm.Provider) (err error) {
 	publicURL, err := server.ParsePublicURL(rawPublicURL)
 	if err != nil {
 		return errors.Join(fmt.Errorf("%s: %w", publicURLVariable, err), listener.Close())
@@ -50,7 +51,19 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databa
 	}
 	defer func() { err = errors.Join(err, database.Close()) }()
 
-	handler, err := server.New(server.Config{Store: database, Logger: logger, PublicURL: publicURL, Now: time.Now})
+	models, err := llm.New(ctx, providers, logger)
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	defer models.Close()
+
+	handler, err := server.New(server.Config{
+		Store:     database,
+		Logger:    logger,
+		PublicURL: publicURL,
+		Providers: models.Providers(),
+		Now:       time.Now,
+	})
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
@@ -60,7 +73,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databa
 	}
 	serveFailed := make(chan error, 1)
 	go func() { serveFailed <- httpServer.Serve(listener) }()
-	logger.Info("jamjar-core listening", "address", listener.Addr().String(), "database", databasePath, "public_address", publicURL.String())
+	logger.Info("jamjar-core listening", "address", listener.Addr().String(), "database", databasePath, "public_address", publicURL.String(), "model_providers", models.Providers())
 
 	select {
 	case err := <-serveFailed:

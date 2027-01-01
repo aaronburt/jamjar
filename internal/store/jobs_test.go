@@ -11,7 +11,7 @@ import (
 
 func newJob(t *testing.T, s *Store, title string) Job {
 	t.Helper()
-	job, _, err := s.CreateJob(context.Background(), title, "first message", noon)
+	job, _, err := s.CreateJob(context.Background(), title, "openai/test-model", "first message", noon)
 	require.NoError(t, err)
 	return job
 }
@@ -20,10 +20,10 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 
-	job, message, err := s.CreateJob(ctx, "Sort the photos", "Sort the photos\nby year", noon)
+	job, message, err := s.CreateJob(ctx, "Sort the photos", "openai/test-model", "Sort the photos\nby year", noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, Title: "Sort the photos", Status: StatusQueued, CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Job{ID: 1, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", CreatedAt: noon, UpdatedAt: noon}, job)
 	assert.Equal(t, Message{ID: 1, JobID: 1, Role: RoleOwner, Text: "Sort the photos\nby year", CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)

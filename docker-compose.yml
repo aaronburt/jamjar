@@ -18,6 +18,9 @@ services:
       - /tmp:size=64m,noexec,nosuid,nodev
     environment:
       JAMJAR_PUBLIC_URL: ${JAMJAR_PUBLIC_URL:-http://localhost:8080}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
