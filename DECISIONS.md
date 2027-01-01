@@ -499,6 +499,17 @@ Ask level: Strict
 - Revisit when: Others start installing JamJar, or a sensitive MCP server is connected.
 - Check: none
 
+### D47 Ordinary settings live in the database and are changed in the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Secrets stay in the settings file (D24). Other settings remain, such as classifier strictness (D32), which MCP servers are on (D9) and the default model, and the owner wants to toggle some of them.
+- Decision: Non-secret settings are stored in the database and changed from the web page, taking effect at once.
+- Options considered: Database, changed in the page (immediate toggles, works mid-job; configuration in two places, a page break-in can loosen the classifier; small migration to undo). Settings file only (one file, page cannot change settings; edit and restart that interrupts jobs; small migration to undo).
+- Consequences: An MCP server can be switched off mid-job from any signed-in device. Anyone who gets into the page can change these settings.
+- Revisit when: The owner wants the page to be unable to weaken security settings.
+- Check: none
+
 ## Proposed
 
 ## Delegations
