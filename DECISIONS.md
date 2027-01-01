@@ -587,6 +587,17 @@ Ask level: Strict
 - Revisit when: The repository goes public, when pinning GitHub's build steps to exact versions is worth reconsidering.
 - Check: internal/server and internal/store tests, and scripts/stack-check.sh
 
+### D55 JamJar's public address is set in the settings file
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in cookies and passkeys must know the address the owner reaches JamJar at. The core sees only plain requests from the owner's proxy (D28), so it cannot tell that address by itself, and a wrong value locks sign-in out.
+- Decision: The public address is one line in the .env settings file, starting as http://localhost:8080. The core trusts nothing a caller sends to work it out.
+- Options considered: Settings file (strictest; one line to edit when a proxy is added; easy to undo). Read from each request, as Jammy (no setting; relies on the proxy passing the address faithfully). Kept in the database (changed in the page; must be signed in to change what sign-in depends on).
+- Consequences: A fresh install works untouched on localhost. Adding a proxy means editing one line and restarting. This non-secret setting lives outside the database, unlike the ordinary settings of D47.
+- Revisit when: The owner needs to reach JamJar at more than one address at once.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
