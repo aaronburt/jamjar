@@ -1423,6 +1423,17 @@ Ask level: Strict
 - Revisit when: The third container's memory is too much for small servers.
 - Check: none yet; the stack check of milestone 2.
 
+### D133 Chrome's own inner sandbox is off
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Chrome normally walls off each page with Linux features that Docker blocks by default. The browser already has a container with no direct way out (D132).
+- Decision: Chrome's inner sandbox is switched off, and the container is the wall.
+- Options considered: Off (works on any server with no special Docker rules; one wall instead of two). On with a custom Docker rule (a second wall; loosens one Docker protection and may not start on some servers).
+- Consequences: Setup stays simple. A site that breaks into Chrome controls that container until it restarts, so the container must hold no keys or sign-ins.
+- Revisit when: The browser is given sign-ins, or Docker allows the inner sandbox by default.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
