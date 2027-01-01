@@ -906,6 +906,17 @@ Ask level: Strict
 - Revisit when: A real job shows a gap the text should cover, or D76 changes.
 - Check: The agent loop's tests.
 
+### D84 Agent and tool messages are stored in JamJar's own shape
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D65 stores one row per message with the full content as JSON, and D69 left open what that JSON holds for agent and tool rows. Every later screen and tool reads it.
+- Decision: An agent row's JSON holds text and tool_calls, each call with an id, a name and its arguments as a nested object. A tool row's JSON holds tool_call_id, name, output and is_error. One model reply is one agent row even when it asks for several tools, and each result is its own tool row. The plain text column holds the reply text for an agent row and the output for a tool row. Model thinking is not requested or stored for now.
+- Options considered: Our own shape (stored jobs outlive any provider or library; a mapping each way, and a provider-only extra needs a field later; hard to undo once jobs exist). Bifrost's shape as it arrives (least code; stored rows tied to Bifrost's format, arguments as JSON inside text).
+- Consequences: Replacing Bifrost or a provider leaves stored jobs untouched. The model client converts in both directions.
+- Revisit when: A provider needs something kept with a reply that this shape has no field for, such as signed thinking.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
