@@ -2728,15 +2728,18 @@ Ask level: Strict
 - Revisit when: A very slow model holds up a chat.
 - Check: internal/llm/llm_test.go and internal/titles/titles_test.go
 
-## Proposed
-
-### The small details of thinking levels
+### D254 The small details of thinking levels
 - Date: 2027-01-01
+- Decided by: user
 - Area: interfaces
-- Context: Building D249 to D252 needed details that were not on a card. It is built this way and numbered once answered.
-- Recommendation: The levels are named Off, Minimal, Low, Medium, High, Extra high and Max. Picking a model that has levels keeps the panel open so that one can be picked; picking a level closes it. The button shows the level only in its hover text and to screen readers. A new model keeps the level if it takes it, otherwise it goes back to the model's default. A new chat starts on the level set for new chats. If a newer list no longer has a saved level, JamJar sends none. The workflow refuses a list with fewer than 500 thinking models or less than half of the last one, and never opens the pull request itself.
-- Options considered: Keep it as built. Change some.
+- Context: Building D249 to D252 needed details that were not on a card. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3DMRCycDuCgGECAPk5vnuV5.
+- Decision: The levels are named Off, Minimal, Low, Medium, High, Extra high and Max. Picking a model that has levels keeps the panel open so that one can be picked; picking a level closes it. The button shows the level only in its hover text and to screen readers. A new model keeps the level if it takes it, otherwise it goes back to the model's default. A new chat starts on the level set for new chats. If a newer list no longer has a saved level, JamJar sends none. The workflow refuses a list with fewer than 500 thinking models or less than half of the last one, and never opens the pull request itself.
+- Options considered: Keep as built (the button stays short; seeing the level takes a tap or a hover). Show the level on the button (always in sight; long model names are cut off sooner on a phone).
+- Consequences: On a phone the level shows only in the opened panel.
+- Revisit when: The owner misses a level that is set.
 - Check: internal/server/thinking_test.go, internal/llm/levels_test.go, ui/tests/thinking.spec.ts
+
+## Proposed
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.
