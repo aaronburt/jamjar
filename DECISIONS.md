@@ -642,6 +642,17 @@ Ask level: Strict
 - Revisit when: A supported browser is found not to send the headers.
 - Check: none yet; the sign-in tests will cover it.
 
+### D60 Passkeys are built with the page, not before it
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Sign-in on the server is built before the page exists. Passwords and sessions can be fully tested there; a passkey needs a browser.
+- Decision: The server sign-in piece covers the password and sessions only. Passkey addresses are built in the piece that adds the page, and tried against a real browser.
+- Options considered: Passkeys with the page (first run against a real browser; password only until then). Passkey addresses now (complete on the server; tested only against a simulated key).
+- Consequences: Sign-in is password only until the page lands. Whether a passkey alone signs the owner in is still to be decided, with that piece.
+- Revisit when: The page piece starts.
+- Check: none
+
 ## Proposed
 
 ## Delegations
