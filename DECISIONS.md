@@ -488,6 +488,17 @@ Ask level: Strict
 - Revisit when: A stack break slips through, or the repository goes public.
 - Check: none
 
+### D46 The classifier starts on the balanced level
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier has one strictness setting with three levels (D32), and a fresh install must start on one of them. JamJar is for everyday, non-private use (D36).
+- Decision: A fresh install starts with the classifier on balanced: calls the request plainly needs and calls that reasonably serve it are allowed.
+- Options considered: Balanced (jobs run smoothly from day one; a disguised bad call has more room; one setting to change). Strict (safest unconfigured; more retries and stalls; one setting to change). Lenient (fewest interruptions; weakest against a hijacked agent; one setting to change).
+- Consequences: Supporting calls such as a second search pass without a retry. An untuned install is not in its safest state.
+- Revisit when: Others start installing JamJar, or a sensitive MCP server is connected.
+- Check: none
+
 ## Proposed
 
 ## Delegations
