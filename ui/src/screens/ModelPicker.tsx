@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Jobs, Provider } from "../core/jobs";
 import { Button } from "../parts/Button";
 import { FieldError, TextField } from "../parts/Field";
@@ -7,6 +7,10 @@ import { Select } from "../parts/Select";
 
 interface ModelPickerProps {
   jobs: Jobs;
+  providers: Provider[];
+  providersSaved: number;
+  label: string;
+  user: string;
   current: string;
   hint: string;
   action?: string;
@@ -15,24 +19,14 @@ interface ModelPickerProps {
 
 type Listed<Row> = "reading" | "failed" | Row[];
 
-function useProviders(jobs: Jobs) {
-  const [providers, setProviders] = useState<Listed<Provider>>("reading");
-  const read = useCallback(() => {
-    void jobs.providers().then((found) => setProviders(found ?? "failed"));
-  }, [jobs]);
-  useEffect(read, [read]);
-  return {
-    providers,
-    tryAgain: () => {
-      setProviders("reading");
-      read();
-    },
-  };
-}
-
-function useModels(jobs: Jobs, provider: string | null): Listed<string> {
+function useModels(
+  jobs: Jobs,
+  provider: string | null,
+  saved: number,
+): Listed<string> {
   const [read, setRead] = useState<{
     provider: string;
+    saved: number;
     models: Listed<string>;
   }>();
   useEffect(() => {
@@ -42,66 +36,56 @@ function useModels(jobs: Jobs, provider: string | null): Listed<string> {
     let left = false;
     void jobs.models(provider).then((models) => {
       if (!left) {
-        setRead({ provider, models: models ?? "failed" });
+        setRead({ provider, saved, models: models ?? "failed" });
       }
     });
     return () => {
       left = true;
     };
-  }, [jobs, provider]);
-  return read?.provider === provider ? read.models : "reading";
+  }, [jobs, provider, saved]);
+  return read?.provider === provider && read.saved === saved
+    ? read.models
+    : "reading";
 }
 
 export function ModelPicker({
-  jobs,
-  current,
+  label,
   hint,
-  action,
-  onSave,
+  providers,
+  ...picking
 }: ModelPickerProps) {
   const id = useId();
-  const { providers, tryAgain } = useProviders(jobs);
+  const on = providers.filter((each) => each.state === "on");
 
   return (
     <fieldset
       aria-describedby={`${id}-hint`}
       className="flex max-w-field min-w-0 flex-col gap-4"
     >
-      <legend className="mb-2 text-ui font-semibold text-ink">
-        Default model
-      </legend>
+      <legend className="mb-2 text-ui font-semibold text-ink">{label}</legend>
       <p id={`${id}-hint`} className="text-small text-ink-muted">
         {hint}
       </p>
-      {providers === "reading" ? (
-        <p className="text-ui text-ink-muted">Reading your providers…</p>
-      ) : null}
-      {providers === "failed" ? (
-        <div className="flex flex-col items-start gap-2">
-          <FieldError>JamJar could not read your providers.</FieldError>
-          <Button type="button" kind="secondary" onPress={tryAgain}>
-            Try again
-          </Button>
-        </div>
-      ) : null}
-      {typeof providers === "string" ? null : (
-        <Picker
-          jobs={jobs}
-          providers={providers}
-          current={current}
-          action={action}
-          onSave={onSave}
-        />
-      )}
+      <Picker
+        key={on.map((each) => each.id).join(" ")}
+        {...picking}
+        providers={on}
+      />
     </fieldset>
   );
 }
 
-interface PickerProps extends Omit<ModelPickerProps, "hint"> {
-  providers: Provider[];
-}
+type PickerProps = Omit<ModelPickerProps, "label" | "hint">;
 
-function Picker({ jobs, providers, current, action, onSave }: PickerProps) {
+function Picker({
+  jobs,
+  providers,
+  providersSaved,
+  user,
+  current,
+  action,
+  onSave,
+}: PickerProps) {
   const [savedProvider] = current.split("/", 1);
   const savedModel = current.slice(current.indexOf("/") + 1);
   const [provider, setProvider] = useState(
@@ -117,7 +101,7 @@ function Picker({ jobs, providers, current, action, onSave }: PickerProps) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const models = useModels(jobs, provider);
+  const models = useModels(jobs, provider, providersSaved);
   const name = providers.find((each) => each.id === provider)?.name ?? "";
 
   const save = async (chosen: string) => {
@@ -140,18 +124,28 @@ function Picker({ jobs, providers, current, action, onSave }: PickerProps) {
     }
   };
 
+  const lost =
+    current !== "" && !providers.some((each) => each.id === savedProvider);
+  const warning = lost ? (
+    <FieldError>
+      {current} can’t be used, because its provider is not turned on.
+    </FieldError>
+  ) : null;
+
   if (providers.length === 0) {
     return (
-      <p className="text-ui">
-        No provider is turned on. Add a key to the settings file, then restart
-        JamJar.
-      </p>
+      <>
+        {warning}
+        <p className="text-ui">
+          No provider is turned on. Add one under Model providers.
+        </p>
+      </>
     );
   }
 
   const field = { label: "Model", value: model, error, inputRef: input };
-  const unsaved = provider !== savedProvider && current !== "";
-  const still = unsaved ? ` Until you do, jobs use ${current}.` : "";
+  const unsaved = provider !== savedProvider && current !== "" && !lost;
+  const still = unsaved ? ` Until you do, ${user} ${current}.` : "";
 
   return (
     <form
@@ -166,6 +160,7 @@ function Picker({ jobs, providers, current, action, onSave }: PickerProps) {
         });
       }}
     >
+      {warning}
       <Select
         label="Provider"
         prompt="Choose a provider"

@@ -45,7 +45,7 @@ func DisplayName(provider string) string {
 }
 
 func (c *Client) Models(ctx context.Context, provider string) ([]string, error) {
-	if _, enabled := c.providers[provider]; !enabled {
+	if _, enabled := c.account.provider(provider); !enabled {
 		return nil, fmt.Errorf("%w: %s", ErrProviderNotConfigured, provider)
 	}
 	listed, failure := c.bifrost.ListModelsRequest(

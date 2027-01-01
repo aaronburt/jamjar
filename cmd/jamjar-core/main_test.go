@@ -21,7 +21,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
 
@@ -34,6 +33,7 @@ func settingsFor(t *testing.T) settings {
 		publicURL:      "http://localhost:8080",
 		sandboxAddress: "http://127.0.0.1:1",
 		sandboxKey:     sandboxKey,
+		masterKey:      sandboxKey,
 	}
 }
 
@@ -97,16 +97,16 @@ func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
 	}
 }
 
-func TestRunFailsWhenAModelProviderIsNotOneJamJarSupports(t *testing.T) {
+func TestRunFailsWithoutAProperMasterKey(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	wrong := settingsFor(t)
-	wrong.providers = map[string]llm.Provider{"made-up": {APIKey: "key"}}
+	wrong.masterKey = ""
 
 	err = run(context.Background(), logger, listener, wrong)
 
-	require.ErrorContains(t, err, "made-up")
+	require.ErrorContains(t, err, "JAMJAR_MASTER_KEY")
 }
 
 func TestRunFailsWithoutAProperSandboxKey(t *testing.T) {
@@ -167,7 +167,6 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 	finished := make(chan error, 1)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	linked := settingsFor(t)
-	linked.providers = map[string]llm.Provider{"openai": {APIKey: "test-key", BaseURL: provider.URL}}
 	linked.sandboxAddress = helper.URL
 	go func() { finished <- run(ctx, logger, listener, linked) }()
 	jar, err := cookiejar.New(nil)
@@ -194,7 +193,9 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 
 	status, answer := send(http.MethodPut, "/api/password", `{"new_password":"correct horse battery"}`)
 	require.Equal(t, http.StatusOK, status, answer)
-	status, answer = send(http.MethodPut, "/api/settings", `{"default_model":"openai/test-model"}`)
+	status, answer = send(http.MethodPut, "/api/providers/vllm", `{"value":"`+provider.URL+`"}`)
+	require.Equal(t, http.StatusOK, status, answer)
+	status, answer = send(http.MethodPut, "/api/settings", `{"default_model":"vllm/test-model"}`)
 	require.Equal(t, http.StatusOK, status, answer)
 	watching, cancelWatching := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelWatching()
@@ -259,20 +260,5 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 		assert.NoError(t, err)
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not stop after cancel")
-	}
-}
-
-func TestRunFailsWhenTheClassifierModelCannotBeUsed(t *testing.T) {
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	for _, model := range []string{"small", "openai/", "gemini/small"} {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		wrong := settingsFor(t)
-		wrong.providers = map[string]llm.Provider{"openai": {APIKey: "key"}}
-		wrong.classifier = model
-
-		err = run(context.Background(), logger, listener, wrong)
-
-		require.ErrorContains(t, err, "JAMJAR_CLASSIFIER_MODEL", model)
 	}
 }

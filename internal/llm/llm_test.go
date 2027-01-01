@@ -271,57 +271,75 @@ func TestNewRefusesAnAddressThatIsNotAWebAddress(t *testing.T) {
 	}
 }
 
-var approvedSettingLines = map[string]string{
-	"anthropic":   "ANTHROPIC_API_KEY",
-	"openai":      "OPENAI_API_KEY",
-	"gemini":      "GEMINI_API_KEY",
-	"opencode-go": "OPENCODE_API_KEY",
-	"openrouter":  "OPENROUTER_API_KEY",
-	"deepseek":    "DEEPSEEK_API_KEY",
-	"mistral":     "MISTRAL_API_KEY",
-	"groq":        "GROQ_API_KEY",
-	"xai":         "XAI_API_KEY",
-	"cohere":      "COHERE_API_KEY",
-	"cerebras":    "CEREBRAS_API_KEY",
-	"fireworks":   "FIREWORKS_API_KEY",
-	"perplexity":  "PERPLEXITY_API_KEY",
-	"nebius":      "NEBIUS_API_KEY",
-	"parasail":    "PARASAIL_API_KEY",
-	"huggingface": "HUGGINGFACE_API_KEY",
-	"baseten":     "BASETEN_API_KEY",
-	"byteplus":    "BYTEPLUS_API_KEY",
-	"minimax":     "MINIMAX_API_KEY",
-	"kimchi":      "KIMCHI_API_KEY",
-	"sarvam":      "SARVAM_API_KEY",
-	"wafer":       "WAFER_API_KEY",
-	"ollama":      "OLLAMA_URL",
-	"vllm":        "VLLM_URL",
-	"sgl":         "SGLANG_URL",
+var approvedProviders = []string{
+	"anthropic",
+	"openai",
+	"gemini",
+	"opencode-go",
+	"openrouter",
+	"deepseek",
+	"mistral",
+	"groq",
+	"xai",
+	"cohere",
+	"cerebras",
+	"fireworks",
+	"perplexity",
+	"nebius",
+	"parasail",
+	"huggingface",
+	"baseten",
+	"byteplus",
+	"minimax",
+	"kimchi",
+	"sarvam",
+	"wafer",
+	"ollama",
+	"vllm",
+	"sgl",
 }
 
 var onTheOwnersMachines = []string{"ollama", "vllm", "sgl"}
 
-func TestEveryApprovedProviderIsTurnedOnByItsOwnSettingsLine(t *testing.T) {
-	assert.Equal(t, approvedSettingLines, SettingLines())
-
-	for name, line := range approvedSettingLines {
-		providers := ProvidersFromEnv(func(asked string) string {
-			if asked == line {
-				return "http://value-of-" + name
-			}
-			return ""
-		})
-
-		expected := Provider{APIKey: "http://value-of-" + name}
-		if slices.Contains(onTheOwnersMachines, name) {
-			expected = Provider{BaseURL: "http://value-of-" + name}
-		}
-		assert.Equal(t, map[string]Provider{name: expected}, providers, line)
+func TestTheApprovedProvidersAreSupportedAndOnlyOwnServersNeedAnAddress(t *testing.T) {
+	assert.Equal(t, approvedProviders, Supported())
+	for _, name := range approvedProviders {
+		assert.Equal(t, slices.Contains(onTheOwnersMachines, name), NeedsAddress(name), name)
 	}
 }
 
+func TestAProviderCanBeAddedChangedAndRemovedWhileRunning(t *testing.T) {
+	first, second := newStandIn(t), newStandIn(t)
+	client := newClient(t, nil)
+	ask := func() error {
+		_, _, err := collect(t, client, context.Background(), "openai/test-model")
+		return err
+	}
+	require.ErrorIs(t, ask(), ErrProviderNotConfigured)
+
+	require.NoError(t, client.Set("openai", Provider{APIKey: "key-one", BaseURL: first.server.URL}))
+	require.NoError(t, ask())
+	require.Len(t, first.requests(), 1)
+	assert.Contains(t, first.requests()[0].key, "key-one")
+
+	require.NoError(t, client.Set("openai", Provider{APIKey: "key-two", BaseURL: second.server.URL}))
+	require.NoError(t, ask())
+	assert.Len(t, first.requests(), 1)
+	require.Len(t, second.requests(), 1)
+	assert.Contains(t, second.requests()[0].key, "key-two")
+
+	client.Remove("openai")
+	require.ErrorIs(t, ask(), ErrProviderNotConfigured)
+	assert.Empty(t, client.Providers())
+
+	require.NoError(t, client.Set("openai", Provider{APIKey: "key-three", BaseURL: first.server.URL}))
+	require.NoError(t, ask())
+	assert.Len(t, first.requests(), 2)
+	require.Error(t, client.Set("made-up", Provider{APIKey: "a"}))
+}
+
 func TestEveryApprovedProviderCanHoldAChatThroughJamJar(t *testing.T) {
-	for name := range approvedSettingLines {
+	for _, name := range approvedProviders {
 		t.Run(name, func(t *testing.T) {
 			provider := newStandIn(t)
 			if name == "perplexity" || name == "cerebras" {
@@ -359,24 +377,16 @@ func TestEveryApprovedProviderCanHoldAChatThroughJamJar(t *testing.T) {
 
 func TestOnlyProvidersOnTheOwnersMachinesMayCallPrivateAddresses(t *testing.T) {
 	providers := map[string]Provider{}
-	for name := range approvedSettingLines {
+	for _, name := range approvedProviders {
 		providers[name] = Provider{APIKey: "a", BaseURL: "http://192.168.1.5:8000"}
 	}
 	all := &account{providers: providers}
 
-	for name := range approvedSettingLines {
+	for _, name := range approvedProviders {
 		config, err := all.GetConfigForProvider(schemas.ModelProvider(name))
 		require.NoError(t, err, name)
 		assert.Equal(t, slices.Contains(onTheOwnersMachines, name), config.NetworkConfig.AllowPrivateNetwork, name)
 	}
-}
-
-func TestProvidersFromEnvTurnsOnOnlyProvidersWithAKey(t *testing.T) {
-	env := map[string]string{"ANTHROPIC_API_KEY": "key-a", "OPENAI_API_KEY": "", "GEMINI_API_KEY": "key-g", "OPENCODE_API_KEY": "key-o"}
-
-	providers := ProvidersFromEnv(func(name string) string { return env[name] })
-
-	assert.Equal(t, map[string]Provider{"anthropic": {APIKey: "key-a"}, "gemini": {APIKey: "key-g"}, "opencode-go": {APIKey: "key-o"}}, providers)
 }
 
 func TestSplitModelSeparatesProviderFromModelAtTheFirstSlash(t *testing.T) {

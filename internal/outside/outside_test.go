@@ -38,8 +38,9 @@ func webServer(t *testing.T) (address string, requests *atomic.Int64) {
 	return listening.URL, requests
 }
 
-func newGate(address string, settings fakeSettings) *Gate {
-	return New(Config{Address: address, Settings: settings, Classifier: NewClassifier("openai/small", &fakeModel{}, settings, quiet), Logger: quiet})
+func newGate(address string, changed fakeSettings) *Gate {
+	settings := withModel(changed)
+	return New(Config{Address: address, Settings: settings, Classifier: NewClassifier(&fakeModel{}, settings, quiet), Logger: quiet})
 }
 
 func TestEveryToolAsksForAReason(t *testing.T) {

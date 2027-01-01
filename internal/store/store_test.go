@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var shippedMigrations = []string{"001_init.sql", "002_sign_in.sql", "003_jobs.sql", "004_settings.sql", "005_agent_loop.sql", "006_job_colour.sql", "007_checks.sql"}
+var shippedMigrations = []string{"001_init.sql", "002_sign_in.sql", "003_jobs.sql", "004_settings.sql", "005_agent_loop.sql", "006_job_colour.sql", "007_checks.sql", "008_providers.sql"}
 
 func openTemp(t *testing.T) (*Store, string) {
 	t.Helper()

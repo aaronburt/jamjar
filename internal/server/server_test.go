@@ -61,6 +61,7 @@ type harness struct {
 	store   *store.Store
 	jobs    *fakeJobs
 	models  *fakeModels
+	keeper  *fakeKeeper
 	live    *live.Hub
 	clock   sync.Mutex
 	now     time.Time
@@ -74,13 +75,14 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	parsed, err := ParsePublicURL(publicURL)
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
 	h.handler, err = New(Config{
 		Store:     database,
 		Logger:    logger,
 		PublicURL: parsed,
 		Page:      testPage,
 		Models:    h.models,
+		Providers: h.keeper,
 		Jobs:      h.jobs,
 		Live:      h.live,
 		Now: func() time.Time {

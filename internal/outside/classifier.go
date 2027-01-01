@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	ModelSetting      = "classifier_model"
 	StrictnessSetting = "classifier_strictness"
 	Lenient           = "lenient"
 	Balanced          = "balanced"
@@ -52,7 +53,6 @@ type Model interface {
 }
 
 type Classifier struct {
-	model    string
 	models   Model
 	settings Settings
 	logger   *slog.Logger
@@ -78,8 +78,8 @@ type Verdict struct {
 	Note    string
 }
 
-func NewClassifier(model string, models Model, settings Settings, logger *slog.Logger) *Classifier {
-	return &Classifier{model: model, models: models, settings: settings, logger: logger}
+func NewClassifier(models Model, settings Settings, logger *slog.Logger) *Classifier {
+	return &Classifier{models: models, settings: settings, logger: logger}
 }
 
 func (c *Classifier) Check(ctx context.Context, question Question) Verdict {
@@ -99,6 +99,10 @@ func (c *Classifier) Check(ctx context.Context, question Question) Verdict {
 }
 
 func (c *Classifier) ask(ctx context.Context, question Question) (Verdict, error) {
+	model, _, err := c.settings.Setting(ctx, ModelSetting)
+	if err != nil {
+		return Verdict{}, err
+	}
 	strictness, set, err := c.settings.Setting(ctx, StrictnessSetting)
 	if err != nil {
 		return Verdict{}, err
@@ -117,7 +121,7 @@ func (c *Classifier) ask(ctx context.Context, question Question) (Verdict, error
 	var answer strings.Builder
 	ended := false
 	for piece, err := range c.models.Stream(ctx, llm.Request{
-		Model:           c.model,
+		Model:           model,
 		Session:         question.Session,
 		System:          fmt.Sprintf(instructions, rule),
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(asked)}},

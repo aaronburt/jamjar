@@ -7,6 +7,7 @@ import (
 	"io"
 	"iter"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
@@ -22,6 +23,12 @@ type fakeSettings map[string]string
 func (f fakeSettings) Setting(_ context.Context, key string) (string, bool, error) {
 	value, set := f[key]
 	return value, set, nil
+}
+
+func withModel(changed fakeSettings) fakeSettings {
+	settings := fakeSettings{ModelSetting: "openai/small"}
+	maps.Copy(settings, changed)
+	return settings
 }
 
 type answered struct {
@@ -59,7 +66,7 @@ var (
 
 func check(settings fakeSettings, answers ...answered) (Verdict, *fakeModel) {
 	model := &fakeModel{answers: answers}
-	return NewClassifier("openai/small", model, settings, quiet).Check(context.Background(), question), model
+	return NewClassifier(model, withModel(settings), quiet).Check(context.Background(), question), model
 }
 
 func TestTheClassifierSeesTheOwnersWordsAndTheAgentsClaim(t *testing.T) {
