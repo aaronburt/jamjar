@@ -108,6 +108,7 @@ signedInTest(
     const web = page.getByRole("switch", { name: "Web access" });
     await web.press("Space");
     await expect(web).not.toBeChecked();
+    await expect(page.getByText("Saved.")).toBeAttached();
     await page.reload();
     await expect(web).not.toBeChecked();
     expect(complaints).toEqual([]);
