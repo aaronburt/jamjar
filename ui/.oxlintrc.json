@@ -45,6 +45,13 @@
       {
         "allow": ["**/*.css"]
       }
+    ],
+    "jsx-a11y/no-noninteractive-tabindex": [
+      "error",
+      {
+        "tags": ["section"],
+        "roles": ["tabpanel"]
+      }
     ]
   },
   "ignorePatterns": ["node_modules", "test-results", "playwright-report"]

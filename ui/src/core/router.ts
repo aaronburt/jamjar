@@ -1,4 +1,8 @@
-export type Screen = { name: "start" } | { name: "not-found" };
+export type Screen =
+  | { name: "start" }
+  | { name: "jobs" }
+  | { name: "job"; id: number }
+  | { name: "not-found" };
 
 export interface Place {
   path(): string;
@@ -15,6 +19,13 @@ export interface Router {
 export function screenAt(path: string): Screen {
   if (path === "/") {
     return { name: "start" };
+  }
+  if (path === "/jobs") {
+    return { name: "jobs" };
+  }
+  const job = /^\/jobs\/([1-9]\d*)$/.exec(path);
+  if (job) {
+    return { name: "job", id: Number(job[1]) };
   }
   return { name: "not-found" };
 }

@@ -24,6 +24,7 @@ interface SessionAnswer {
 
 export interface Session {
   load(): Promise<void>;
+  check(): Promise<void>;
   setPassword(password: string): Promise<Outcome>;
   signIn(password: string): Promise<Outcome>;
 }
@@ -70,6 +71,15 @@ export function createSession(api: Api, store: Store<SessionState>): Session {
         keep(await api.call<SessionAnswer>("GET", "/api/session"));
       } catch {
         store.set({ known: false, unreachable: true });
+      }
+    },
+    async check() {
+      try {
+        keep(await api.call<SessionAnswer>("GET", "/api/session"));
+      } catch (error) {
+        if (error instanceof ApiError) {
+          throw error;
+        }
       }
     },
     setPassword: (password) =>

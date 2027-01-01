@@ -2,7 +2,7 @@
 
 A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page so far has the password screen; jobs still go through the addresses below.
+So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page sets the password, starts jobs and shows them working.
 
 ## Run
 

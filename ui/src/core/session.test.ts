@@ -57,6 +57,22 @@ test("loading that cannot reach the core says so", async () => {
   expect(store.get()).toEqual({ known: false, unreachable: true });
 });
 
+test("checking again shows the password screen only when the core says nobody is signed in", async () => {
+  const { session, store } = sessionAnswering([
+    () => {
+      throw new TypeError("Failed to fetch");
+    },
+    () => ({ password_set: true, signed_in: false }),
+  ]);
+  store.set({ known: true, passwordSet: true, signedIn: true });
+
+  await session.check();
+  expect(store.get()).toMatchObject({ known: true, signedIn: true });
+
+  await session.check();
+  expect(store.get()).toMatchObject({ known: true, signedIn: false });
+});
+
 test("setting the first password signs this browser in", async () => {
   const { session, store, calls } = sessionAnswering([
     () => ({ password_set: true, signed_in: true }),

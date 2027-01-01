@@ -1,0 +1,167 @@
+import { useEffect, type ReactNode, type Ref } from "react";
+import type { Jobs, JobsState } from "../core/jobs";
+import type { Router, Screen } from "../core/router";
+import { Banner } from "../parts/Banner";
+import { Button } from "../parts/Button";
+import { JobList } from "../parts/JobList";
+import { Link, textLink } from "../parts/Link";
+import { JobScreen } from "./JobScreen";
+import { Page, Shell, startLink } from "./Shell";
+import { StartScreen } from "./StartScreen";
+
+interface SignedInProps {
+  router: Router;
+  screen: Screen;
+  jobs: Jobs;
+  state: JobsState;
+  titleRef: Ref<HTMLHeadingElement>;
+  title: string;
+}
+
+function Plain({
+  title,
+  titleRef,
+  children,
+}: {
+  title: string;
+  titleRef: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}) {
+  return (
+    <Page>
+      <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
+        {title}
+      </h1>
+      {children}
+    </Page>
+  );
+}
+
+export function signedInTitle(screen: Screen, state: JobsState): string {
+  switch (screen.name) {
+    case "start":
+      return "Start a job";
+    case "jobs":
+      return "Jobs";
+    case "not-found":
+      return "Nothing at this address";
+    case "job": {
+      const job = state.jobs.find((each) => each.id === screen.id);
+      const reading =
+        state.open?.id === screen.id ? state.open.reading : "reading";
+      if (reading === "missing") {
+        return "There is no such job";
+      }
+      return job?.title ?? `Job ${screen.id}`;
+    }
+  }
+}
+
+export function SignedIn({
+  router,
+  screen,
+  jobs,
+  state,
+  titleRef,
+  title,
+}: SignedInProps) {
+  const openID = screen.name === "job" ? screen.id : undefined;
+  useEffect(() => {
+    if (openID === undefined) {
+      return;
+    }
+    void jobs.open(openID);
+    return () => jobs.leave();
+  }, [jobs, openID]);
+
+  const body = () => {
+    switch (screen.name) {
+      case "start":
+        return (
+          <StartScreen
+            state={state}
+            jobs={jobs}
+            titleRef={titleRef}
+            onStarted={(id) => router.go(`/jobs/${id}`)}
+          />
+        );
+      case "jobs":
+        return (
+          <Plain title={title} titleRef={titleRef}>
+            <Link to="/" className={startLink}>
+              Start a job
+            </Link>
+            <JobList jobs={state.jobs} />
+          </Plain>
+        );
+      case "job": {
+        const job = state.jobs.find((each) => each.id === screen.id);
+        const open = state.open?.id === screen.id ? state.open : undefined;
+        if (open?.reading === "missing") {
+          return (
+            <Plain title={title} titleRef={titleRef}>
+              <p className="max-w-prose text-body">
+                Nothing has the number {screen.id}.{" "}
+                <Link to="/" className={textLink}>
+                  Go to Start a job
+                </Link>
+              </p>
+            </Plain>
+          );
+        }
+        if (open?.reading === "failed") {
+          return (
+            <Plain title={title} titleRef={titleRef}>
+              <Banner headline="JamJar could not read this job.">
+                Check that it is running, then try again.
+              </Banner>
+              <Button type="button" onPress={() => void jobs.open(screen.id)}>
+                Try again
+              </Button>
+            </Plain>
+          );
+        }
+        if (open?.reading !== "ready" || !job) {
+          return (
+            <Plain title={title} titleRef={titleRef}>
+              <output className="text-body text-ink-muted">
+                Reading this job.
+              </output>
+            </Plain>
+          );
+        }
+        return (
+          <JobScreen
+            key={job.id}
+            state={state}
+            open={open}
+            job={job}
+            jobs={jobs}
+            titleRef={titleRef}
+          />
+        );
+      }
+      case "not-found":
+        return (
+          <Plain title={title} titleRef={titleRef}>
+            <p className="max-w-prose text-body">
+              This address does not lead anywhere in JamJar.{" "}
+              <Link to="/" className={textLink}>
+                Go to Start a job
+              </Link>
+            </p>
+          </Plain>
+        );
+    }
+  };
+
+  return (
+    <Shell
+      jobs={state.jobs}
+      currentID={openID}
+      atStart={screen.name === "start"}
+    >
+      {body()}
+    </Shell>
+  );
+}

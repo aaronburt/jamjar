@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createApi } from "./core/api";
+import { createJobs, emptyJobs, type JobsState } from "./core/jobs";
+import { createLive } from "./core/live";
 import { createRouter } from "./core/router";
 import { createSession, type SessionState } from "./core/session";
 import { createStore } from "./core/store";
@@ -18,14 +20,68 @@ const router = createRouter({
   onBackOrForward: (listener) => window.addEventListener("popstate", listener),
 });
 const sessionStore = createStore<SessionState>({ known: false });
-const session = createSession(
-  createApi((address, init) => fetch(address, init)),
-  sessionStore,
-);
+const api = createApi((address, init) => fetch(address, init));
+const session = createSession(api, sessionStore);
+const jobsStore = createStore<JobsState>(emptyJobs);
+const jobs = createJobs(api, jobsStore, () => void session.check());
+
+const live = createLive({
+  connect(hearing) {
+    const address = new URL("/api/live", window.location.href);
+    address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(address);
+    socket.addEventListener("open", hearing.opened);
+    socket.addEventListener("message", (message: MessageEvent<string>) =>
+      hearing.message(message.data),
+    );
+    socket.addEventListener("close", (closed) => hearing.closed(closed.code));
+    return () => socket.close();
+  },
+  wait(milliseconds, then) {
+    const waiting = setTimeout(then, milliseconds);
+    return () => clearTimeout(waiting);
+  },
+  onEvent: jobs.hear,
+  onConnected() {
+    jobs.connection(false);
+    void jobs.load();
+    const open = jobsStore.get().open;
+    if (open) {
+      void jobs.open(open.id);
+    }
+  },
+  onLost() {
+    jobs.connection(true);
+    void session.check();
+  },
+  onSignedOut: () => void session.check(),
+});
+
+let signedIn = false;
+sessionStore.subscribe(() => {
+  const state = sessionStore.get();
+  const now = state.known && state.signedIn;
+  if (now === signedIn) {
+    return;
+  }
+  signedIn = now;
+  if (now) {
+    live.start();
+    return;
+  }
+  live.stop();
+  jobs.clear();
+});
 void session.load();
 
 createRoot(root).render(
   <StrictMode>
-    <App router={router} session={session} sessionStore={sessionStore} />
+    <App
+      router={router}
+      session={session}
+      sessionStore={sessionStore}
+      jobs={jobs}
+      jobsStore={jobsStore}
+    />
   </StrictMode>,
 );

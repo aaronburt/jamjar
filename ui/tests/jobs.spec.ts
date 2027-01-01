@@ -1,0 +1,240 @@
+import {
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  signedInTest,
+  test,
+} from "./core";
+import { gate } from "./stand-in";
+
+test("the first job asks for a default model, then starts", async ({
+  page,
+  standIn,
+  complaints,
+}) => {
+  await page.request.put("/api/password", {
+    data: { new_password: "a few words in a row" },
+  });
+  standIn.replies.push({ pieces: ["Hello."] });
+  await page.goto("/");
+  const model = page.getByLabel("Default model");
+  await expectAccessible(page);
+
+  await model.fill("claude");
+  await page.getByRole("button", { name: "Save this model" }).click();
+  await expect(model).toHaveAccessibleDescription(
+    /Write it as provider\/model/,
+  );
+  await model.fill("openai/gpt");
+  await page.getByRole("button", { name: "Save this model" }).click();
+  await expect(model).toHaveAccessibleDescription(/is not turned on/);
+  await model.fill("vllm/test-model");
+  await page.getByRole("button", { name: "Save this model" }).click();
+
+  const box = page.getByLabel("What should JamJar do?");
+  await expect(box).toHaveAccessibleDescription(
+    "Runs on vllm/test-model, the default model.",
+  );
+  await expectAccessible(page);
+  await box.fill("Say hello");
+  await box.press("Enter");
+
+  await expect(page).toHaveURL("/jobs/1");
+  await expect(page.getByRole("heading", { name: "Say hello" })).toBeFocused();
+  await expect(page).toHaveTitle("Say hello · JamJar");
+  await expect(page.getByRole("main")).toContainText(/Done at \d\d:\d\d/);
+  await expect(page.getByRole("article").last()).toContainText("Hello.");
+  expect(
+    complaints.filter((complaint) => !complaint.includes("status of 400")),
+  ).toEqual([]);
+});
+
+signedInTest(
+  "a job is watched live, from its first words to its last",
+  async ({ page, standIn }) => {
+    const writing = gate();
+    const running = gate();
+    standIn.replies.push(
+      {
+        pieces: ["I will look ", "first."],
+        beforeEnd: writing.closed,
+        steps: [
+          { command: "ls photos", description: "List the photos" },
+          { command: "cat missing" },
+        ],
+      },
+      { pieces: ["There is **one** photo.\nNothing else."] },
+    );
+    standIn.commands.push(
+      { pieces: ["a.jpg\n"], beforeEnd: running.closed },
+      { pieces: ["no such file\n"], exitCode: 1 },
+    );
+    await page.goto("/");
+    await page.getByLabel("What should JamJar do?").fill("Sort the photos");
+    await page.getByRole("button", { name: "Start this job" }).click();
+
+    const main = page.getByRole("main");
+    await expect(main).toContainText("I will look first.");
+    await expect(
+      page.getByRole("heading", { name: "JamJar is writing" }),
+    ).toBeAttached();
+    await expect(main).toContainText("Working");
+    await expectAccessible(page);
+    writing.open();
+
+    const steps = page
+      .getByRole("list", { name: "Steps" })
+      .getByRole("listitem");
+    await expect(steps.nth(0)).toContainText("Working: List the photos");
+    await expect(steps.nth(1)).toContainText("Next: cat missing");
+    await steps.nth(0).getByText("Output, 1 line").click();
+    await expect(steps.nth(0)).toContainText("$ ls photos");
+    await expect(steps.nth(0)).toContainText("a.jpg");
+    await expectAccessible(page);
+    running.open();
+
+    await expect(steps.nth(0)).toContainText("Done: List the photos");
+    await expect(steps.nth(1)).toContainText("Failed: cat missing");
+    await expect(main).toContainText("There is **one** photo.");
+    await expect(main).toContainText(/Done at/);
+    await expect(
+      page.getByRole("button", { name: "Stop this job" }),
+    ).toBeHidden();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.reload();
+    await expect(steps.nth(1)).toContainText("Failed: cat missing");
+  },
+);
+
+signedInTest(
+  "a job can be stopped, and a reply queues it again",
+  async ({ page, standIn }) => {
+    const never = gate();
+    standIn.replies.push({ pieces: ["Thinking"], beforeEnd: never.closed });
+    await page.goto("/");
+    await page.getByLabel("What should JamJar do?").fill("Count to a million");
+    await page.getByRole("button", { name: "Start this job" }).click();
+    await expect(page.getByRole("main")).toContainText("Thinking");
+
+    await page.getByRole("button", { name: "Stop this job" }).click();
+
+    await expect(page.getByRole("main")).toContainText(/Stopped at/);
+    standIn.replies.push({ pieces: ["One is enough."] });
+    const box = page.getByLabel("Add to this job");
+    await expect(box).toHaveAccessibleDescription(
+      "A new message queues this job again.",
+    );
+    await box.fill("Just one, then");
+    await box.press("Enter");
+
+    await expect(page.getByRole("main")).toContainText("One is enough.");
+    await expect(page.getByRole("main")).toContainText("Just one, then");
+    await expect(page.getByRole("main")).toContainText(/Done at/);
+    await expect(box).toHaveValue("");
+    await expect(box).toBeFocused();
+    never.open();
+  },
+);
+
+signedInTest("a job that fails says why", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("What should JamJar do?").fill("Do anything");
+  await page.getByRole("button", { name: "Start this job" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("This job failed.");
+  await expect(page.getByRole("alert")).toContainText(
+    "The test gave no answer for this.",
+  );
+  await expectAccessible(page);
+});
+
+signedInTest(
+  "the jobs are listed newest first, and each opens",
+  async ({ page, standIn }) => {
+    standIn.replies.push({ pieces: ["One."] }, { pieces: ["Two."] });
+    for (const message of ["First job", "Second job"]) {
+      await page.request.post("/api/jobs", { data: { message } });
+    }
+    await page.goto("/jobs");
+    const list = page.getByRole("main").getByRole("listitem");
+    await expect(list).toHaveText([/Second job.*Done/, /First job.*Done/]);
+    await expectAccessible(page);
+
+    await list.nth(1).getByRole("link").click();
+
+    await expect(page).toHaveURL("/jobs/1");
+    await expect(
+      page.getByRole("heading", { name: "First job" }),
+    ).toBeFocused();
+    await page.goBack();
+    await expect(
+      page.getByRole("heading", { name: "Jobs", exact: true }),
+    ).toBeFocused();
+  },
+);
+
+signedInTest("a job that does not exist says so", async ({ page }) => {
+  await page.goto("/jobs/99");
+
+  await expect(
+    page.getByRole("heading", { name: "There is no such job" }),
+  ).toBeVisible();
+  await expectAccessible(page);
+});
+
+signedInTest(
+  "a dropped connection is said, and the page catches up when it returns",
+  async ({ page, standIn }) => {
+    const answer = gate();
+    standIn.replies.push({ pieces: ["Here it is."], before: answer.closed });
+    await page.request.post("/api/jobs", { data: { message: "Wait for me" } });
+    let drop: (() => void) | undefined;
+    let refuse = false;
+    await page.routeWebSocket("/api/live", (socket) => {
+      if (refuse) {
+        void socket.close();
+        return;
+      }
+      socket.connectToServer();
+      drop = () => void socket.close();
+    });
+    await page.goto("/jobs/1");
+    await expect(
+      page.getByRole("heading", { name: "Wait for me" }),
+    ).toBeVisible();
+
+    refuse = true;
+    drop?.();
+    await expect(page.getByText("The live connection dropped.")).toBeVisible();
+    await expectAccessible(page);
+    answer.open();
+    refuse = false;
+
+    await expect(page.getByRole("main")).toContainText("Here it is.");
+    await expect(page.getByText("The live connection dropped.")).toBeHidden();
+  },
+);
+
+signedInTest(
+  "a long conversation opens at its end and keeps the heading and message box in reach",
+  async ({ page, standIn }) => {
+    standIn.replies.push({
+      pieces: [`${"A line of a long reply.\n".repeat(200)}The very end.`],
+    });
+    await page.request.post("/api/jobs", {
+      data: { message: "W".repeat(80) },
+    });
+    await page.goto("/jobs/1");
+
+    await expect(
+      page.getByRole("article").getByText("The very end."),
+    ).toBeInViewport();
+    await expect(page.getByLabel("Add to this job")).toBeInViewport();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expectNoSidewaysScroll(page);
+    await expect(page.getByLabel("Add to this job")).toBeInViewport();
+  },
+);
