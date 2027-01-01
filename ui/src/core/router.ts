@@ -2,6 +2,8 @@ export const settingsSections = [
   "models",
   "chats",
   "safety-check",
+  "instructions",
+  "memory",
   "appearance",
   "sign-in",
 ] as const;
@@ -12,7 +14,7 @@ export type Screen =
   | { name: "start" }
   | { name: "jobs" }
   | { name: "settings"; section?: SettingsSection }
-  | { name: "job"; id: string }
+  | { name: "job"; id: string; message?: number }
   | { name: "not-found" };
 
 export interface Place {
@@ -41,11 +43,17 @@ export function screenAt(path: string): Screen {
   if (section) {
     return { name: "settings", section };
   }
-  const job = /^\/chats\/([\w-]+)$/.exec(path);
+  const job = /^\/chats\/([\w-]+)(?:\/(\d+))?$/.exec(path);
   if (job?.[1]) {
-    return { name: "job", id: job[1] };
+    return job[2] === undefined
+      ? { name: "job", id: job[1] }
+      : { name: "job", id: job[1], message: Number(job[2]) };
   }
   return { name: "not-found" };
+}
+
+export function messageAddress(id: string, message?: number): string {
+  return message === undefined ? `/chats/${id}` : `/chats/${id}/${message}`;
 }
 
 export function addressOf(screen: Screen): string | undefined {
@@ -55,7 +63,7 @@ export function addressOf(screen: Screen): string | undefined {
     case "jobs":
       return "/chats";
     case "job":
-      return `/chats/${screen.id}`;
+      return messageAddress(screen.id, screen.message);
     default:
       return undefined;
   }

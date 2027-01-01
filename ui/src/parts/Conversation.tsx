@@ -124,7 +124,7 @@ function StepLine({ step, early }: { step: ShownStep; early: boolean }) {
         >
           <pre className="font-mono text-output text-ink">
             <span className="text-ink-muted">
-              {step.check && step.check.tool !== commandTool
+              {step.note || (step.check && step.check.tool !== commandTool)
                 ? `${step.command}\n`
                 : `$ ${step.command}\n`}
             </span>
@@ -144,7 +144,7 @@ function Parts({
   early?: ShownStep[];
 }) {
   return parts.map((part) => (
-    <div key={part.key} className="flex flex-col gap-2">
+    <div key={part.key} data-message={part.key} className="flex flex-col gap-2">
       {part.text ? <Reply text={part.text} /> : null}
       {part.steps.length > 0 ? (
         <ul aria-label="Steps" className="-mx-2 flex flex-col">
@@ -161,8 +161,14 @@ function Parts({
   ));
 }
 
-function Folded({ took, parts }: { took: number; parts: AgentPart[] }) {
-  const [open, setOpen] = useState(false);
+interface FoldedProps {
+  took: number;
+  parts: AgentPart[];
+  unfolded: boolean;
+}
+
+function Folded({ took, parts, unfolded }: FoldedProps) {
+  const [open, setOpen] = useState(unfolded);
   const steps = parts.flatMap((part) => part.steps);
   return (
     <div className="flex flex-col gap-1">
@@ -208,7 +214,13 @@ function AtWork({ parts }: { parts: AgentPart[] }) {
   );
 }
 
-function AgentSaid({ turn, folds }: { turn: AgentTurn; folds: boolean }) {
+interface AgentSaidProps {
+  turn: AgentTurn;
+  folds: boolean;
+  found?: number;
+}
+
+function AgentSaid({ turn, folds, found }: AgentSaidProps) {
   const { parts, took } = turn;
   const lastAtWork = parts.findLastIndex((part) => part.steps.length > 0);
   if (!folds || took === undefined || lastAtWork < 0) {
@@ -219,10 +231,17 @@ function AgentSaid({ turn, folds }: { turn: AgentTurn; folds: boolean }) {
     );
   }
   const answer = parts.slice(lastAtWork + 1);
+  const folded = parts.slice(0, lastAtWork + 1);
+  const holdsFound = folded.some((part) => part.key === found);
   const lastWords = parts[lastAtWork]?.text;
   return (
     <>
-      <Folded took={took} parts={parts.slice(0, lastAtWork + 1)} />
+      <Folded
+        key={holdsFound ? found : "folded"}
+        took={took}
+        parts={folded}
+        unfolded={holdsFound}
+      />
       {answer.length === 0 && lastWords ? <Reply text={lastWords} /> : null}
       <Parts parts={answer} />
     </>
@@ -232,13 +251,15 @@ function AgentSaid({ turn, folds }: { turn: AgentTurn; folds: boolean }) {
 interface ConversationProps {
   turns: Turn[];
   folds: boolean;
+  found?: number;
 }
 
-export function Conversation({ turns, folds }: ConversationProps) {
+export function Conversation({ turns, folds, found }: ConversationProps) {
   return turns.map((turn) =>
     turn.who === "owner" ? (
       <article
         key={turn.key}
+        data-message={turn.key}
         className="flex max-w-bubble flex-col items-end gap-2 self-end text-ink"
       >
         <h2 className="sr-only">You said</h2>
@@ -271,7 +292,7 @@ export function Conversation({ turns, folds }: ConversationProps) {
         <h2 className="sr-only">
           {turn.writing === undefined ? "JamJar said" : "JamJar is writing"}
         </h2>
-        <AgentSaid turn={turn} folds={folds} />
+        <AgentSaid turn={turn} folds={folds} found={found} />
         {turn.writing === undefined ? null : (
           <div>
             <Reply text={turn.writing} writing />

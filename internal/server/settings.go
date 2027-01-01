@@ -11,6 +11,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
+	"github.com/aaronburt/jamjar/internal/store"
 	"github.com/aaronburt/jamjar/internal/titles"
 )
 
@@ -34,6 +35,11 @@ type settingsJSON struct {
 	TitleModel           string `json:"title_model"`
 	AutomaticSummaries   bool   `json:"automatic_summaries"`
 	OwnerName            string `json:"owner_name"`
+	Instructions         string `json:"instructions"`
+	DefaultInstructions  string `json:"default_instructions"`
+	NoteLength           int    `json:"note_length"`
+	MemorySize           int    `json:"memory_size"`
+	SearchResults        int    `json:"search_results"`
 }
 
 type settingsEnvelope struct {
@@ -57,13 +63,18 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	numbers := map[string]int{}
-	for _, limit := range []agent.Limit{agent.JobsAtOnce, agent.PauseAfter} {
-		number, err := s.store.NumberSetting(r.Context(), limit.Setting, limit.Start)
+	for _, limit := range []agent.Limit{agent.JobsAtOnce, agent.PauseAfter, store.NoteLength, store.MemorySize, store.SearchResults} {
+		number, err := s.store.Limit(r.Context(), limit)
 		if err != nil {
 			s.writeInternalError(w, r, err)
 			return
 		}
 		numbers[limit.Setting] = number
+	}
+	instructions, err := agent.CurrentInstructions(r.Context(), s.store)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
 	}
 	s.writeJSON(w, r, http.StatusOK, settingsEnvelope{Settings: settingsJSON{
 		DefaultModel:         stored[defaultModelSetting],
@@ -79,6 +90,11 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		TitleModel:           stored[titles.ModelSetting],
 		AutomaticSummaries:   stored[titles.SwitchSetting] != outside.SwitchOff,
 		OwnerName:            stored[agent.OwnerNameSetting],
+		Instructions:         instructions,
+		DefaultInstructions:  agent.StandingInstructions,
+		NoteLength:           numbers[store.NoteLength.Setting],
+		MemorySize:           numbers[store.MemorySize.Setting],
+		SearchResults:        numbers[store.SearchResults.Setting],
 	}})
 }
 
@@ -97,6 +113,10 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		TitleModel           *string `json:"title_model"`
 		AutomaticSummaries   *bool   `json:"automatic_summaries"`
 		OwnerName            *string `json:"owner_name"`
+		Instructions         *string `json:"instructions"`
+		NoteLength           *int    `json:"note_length"`
+		MemorySize           *int    `json:"memory_size"`
+		SearchResults        *int    `json:"search_results"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -157,7 +177,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	for _, asked := range []struct {
 		limit  agent.Limit
 		number *int
-	}{{agent.JobsAtOnce, request.JobsAtOnce}, {agent.PauseAfter, request.PauseAfter}} {
+	}{{agent.JobsAtOnce, request.JobsAtOnce}, {agent.PauseAfter, request.PauseAfter}, {store.NoteLength, request.NoteLength}, {store.MemorySize, request.MemorySize}, {store.SearchResults, request.SearchResults}} {
 		if asked.number == nil {
 			continue
 		}
@@ -167,6 +187,17 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes[asked.limit.Setting] = strconv.Itoa(*asked.number)
+	}
+	if request.Instructions != nil {
+		own := strings.TrimSpace(*request.Instructions)
+		if own == "" || utf8.RuneCountInString(own) > agent.MaxInstructions {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("instructions must have 1 to %d characters.", agent.MaxInstructions))
+			return
+		}
+		if own == agent.StandingInstructions {
+			own = ""
+		}
+		changes[agent.InstructionsSetting] = own
 	}
 	if len(changes) == 0 {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "No setting was given.")

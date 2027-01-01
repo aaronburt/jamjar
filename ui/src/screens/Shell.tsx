@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
-import { JobBar, JobList, StartLink } from "../parts/JobList";
+import { ChatList, type Search } from "../parts/ChatList";
+import { JobBar } from "../parts/JobList";
 
 interface ShellProps {
   jobs: Job[];
@@ -10,6 +11,7 @@ interface ShellProps {
   control?: ReactNode;
   owner: ReactNode;
   onOlder?: () => Promise<string | undefined>;
+  onSearch: Search;
   children: ReactNode;
 }
 
@@ -20,6 +22,7 @@ export function Shell({
   control,
   owner,
   onOlder,
+  onSearch,
   children,
 }: ShellProps) {
   return (
@@ -34,13 +37,14 @@ export function Shell({
         className="hidden w-full max-w-sidebar flex-none flex-col bg-surface wide:flex"
       >
         <Wordmark />
-        <div className="flex flex-none items-center justify-between py-2 pr-2 pl-5">
-          <h2 className="text-small font-bold text-ink-muted">Chats</h2>
-          <StartLink current={at === "start"} />
-        </div>
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
-        </div>
+        <ChatList
+          title={<h2 className="text-small font-bold text-ink-muted">Chats</h2>}
+          atStart={at === "start"}
+          jobs={jobs}
+          currentID={currentID}
+          onOlder={onOlder}
+          onSearch={onSearch}
+        />
         {owner}
       </nav>
       {children}

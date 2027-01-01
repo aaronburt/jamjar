@@ -6,7 +6,7 @@ import type { Session } from "../core/session";
 import type { Theme } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { JobList, StartLink } from "../parts/JobList";
+import { ChatList } from "../parts/ChatList";
 import { Link, textLink } from "../parts/Link";
 import { ChatModel } from "./ChatControls";
 import { JobScreen } from "./JobScreen";
@@ -152,9 +152,9 @@ export function SignedIn({
             <div className="wide:hidden">
               <Wordmark />
             </div>
-            <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2 wide:p-12">
-              <div className="mx-auto flex w-full max-w-measure flex-col">
-                <div className="flex items-center justify-between py-2 pl-3">
+            <div className="mx-auto flex min-h-0 w-full max-w-measure flex-1 flex-col wide:py-8">
+              <ChatList
+                title={
                   <h1
                     ref={titleRef}
                     tabIndex={-1}
@@ -162,10 +162,11 @@ export function SignedIn({
                   >
                     {title}
                   </h1>
-                  <StartLink />
-                </div>
-                <JobList jobs={state.jobs} onOlder={onOlder} />
-              </div>
+                }
+                jobs={state.jobs}
+                onOlder={onOlder}
+                onSearch={jobs.search}
+              />
             </div>
             <div className="wide:hidden">{owner}</div>
           </main>
@@ -213,6 +214,7 @@ export function SignedIn({
             open={open}
             job={job}
             jobs={jobs}
+            found={screen.message}
             titleRef={titleRef}
           />
         );
@@ -258,6 +260,7 @@ export function SignedIn({
         ) : null
       }
       onOlder={onOlder}
+      onSearch={jobs.search}
     >
       {body()}
     </Shell>

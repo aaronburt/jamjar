@@ -32,6 +32,7 @@ type jobJSON struct {
 	SafetyCheck bool   `json:"safety_check"`
 	Web         bool   `json:"web"`
 	Commands    bool   `json:"commands"`
+	Memory      bool   `json:"memory"`
 	Jam         string `json:"jam"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
@@ -41,6 +42,7 @@ type stepJSON struct {
 	ID          string `json:"id"`
 	Description string `json:"description"`
 	Command     string `json:"command"`
+	Note        bool   `json:"note,omitempty"`
 }
 
 type messageJSON struct {
@@ -67,6 +69,7 @@ type jobChangeRequest struct {
 	SafetyCheck *bool   `json:"safety_check"`
 	Web         *bool   `json:"web"`
 	Commands    *bool   `json:"commands"`
+	Memory      *bool   `json:"memory"`
 }
 
 type jobEnvelope struct {
@@ -92,6 +95,7 @@ func toJobJSON(job store.Job) jobJSON {
 		SafetyCheck: job.SafetyCheck,
 		Web:         job.Web,
 		Commands:    job.Commands,
+		Memory:      job.Memory,
 		Jam:         job.Jam,
 		CreatedAt:   job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   job.UpdatedAt.UTC().Format(time.RFC3339),
@@ -147,6 +151,9 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 }
 
 func toStepJSON(id, tool string, arguments map[string]json.RawMessage) stepJSON {
+	if tool == agent.SuggestNote {
+		return stepJSON{ID: id, Description: noteStep(arguments), Command: textOrNothing(arguments["text"]), Note: true}
+	}
 	step := stepJSON{ID: id, Description: textOrNothing(arguments["description"]), Command: textOrNothing(arguments["command"])}
 	if reason := textOrNothing(arguments[outside.ReasonArgument]); reason != "" && step.Command == "" {
 		delete(arguments, outside.ReasonArgument)
@@ -188,6 +195,7 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		SafetyCheck: onUnlessOff(request.SafetyCheck),
 		Web:         onUnlessOff(request.Web),
 		Commands:    onUnlessOff(request.Commands),
+		Memory:      onUnlessOff(request.Memory),
 		Message:     message,
 	}
 	if !s.filesAreAllowed(w, r, asked.Commands, message) {

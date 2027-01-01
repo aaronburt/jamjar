@@ -155,7 +155,7 @@ interface TextAreaProps {
   label: string;
   value: string;
   most: number;
-  example: string;
+  example?: string;
   onChange: (value: string) => void;
 }
 

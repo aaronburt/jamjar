@@ -1,5 +1,6 @@
 import {
   ArrowLeftIcon,
+  BrainIcon,
   CaretLeftIcon,
   CaretRightIcon,
   ChatCircleIcon,
@@ -8,6 +9,7 @@ import {
   DeviceMobileIcon,
   KeyIcon,
   MoonIcon,
+  NotePencilIcon,
   PaletteIcon,
   ShieldCheckIcon,
   SunIcon,
@@ -30,6 +32,8 @@ import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
 import { Switch } from "../parts/Switch";
 import { useWide } from "../parts/useWide";
+import { InstructionsSection } from "./InstructionsSection";
+import { MemorySection } from "./MemorySection";
 import { ModelRow } from "./ModelRow";
 import { Owner } from "./Owner";
 import { Providers } from "./Providers";
@@ -41,6 +45,8 @@ const sections: Record<SettingsSection, { title: string; icon: Icon }> = {
   models: { title: "Models", icon: CpuIcon },
   chats: { title: "Chats", icon: ChatCircleIcon },
   "safety-check": { title: "Safety check", icon: ShieldCheckIcon },
+  instructions: { title: "Instructions", icon: NotePencilIcon },
+  memory: { title: "Memory", icon: BrainIcon },
   appearance: { title: "Appearance", icon: PaletteIcon },
   "sign-in": { title: "Sign-in", icon: KeyIcon },
 };
@@ -73,6 +79,7 @@ export function SettingsScreen({
   const title = section ? sections[section].title : "Settings";
   const { settings, providers } = known.state;
   const on = providers.filter(({ state }) => state === "on").length;
+  const waiting = known.state.memory.waiting.length;
   const values: Partial<Record<SettingsSection, string>> = {
     models: `${on} ${on === 1 ? "provider" : "providers"}`,
     "safety-check": settings ? levelName(settings.classifier_strictness) : "",
@@ -97,6 +104,12 @@ export function SettingsScreen({
                 aria-hidden="true"
               />
               <span className="min-w-0 flex-1">{name}</span>
+              {each === "memory" && waiting > 0 ? (
+                <span className="inline-flex h-6 min-w-6 flex-none items-center justify-center rounded-pill bg-ink px-2 text-small font-bold text-on-ink tabular-nums">
+                  {waiting}
+                  <span className="sr-only"> waiting for you</span>
+                </span>
+              ) : null}
               {wide ? null : (
                 <>
                   <span className="text-small font-regular text-ink-muted">
@@ -251,6 +264,12 @@ function SectionBody({
             onSave={save}
             onSaveInPlace={saveInPlace}
           />
+        );
+      case "instructions":
+        return <InstructionsSection settings={settings} onSave={saveInPlace} />;
+      case "memory":
+        return (
+          <MemorySection jobs={jobs} memory={state.memory} onDone={setSaid} />
         );
       case "appearance":
         return <Appearance settings={settings} theme={theme} onSave={save} />;

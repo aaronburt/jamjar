@@ -23,6 +23,7 @@ type Event struct {
 	Message *store.Message
 	Check   *store.Check
 	Text    *Text
+	Notes   bool
 }
 
 type Text struct {
@@ -123,6 +124,12 @@ func (h *Hub) CheckSaved(check store.Check) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.sendAll(Event{Check: &check})
+}
+
+func (h *Hub) NotesChanged() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sendAll(Event{Notes: true})
 }
 
 func (h *Hub) Follow(job store.Job) *Run {

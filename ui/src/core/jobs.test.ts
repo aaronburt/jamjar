@@ -25,6 +25,7 @@ function job(id: string, change: Partial<Job> = {}): Job {
     safety_check: true,
     web: true,
     commands: true,
+    memory: true,
     jam: "raspberry",
     created_at: "2027-01-01T12:00:00Z",
     updated_at: "2027-01-01T12:00:00Z",
@@ -72,6 +73,8 @@ const settings: Settings = {
   title_model: "",
   automatic_summaries: true,
   owner_name: "Sam",
+  instructions: "You are JamJar.",
+  default_instructions: "You are JamJar.",
   jobs_at_once: 3,
   pause_after: 50,
 };
@@ -109,6 +112,7 @@ test("loading reads the newest jobs and the settings", async () => {
     "/api/jobs",
     "/api/settings",
     "/api/providers",
+    "/api/notes",
   ]);
   expect(store.get().jobs.map((each) => each.id)).toEqual(["2", "1"]);
   expect(store.get().settings).toEqual(settings);
@@ -730,4 +734,64 @@ test("a chat that needs the owner is kept however old it is", async () => {
   await jobs.load();
   expect(store.get().jobs.map(({ id }) => id)).toEqual(["9", "1"]);
   expect(store.get().olderBefore).toBe("9");
+});
+
+const remembered = (used: number) => ({
+  notes: [],
+  waiting: [],
+  used,
+  most: 8192,
+  longest: 500,
+});
+
+test("memory is read again when another page or a chat changed it", async () => {
+  const { jobs, store, calls } = jobsAnswering(() => remembered(12));
+
+  jobs.hear({ type: "notes" });
+  await expect.poll(() => store.get().memory.used).toBe(12);
+
+  expect(calls).toEqual([["GET", "/api/notes"]]);
+});
+
+test("changing memory keeps what the core answers, and says why it refused", async () => {
+  let refuse = false;
+  const { jobs, store } = jobsAnswering(() => {
+    if (refuse) {
+      throw new ApiError(409, "memory_full");
+    }
+    return remembered(5);
+  });
+
+  expect(await jobs.changeMemory({ kind: "add", text: "tea" })).toEqual({
+    ok: true,
+  });
+  refuse = true;
+  expect(await jobs.changeMemory({ kind: "add", text: "jam" })).toEqual({
+    ok: false,
+    problem: "memory_full",
+  });
+
+  expect(store.get().memory).toEqual(remembered(5));
+});
+
+test("an older reading of memory does not replace a newer one", async () => {
+  const old = Promise.withResolvers<unknown>();
+  const { jobs, store } = jobsAnswering((method) =>
+    method === "GET" ? old.promise : remembered(2),
+  );
+
+  jobs.hear({ type: "notes" });
+  await jobs.changeMemory({ kind: "remove", id: 1 });
+  old.resolve(remembered(1));
+  await Promise.resolve();
+
+  expect(store.get().memory.used).toBe(2);
+});
+
+test("a search asks for the words as they were typed", async () => {
+  const found = [{ job: job("1"), message_id: 3, snippet: "a & b" }];
+  const { jobs, calls } = jobsAnswering(() => ({ results: found }));
+
+  expect(await jobs.search("a & b")).toEqual(found);
+  expect(calls).toEqual([["GET", "/api/search?q=a%20%26%20b"]]);
 });
