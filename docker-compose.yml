@@ -16,6 +16,8 @@ services:
     pids_limit: 128
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
+    environment:
+      JAMJAR_PUBLIC_URL: ${JAMJAR_PUBLIC_URL:-http://localhost:8080}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

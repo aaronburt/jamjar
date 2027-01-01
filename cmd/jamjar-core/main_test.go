@@ -22,7 +22,7 @@ func TestRunServesHealthzUntilCancelled(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	go func() {
-		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"))
+		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080")
 	}()
 
 	url := "http://" + listener.Addr().String() + "/healthz"
@@ -51,7 +51,19 @@ func TestRunFailsWhenTheDatabaseCannotBeOpened(t *testing.T) {
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "missing", "jamjar.db"))
+	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "missing", "jamjar.db"), "http://localhost:8080")
 
 	require.Error(t, err)
+}
+
+func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	for _, publicURL := range []string{"", "jamjar.example.com"} {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+
+		err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), publicURL)
+
+		require.ErrorContains(t, err, "JAMJAR_PUBLIC_URL")
+	}
 }

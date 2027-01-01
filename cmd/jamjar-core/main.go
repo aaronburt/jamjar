@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	listenAddress   = ":8080"
-	databasePath    = "/data/jamjar.db"
-	shutdownTimeout = 10 * time.Second
+	listenAddress     = ":8080"
+	databasePath      = "/data/jamjar.db"
+	publicURLVariable = "JAMJAR_PUBLIC_URL"
+	shutdownTimeout   = 10 * time.Second
 )
 
 func main() {
@@ -32,26 +33,34 @@ func main() {
 		logger.Error("jamjar-core could not listen", "address", listenAddress, "error", err)
 		os.Exit(1)
 	}
-	if err := run(ctx, logger, listener, databasePath); err != nil {
+	if err := run(ctx, logger, listener, databasePath, os.Getenv(publicURLVariable)); err != nil {
 		logger.Error("jamjar-core stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databasePath string) (err error) {
+func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databasePath, rawPublicURL string) (err error) {
+	publicURL, err := server.ParsePublicURL(rawPublicURL)
+	if err != nil {
+		return errors.Join(fmt.Errorf("%s: %w", publicURLVariable, err), listener.Close())
+	}
 	database, err := store.Open(ctx, databasePath)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	defer func() { err = errors.Join(err, database.Close()) }()
 
+	handler, err := server.New(server.Config{Store: database, Logger: logger, PublicURL: publicURL, Now: time.Now})
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
 	httpServer := &http.Server{
-		Handler:           server.New(database, logger),
+		Handler:           handler,
 		ReadHeaderTimeout: shutdownTimeout,
 	}
 	serveFailed := make(chan error, 1)
 	go func() { serveFailed <- httpServer.Serve(listener) }()
-	logger.Info("jamjar-core listening", "address", listener.Addr().String(), "database", databasePath)
+	logger.Info("jamjar-core listening", "address", listener.Addr().String(), "database", databasePath, "public_address", publicURL.String())
 
 	select {
 	case err := <-serveFailed:

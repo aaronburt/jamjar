@@ -30,6 +30,14 @@ if [[ "$answer" != "ok" ]]; then
 fi
 echo "ok   health address: $answer"
 
+session=$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)
+if [[ "$session" != '{"password_set":false,"signed_in":false}' ]]; then
+  echo "FAIL sign-in status on a fresh install: got '$session'" >&2
+  docker compose logs
+  exit 1
+fi
+echo "ok   sign-in status on a fresh install: $session"
+
 expect "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
 expect "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'
 expect "no gaining rights" '{{.HostConfig.SecurityOpt}}' '[no-new-privileges:true]'
