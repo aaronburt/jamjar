@@ -620,6 +620,17 @@ Ask level: Strict
 - Revisit when: Something other than the built-in page starts calling these addresses.
 - Check: none yet; the sign-in tests will cover it.
 
+### D58 The first visitor sets the owner's password; its scramble lives in the database
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner's password must be set somehow on a fresh install. D24 keeps secrets out of the database, and a scrambled password is borderline.
+- Decision: While no password is set, whoever opens JamJar first sets it, with no key to type. Only its Argon2id scramble (D33) is stored, in the database. This is an accepted exception to D24.
+- Options considered: Setup key from the settings file, then first visit (a stranger cannot claim a fresh install; same D24 exception). Setup command asks and writes the scramble to the settings file (D24 untouched; changing it needs the command and a restart). First visitor sets it (fewest steps; whoever reaches the page first owns it). Switching is a small change while there is one owner.
+- Consequences: Nothing to type at install, and the password can later be changed in the page. Until the owner sets it, anyone who can reach the page could claim it; the loopback-only port (D28) is what limits who that is.
+- Revisit when: JamJar is set up somewhere the page is reachable by others before the owner's first visit.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
