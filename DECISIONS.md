@@ -1192,6 +1192,17 @@ Ask level: Strict
 - Revisit when: The real-browser tests show the rule breaks the page, or a needed library cannot run under it.
 - Check: The server's tests and the page's real-browser tests.
 
+### D112 Small details inside the live channel code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the live channel to D93 and D101 settled small details that were not on a card; they were listed in pull request 10 and approved together.
+- Decision: A channel whose session ended closes with code 1008 and the reason not_signed_in; one cut off for falling behind, or because the core is stopping, closes with 1013 and connect_again. A page that sends anything is closed with 1008, and a check that cannot read the session closes the channel with 1011. Before connecting, refusals answer like other addresses: 401 not_signed_in and 403 cross_site_request. start appears only on the first piece, and a live message is never empty. An agent's reply or a command's result clears the job's live text; the owner's message does not. Each job message is read fresh from the database, and if that read fails every page is cut off so it reads again. A new job is announced before its first message, and a reply before the job's new status. A page that takes more than 10 seconds to accept a message is closed.
+- Options considered: Approve as listed (the plainest behaviour fitting D93 and D101; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: The job screen is written against these codes and this order.
+- Revisit when: The job screen needs a different order or another reason to reconnect.
+- Check: The tests in internal/live and internal/server.
+
 ## Proposed
 
 ## Delegations
