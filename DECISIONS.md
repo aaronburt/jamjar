@@ -1027,6 +1027,17 @@ Ask level: Strict
 - Revisit when: OpenCode refuses JamJar's traffic, or its address changes.
 - Check: none yet; the model access tests and the end-to-end check will cover it.
 
+### D96 JamJar supports every Bifrost provider that needs only a key or an address
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The owner asked that JamJar support whatever Bifrost can, within reason. Bifrost core 1.22.0 lists 41 providers; five cannot hold a text chat, and the rest differ in how much setup each needs.
+- Decision: JamJar supports the providers that hold a text chat and need only a key, and the ones that run on the owner's own machines and need only an address, such as Ollama, vLLM and SGLang. Each is turned on by one line in the settings file.
+- Options considered: A key or an address (about 27 providers, jobs can run with no provider bill; the core may call addresses on the home network the owner typed). A key only (about 24 hosted providers, no new kind of setting). Everything with text chat (adds Azure, Amazon Bedrock and Google Vertex; each needs its own group of settings and none can be tried).
+- Consequences: Widens D95. Only OpenCode Go is tried for real by the checks; the others rest on Bifrost and on tests against a stand-in server, and some of their models cannot use tools. The exact list and setting names are approved separately.
+- Revisit when: The owner uses a cloud provider that needs more than a key, or a listed provider proves broken.
+- Check: none yet; the model access tests will cover the list.
+
 ## Proposed
 
 ## Delegations
