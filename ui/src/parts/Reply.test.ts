@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { Reply, SpokenReply } from "./Reply";
+import { CopiedReply, Reply, SpokenReply } from "./Reply";
 
 const html = (text: string) =>
   renderToStaticMarkup(createElement(Reply, { text }));
@@ -22,6 +22,30 @@ test.each([
   ["- [x] packed", /Done:<\/span> packed/],
 ])("%j is formatted", (text, expected) => {
   expect(html(text)).toMatch(expected);
+});
+
+test("a copied reply is plain HTML without the page's classes", () => {
+  const copied = renderToStaticMarkup(
+    createElement(CopiedReply, {
+      text: "# Jam\n\n**Plum** *now* [shop](https://example.com) `x`\n\n- [x] packed\n- [ ] sent\n\n| a | b |\n| --- | ---: |\n| 1 | 2 |\n\n<script>alert(1)</script>\n\n![Chart](https://example.com/a.png) [local](/api)",
+    }),
+  );
+  const inside = copied.replace(/^<div[^>]*>|<\/div>$/g, "");
+  expect(inside).not.toMatch(/class=|data-|<div|<svg|<img|<script/);
+  for (const piece of [
+    "<h1>Jam</h1>",
+    "<strong>Plum</strong> <em>now</em>",
+    '<a href="https://example.com/">shop</a>',
+    "<code>x</code>",
+    "☑ packed",
+    "☐ sent",
+    "<td>1</td>",
+    '<td style="text-align:right">2</td>',
+    '<a href="https://example.com/a.png">Chart</a>',
+    "local",
+  ]) {
+    expect(inside).toContain(piece);
+  }
 });
 
 test("single line breaks and br tags start a new line", () => {

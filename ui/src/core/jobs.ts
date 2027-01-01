@@ -76,6 +76,13 @@ export interface Check {
   created_at: string;
 }
 
+export interface ShownReply {
+  message_id: number;
+  place: number;
+  count: number;
+  started_at: string;
+}
+
 export type NumberName =
   | "jobs_at_once"
   | "pause_after"
@@ -180,6 +187,7 @@ export type LiveEvent =
     }
   | { type: "notes" }
   | { type: "deleted"; job_id: string }
+  | { type: "replies"; job_id: string }
   | { type: "heading"; heading: string };
 
 export interface Found {
@@ -193,6 +201,7 @@ export interface OpenJob {
   reading: "reading" | "ready" | "missing" | "failed";
   messages: Message[];
   checks: Check[];
+  replies: ShownReply[];
 }
 
 export interface JobsState {
@@ -231,6 +240,8 @@ export type JobProblem =
   | "file_too_large"
   | "file_not_found"
   | "commands_off"
+  | "job_busy"
+  | "reply_not_found"
   | "memory_full"
   | "note_known"
   | "note_not_found"
@@ -295,6 +306,8 @@ export interface Jobs {
     signal: AbortSignal,
   ): Promise<UploadOutcome>;
   removeUpload(id: string): Promise<JobOutcome>;
+  regenerate(id: string): Promise<JobOutcome>;
+  showReply(id: string, message: number, place: number): Promise<JobOutcome>;
   stop(id: string): Promise<JobOutcome>;
   markDone(id: string): Promise<JobOutcome>;
   remove(id: string): Promise<JobOutcome>;
@@ -344,6 +357,8 @@ function problemOf(error: unknown): JobProblem {
     case "check_not_waiting":
     case "file_not_found":
     case "commands_off":
+    case "job_busy":
+    case "reply_not_found":
     case "memory_full":
     case "note_known":
     case "note_not_found":
@@ -371,6 +386,10 @@ async function unlessItFails<Answer>(
   }
 }
 
+type Heard = Pick<OpenJob, "messages" | "checks">;
+
+const nothingHeard: Heard = { messages: [], checks: [] };
+
 export function createJobs(
   api: Api,
   uploader: Uploader,
@@ -380,6 +399,7 @@ export function createJobs(
   const heardWhileReading = new Map<string, Job>();
   const removing = new Set<string>();
   let readings = 0;
+  let heardSinceAsking = { ...nothingHeard };
   let headingsHeard = 0;
   let memoryAsked = 0;
   let memoryKept = 0;
@@ -444,7 +464,13 @@ export function createJobs(
       live: ids.reduce(without, live),
       open:
         open && ids.includes(open.id)
-          ? { id: open.id, reading: "missing", messages: [], checks: [] }
+          ? {
+              id: open.id,
+              reading: "missing",
+              messages: [],
+              checks: [],
+              replies: [],
+            }
           : open,
     });
   };
@@ -509,6 +535,51 @@ export function createJobs(
       });
     });
 
+  const readOpen = (id: string) =>
+    reading(async () => {
+      if (store.get().open?.id !== id) {
+        change({
+          open: {
+            id,
+            reading: "reading",
+            messages: [],
+            checks: [],
+            replies: [],
+          },
+        });
+      }
+      const heard = { ...nothingHeard };
+      heardSinceAsking = heard;
+      const finish = (reached: Partial<OpenJob>) => {
+        const { open } = store.get();
+        if (open?.id === id && heardSinceAsking === heard) {
+          change({ open: { ...open, ...reached } });
+        }
+      };
+      try {
+        const answer = await call<{
+          job: Job;
+          messages: Message[];
+          checks?: Check[];
+          replies?: ShownReply[];
+        }>("GET", `/api/jobs/${id}`);
+        keepRead([answer.job]);
+        finish({
+          reading: "ready",
+          messages: merged(answer.messages, heard.messages),
+          checks: merged(answer.checks ?? [], heard.checks),
+          replies: answer.replies ?? [],
+        });
+      } catch (error) {
+        const missing =
+          error instanceof ApiError && error.code === "job_not_found";
+        if (missing) {
+          dropJobs([id]);
+        }
+        finish({ reading: missing ? "missing" : "failed" });
+      }
+    });
+
   return {
     load: () =>
       reading(async () => {
@@ -554,48 +625,7 @@ export function createJobs(
           change({ olderBefore: page.next });
         }),
       ),
-    open: (id) =>
-      reading(async () => {
-        const already = store.get().open;
-        if (already?.id !== id) {
-          change({
-            open: { id, reading: "reading", messages: [], checks: [] },
-          });
-        }
-        const finish = (
-          reached: OpenJob["reading"],
-          read: Message[],
-          checks: Check[],
-        ) => {
-          const open = store.get().open;
-          if (open?.id === id) {
-            change({
-              open: {
-                id,
-                reading: reached,
-                messages: merged(read, open.messages),
-                checks: merged(checks, open.checks),
-              },
-            });
-          }
-        };
-        try {
-          const answer = await call<{
-            job: Job;
-            messages: Message[];
-            checks?: Check[];
-          }>("GET", `/api/jobs/${id}`);
-          keepRead([answer.job]);
-          finish("ready", answer.messages, answer.checks ?? []);
-        } catch (error) {
-          const missing =
-            error instanceof ApiError && error.code === "job_not_found";
-          if (missing) {
-            dropJobs([id]);
-          }
-          finish(missing ? "missing" : "failed", [], []);
-        }
-      }),
+    open: readOpen,
     leave: () => change({ open: undefined }),
     hear(event) {
       switch (event.type) {
@@ -607,6 +637,11 @@ export function createJobs(
           return;
         case "message": {
           const { open, live } = store.get();
+          if (open?.id === event.job_id) {
+            heardSinceAsking.messages = merged(heardSinceAsking.messages, [
+              event.message,
+            ]);
+          }
           change({
             open:
               open?.id === event.job_id
@@ -625,6 +660,9 @@ export function createJobs(
         case "check": {
           const { open } = store.get();
           if (open?.id === event.job_id) {
+            heardSinceAsking.checks = merged(heardSinceAsking.checks, [
+              event.check,
+            ]);
             change({
               open: { ...open, checks: merged(open.checks, [event.check]) },
             });
@@ -638,6 +676,11 @@ export function createJobs(
         case "deleted":
           if (!removing.has(event.job_id)) {
             dropJobs([event.job_id]);
+          }
+          return;
+        case "replies":
+          if (store.get().open?.id === event.job_id) {
+            void readOpen(event.job_id);
           }
           return;
         case "notes":
@@ -699,6 +742,12 @@ export function createJobs(
     },
     removeUpload: (id) =>
       attempt(() => call<void>("DELETE", `/api/uploads/${id}`)),
+    regenerate: (id) =>
+      attempt(() => changeJob("POST", `/api/jobs/${id}/regenerate`)),
+    showReply: (id, message, place) =>
+      attempt(() =>
+        changeJob("PUT", `/api/jobs/${id}/replies/${message}`, { place }),
+      ),
     stop: (id) => end(id, "stop"),
     markDone: (id) => end(id, "done"),
     remove: (id) =>
@@ -796,12 +845,26 @@ export interface AgentPart {
 export type Turn =
   | { key: number; who: "owner"; text: string; files: AddedFile[] }
   | {
-      key: number | "writing";
+      key: number | "writing" | `after-${number}`;
       who: "agent";
       parts: AgentPart[];
       writing?: string;
       took?: number;
+      reply?: ShownReply;
     };
+
+type AgentTurn = Extract<Turn, { who: "agent" }>;
+
+export function splitAnswer({ parts }: AgentTurn) {
+  const lastAtWork = parts.findLastIndex((part) => part.steps.length > 0);
+  const work = parts.slice(0, lastAtWork + 1);
+  const answer = parts.slice(lastAtWork + 1);
+  const text = answer
+    .map((part) => part.text)
+    .filter((words) => words !== "")
+    .join("\n\n");
+  return { work, answer, text: text || (work.at(-1)?.text ?? "") };
+}
 
 interface WorkSpan {
   from: number;
@@ -820,8 +883,11 @@ export function conversation(
   checks: Check[],
   job: Job,
   live: LiveText | undefined,
+  replies: ShownReply[] = [],
 ): Turn[] {
   const turns: Turn[] = [];
+  const replyTo = (turn: Turn | undefined) =>
+    replies.find((reply) => reply.message_id === turn?.key);
   const agentTurn = (key: number | "writing") => {
     const last = turns[turns.length - 1];
     if (last?.who === "agent") {
@@ -832,17 +898,25 @@ export function conversation(
       who: "agent" as const,
       parts: [],
       writing: undefined,
+      reply: replyTo(last),
     };
     turns.push(started);
-    return started as Extract<Turn, { who: "agent" }>;
+    return started as AgentTurn;
   };
   const shown: ShownStep[] = [];
   let askedAt: number | undefined;
-  const worked = new Map<Extract<Turn, { who: "agent" }>, WorkSpan>();
+  const worked = new Map<AgentTurn, WorkSpan>();
+  const emptyTurn = (after: number, reply?: ShownReply) =>
+    turns.push({ key: `after-${after}`, who: "agent", parts: [], reply });
   for (const message of messages) {
     const at = Date.parse(message.created_at);
     switch (message.role) {
-      case "owner":
+      case "owner": {
+        const last = turns.at(-1);
+        const unanswered = last?.who === "owner" ? replyTo(last) : undefined;
+        if (unanswered && unanswered.count > 1) {
+          emptyTurn(unanswered.message_id, unanswered);
+        }
         if (turns.at(-1)?.who !== "owner") {
           askedAt = at;
         }
@@ -853,6 +927,7 @@ export function conversation(
           files: message.files ?? [],
         });
         break;
+      }
       case "agent": {
         const steps = (message.steps ?? []).map((step): ShownStep => ({
           ...step,
@@ -865,7 +940,9 @@ export function conversation(
         shown.push(...steps);
         const turn = agentTurn(message.id);
         const span = worked.get(turn) ?? {
-          from: askedAt ?? at,
+          from: turn.reply
+            ? Date.parse(turn.reply.started_at)
+            : (askedAt ?? at),
           to: at,
           steps: [],
         };
@@ -906,6 +983,14 @@ export function conversation(
   const open = latest?.steps.filter((step) => step.state === "unfinished");
   const asking = waitingCheck(checks, job) !== undefined;
   if (job.status !== "running" && !asking) {
+    const cutShort = job.status === "failed" || job.status === "stopped";
+    const reply = replyTo(lastTurn);
+    if (
+      lastTurn?.who === "owner" &&
+      (cutShort || (reply && job.status !== "queued"))
+    ) {
+      emptyTurn(lastTurn.key, reply);
+    }
     return turns;
   }
   open?.forEach((step, place) => {

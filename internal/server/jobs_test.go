@@ -63,6 +63,7 @@ type jobResponse struct {
 	Message  *messageBody  `json:"message"`
 	Messages []messageBody `json:"messages"`
 	Checks   []checkBody   `json:"checks"`
+	Replies  []replyBody   `json:"replies"`
 }
 
 type jobListResponse struct {

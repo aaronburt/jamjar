@@ -41,6 +41,10 @@ export function problemWords(problem: JobProblem): string {
       return "JamJar no longer holds one of these files. Take them out and add them again.";
     case "commands_off":
       return "This chat can’t take files while Commands is off. Take the files out, or switch Commands on.";
+    case "job_busy":
+      return "This chat is working or waiting for you. Try again once it has stopped.";
+    case "reply_not_found":
+      return "That reply is no longer there. Open the chat again.";
     case "memory_full":
       return "Memory is full. Delete or shorten a note first.";
     case "note_known":

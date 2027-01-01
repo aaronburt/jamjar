@@ -185,7 +185,7 @@ func (s *Store) JobMessages(ctx context.Context, jobID int64) ([]Message, error)
 	if err != nil {
 		return nil, fmt.Errorf("read job messages: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE job_id = ? ORDER BY id", jobID)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE job_id = ? AND set_aside IS NULL ORDER BY id", jobID)
 	if err != nil {
 		return nil, fmt.Errorf("read job messages: %w", err)
 	}

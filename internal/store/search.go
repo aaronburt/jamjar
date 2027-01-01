@@ -30,7 +30,7 @@ func (s *Store) Search(ctx context.Context, asked string, limit int) ([]Found, e
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+jobColumnsOf("jobs")+`, messages.id, messages.role, messages.content_text
 		FROM jobs JOIN messages ON messages.job_id = jobs.id
-		WHERE messages.role IN (?, ?) ORDER BY jobs.public_id DESC, messages.id DESC`, RoleOwner, RoleAgent)
+		WHERE messages.role IN (?, ?) AND messages.set_aside IS NULL ORDER BY jobs.public_id DESC, messages.id DESC`, RoleOwner, RoleAgent)
 	if err != nil {
 		return nil, fmt.Errorf("search jobs: %w", err)
 	}

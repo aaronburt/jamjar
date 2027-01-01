@@ -47,6 +47,9 @@ type Store interface {
 	MarkJobDone(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	DeleteJob(ctx context.Context, jobID int64) (waitingFiles []string, found bool, err error)
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
+	JobReplies(ctx context.Context, jobID int64) ([]store.Reply, error)
+	RegenerateReply(ctx context.Context, jobID int64, at time.Time) (store.Job, error)
+	ShowReply(ctx context.Context, jobID, messageID int64, place int) (store.Job, error)
 	AnswerCheck(ctx context.Context, jobID, checkID int64, answer string, at time.Time) (store.Job, store.Check, error)
 	Memory(ctx context.Context) (store.Memory, error)
 	AddNote(ctx context.Context, text string, at time.Time) error
@@ -195,6 +198,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/uploads", s.requireSession(s.postUpload))
 	mux.HandleFunc("DELETE /api/uploads/{id}", s.requireSession(s.deleteUpload))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
+	mux.HandleFunc("POST /api/jobs/{id}/regenerate", s.requireSession(s.postRegenerate))
+	mux.HandleFunc("PUT /api/jobs/{id}/replies/{message}", s.requireSession(s.putShownReply))
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.endJob(s.store.StopJob)))
 	mux.HandleFunc("POST /api/jobs/{id}/done", s.requireSession(s.endJob(s.store.MarkJobDone)))
 	mux.HandleFunc("POST /api/jobs/{id}/checks/{check}", s.requireSession(s.postCheckAnswer))

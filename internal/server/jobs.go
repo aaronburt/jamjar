@@ -80,6 +80,7 @@ type jobEnvelope struct {
 	Message  *messageJSON  `json:"message,omitempty"`
 	Messages []messageJSON `json:"messages,omitempty"`
 	Checks   []checkJSON   `json:"checks,omitempty"`
+	Replies  []replyJSON   `json:"replies,omitempty"`
 }
 
 type jobListEnvelope struct {
@@ -383,7 +384,15 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	replies, err := s.store.JobReplies(r.Context(), job.ID)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
 	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
+	for _, reply := range replies {
+		envelope.Replies = append(envelope.Replies, toReplyJSON(reply))
+	}
 	for _, check := range checks {
 		answer, err := toCheckJSON(check)
 		if err != nil {
