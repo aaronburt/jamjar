@@ -884,6 +884,17 @@ Ask level: Strict
 - Revisit when: Jobs outgrow a model's window, or replies are cut off at 8,192 tokens in real use.
 - Check: The agent loop's tests.
 
+### D82 The agent loop's names and stored details
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D77 keeps a failed job's reason with the job, D78 pauses a job with a note saying why, D79 stores a result for an interrupted command and D80 adds token columns. Their names and fixed texts were approved together on one card.
+- Decision: 005_agent_loop.sql adds input_tokens and output_tokens to messages, empty except on agent rows, and status_note to jobs. status_note holds why a job failed or paused and is empty otherwise; job answers gain status_note and agent messages gain input_tokens and output_tokens. The pause note reads "Paused after 50 model calls. Reply to continue." A failed job's note is the provider's own reason, or a plain sentence from JamJar when the fault is ours. An interrupted command's result reads "This command was interrupted by a restart. It may or may not have finished." A job uses the model recorded on it for every call. The loop's code lives in internal/agent. An unexpected fault in one job's loop fails that job with a note and stops nothing else.
+- Options considered: Approve as listed (follows the naming of D67 and D73; the columns need a migration to undo, the rest changes easily). Change some (list revised before building).
+- Consequences: Reasons and pauses stay out of the conversation, so the model never reads them as the owner's words. The page reads one field to explain a status.
+- Revisit when: A status needs more than one line of explanation, or notes need translating.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
