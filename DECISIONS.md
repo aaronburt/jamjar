@@ -191,6 +191,17 @@ Ask level: Strict
 - Revisit when: The owner wants to publish JamJar or merge it with Jammy.
 - Check: none
 
+### D18 Every change reaches main through a pull request
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: The repository's first commit went straight to main because an empty repository has no branch to open a pull request against. Jammy's history shows pull requests the owner merges.
+- Decision: Nothing reaches main without the owner merging a pull request, including updates to this record.
+- Options considered: Code by pull request, records direct (no merge per answered card; record changes unreviewed; easy to undo). Everything by pull request (one rule for every change; recorded answers wait in open pull requests; easy to undo).
+- Consequences: The owner reviews every change. Recorded answers sit in an open pull request until merged.
+- Revisit when: Merging record updates becomes a chore.
+- Check: none
+
 ## Proposed
 
 ## Delegations
