@@ -206,14 +206,11 @@ function Picker({
     setError(undefined);
     const picked = `${provider}/${chosen}`;
     const answer = await jobs.thinking(picked);
-    setRead({ model: picked, thinking: answer });
     const kept = answer?.levels.includes(level) ? level : "";
     setLevel(kept);
-    if (
-      action === undefined &&
-      (await save(chosen, answer && kept)) &&
-      !answer?.levels.length
-    ) {
+    const done = action === undefined && (await save(chosen, answer && kept));
+    setRead({ model: picked, thinking: answer });
+    if (done && !answer?.levels.length) {
       onDone?.();
     }
   };
