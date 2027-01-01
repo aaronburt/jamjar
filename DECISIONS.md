@@ -2882,6 +2882,28 @@ Ask level: Strict
 - Revisit when: A real model asks for sites it does not need, or never asks.
 - Check: internal/agent/command_test.go, internal/agent/site_test.go, internal/outside/classifier_test.go
 
+### D270 A chat shows that its model is thinking, and the thoughts can be read
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked, in message cmsg_01F22mS2wV35v5vJWLbhpnt3JhbvhWAFpho5HXvy1unxm3, for a sign that the model is thinking, and suggested "...". Until now nothing showed (D115, D121). Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt381ALU5eJ42z5XUoJxH1H7f.
+- Decision: Three dots stand where the next reply will appear whenever a chat waits for its model, and open to show the model's thoughts. They fade in turn, stand still on devices set to reduce motion, and go when words arrive or a step starts. Screen readers find a heading such as "JamJar is thinking".
+- Options considered: Just the dots (quiet; no telling how long it has been). Dots and the time (shows the wait; a number ticks on the page). Dots that open (a wrong turn can be spotted early; more to build).
+- Consequences: Replaces the parts of D115 and D121 that kept thinking off the page. A slow provider looks the same as real thinking. Claude's calls, not on the card: thoughts travel on the live channel as a source named thinking, and a chat's messages carry them in a field named thinking.
+- Revisit when: The owner can't tell a stuck model from a thinking one.
+- Check: internal/agent/agent_test.go, internal/llm/llm_test.go, ui/src/core/jobs.test.ts, ui/tests/jobs.spec.ts
+
+### D271 The model's thoughts stay in the chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The dots go when the reply starts, which can be while the owner is still reading. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt37viP45uypeVT7Vo1kuPD2w.
+- Decision: Each time the model thought, a line named Thoughts stays and opens to show them. These lines fold away with the steps. The dots open only once the model shares a thought. Thoughts show as plain text. Once the owner opens the newest, new ones open by themselves until they close them or leave the chat.
+- Options considered: Keep them in the chat (readable any time, also in older chats; a line for each time it thought). Only while it thinks (the chat stays clean; thoughts can vanish mid-read).
+- Consequences: A reply without steps gets one extra line above it, and reading a chat also loads its thoughts. Not on the card: when a newer thought arrives, the one before it closes.
+- Revisit when: The extra lines get in the way, or thoughts make long chats slow to open.
+- Check: internal/server/jobs_test.go, ui/tests/jobs.spec.ts
+
 ## Proposed
 
 ## Asked for

@@ -556,15 +556,25 @@ func Instructions(ctx context.Context, settings Settings) (current, starting str
 }
 
 func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {
-	progress.Begin(live.SourceReply)
+	progress.Begin(live.SourceThinking)
 	var text strings.Builder
+	replying := false
 	var end *llm.End
 	for piece, err := range r.model.Stream(ctx, request) {
 		if err != nil {
 			return "", nil, err
 		}
 		text.WriteString(piece.Text)
-		progress.Write(piece.Text)
+		switch {
+		case replying:
+			progress.Write(piece.Text)
+		case strings.TrimSpace(text.String()) != "":
+			replying = true
+			progress.Begin(live.SourceReply)
+			progress.Write(text.String())
+		default:
+			progress.Write(piece.Thinking)
+		}
 		if piece.End != nil {
 			end = piece.End
 		}

@@ -80,9 +80,18 @@
 
   --animate-lid-turn: lid-turn 2.4s linear infinite;
   --animate-spin: lid-turn 0.8s linear infinite;
+  --animate-thinking: thinking 1.4s ease-in-out infinite backwards;
   @keyframes lid-turn {
     to {
       transform: rotate(360deg);
+    }
+  }
+  @keyframes thinking {
+    0%, 60%, 100% {
+      opacity: 0.3;
+    }
+    30% {
+      opacity: 1;
     }
   }
 }
@@ -118,6 +127,13 @@
 }
 @utility duration-slow {
   transition-duration: 320ms;
+}
+
+@utility delay-second {
+  animation-delay: 200ms;
+}
+@utility delay-third {
+  animation-delay: 400ms;
 }
 
 @layer base {

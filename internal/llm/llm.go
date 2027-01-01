@@ -114,8 +114,9 @@ type Request struct {
 }
 
 type Piece struct {
-	Text string
-	End  *End
+	Text     string
+	Thinking string
+	End      *End
 }
 
 type End struct {
@@ -284,8 +285,11 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 					continue
 				}
 				calls.add(choice.Delta.ToolCalls)
-				if choice.Delta.Reasoning != nil {
+				if choice.Delta.Reasoning != nil && *choice.Delta.Reasoning != "" {
 					thinking.WriteString(*choice.Delta.Reasoning)
+					if !yield(Piece{Thinking: *choice.Delta.Reasoning}, nil) {
+						return
+					}
 				}
 				if choice.Delta.Content == nil || *choice.Delta.Content == "" {
 					continue

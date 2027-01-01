@@ -7,6 +7,8 @@ import {
 import type { AddressInfo } from "node:net";
 
 interface Reply {
+  thinking?: string[];
+  afterThinking?: Promise<void>;
   pieces: string[];
   steps?: { command: string; description?: string }[];
   webCalls?: { tool: string; arguments: Record<string, string> }[];
@@ -61,6 +63,10 @@ async function answerAsModel(response: ServerResponse, reply: Reply) {
         choices: [{ index: 0, delta, finish_reason: finish }],
       })}\n\n`,
     );
+  for (const piece of reply.thinking ?? []) {
+    send({ role: "assistant", reasoning_content: piece });
+  }
+  await reply.afterThinking;
   for (const piece of reply.pieces) {
     send({ role: "assistant", content: piece });
   }
