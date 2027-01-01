@@ -1214,6 +1214,17 @@ Ask level: Strict
 - Revisit when: Either gap matters in use, or a job needs more than 150 processes.
 - Check: The tests in internal/sandboxd and internal/sandbox, and the container check.
 
+### D114 The exact providers JamJar supports and their setting names
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D96 chose every Bifrost provider that holds a text chat and needs only a key, plus those on the owner's machines that need only an address. The exact list and names, from Bifrost core 1.22.0, were approved as a list.
+- Decision: Hosted providers, each turned on by a key line: anthropic, openai, gemini, opencode-go, openrouter, deepseek, mistral, groq, xai, cohere, cerebras, fireworks, perplexity, nebius, parasail, huggingface, baseten, byteplus, minimax, kimchi, sarvam, wafer. A key line is the name in capitals plus _API_KEY; OpenCode Go keeps OPENCODE_API_KEY (D95). On the owner's machines, each turned on by an address line: ollama (OLLAMA_URL), vllm (VLLM_URL) and sgl, which is SGLang (SGLANG_URL); an address that does not start with http:// or https:// stops the core from starting. Only those three may call private addresses; hosted providers keep Bifrost's block on them. The name host.docker.internal points at the server itself. Left out: github-copilot, replicate, runware and opencode-zen.
+- Options considered: Approve as listed (every provider D96 covers, names on one pattern). Change some first. github-copilot needs a GitHub sign-in exchange, replicate and runware are built around image and one-off prediction calls, and OpenCode has moved and renamed opencode-zen while Bifrost has the old address.
+- Consequences: Only OpenCode Go is tried against the real service; the others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
+- Revisit when: A listed provider proves broken, or the owner wants one that was left out.
+- Check: The model access tests in internal/llm.
+
 ## Proposed
 
 ## Delegations
