@@ -1049,6 +1049,17 @@ Ask level: Strict
 - Revisit when: WCAG 3 becomes a W3C recommendation, or someone with low vision uses JamJar daily.
 - Check: none yet; an automated accessibility check is to be chosen with the page's test tools.
 
+### D98 Design the page for phone through desktop
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The owner notices a waiting job and answers it away from the desk. Level AA already requires that nothing breaks at 320 pixels wide, so the choice was whether phone layouts are designed and checked as carefully as computer ones.
+- Decision: The page is one responsive page, and every screen is designed and checked at phone width as well as on a computer.
+- Options considered: Phone through desktop (jobs can be checked and answered well from a phone; more design and testing per screen; dropping it later is easy). Computer first, phone usable (less to design and check; proper phone layouts later mean revisiting every screen).
+- Consequences: Each screen has a phone layout in the design system and in the checks. Touch targets follow the 44 pixel rule above.
+- Revisit when: Phone use turns out to be rare enough that the extra checking is not worth it.
+- Check: none yet.
+
 ## Proposed
 
 ## Delegations
