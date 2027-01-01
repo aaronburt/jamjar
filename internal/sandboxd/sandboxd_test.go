@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
 
@@ -212,10 +213,24 @@ func TestACommandCannotSeeTheKey(t *testing.T) {
 	parent, closing := w.run(7, `cat /proc/$PPID/environ`)
 
 	assert.NotContains(t, environment, testKey)
-	assert.Contains(t, environment, "PATH=/usr/local/bin:/usr/bin:/bin\n")
+	assert.Contains(t, environment, "/.local/bin:/usr/local/bin:/usr/bin:/bin\n")
 	assert.Contains(t, environment, "LANG=C.UTF-8\n")
 	assert.Contains(t, parent, "Permission denied")
 	assert.Equal(t, exited(1), closing)
+}
+
+func TestACommandGoesOnlineOnlyThroughTheFilterWithItsPass(t *testing.T) {
+	w := newRootWorld(t, nil)
+	withPass, _ := json.Marshal(sandbox.Command{JobID: 7, Command: "env", Seconds: 20, Pass: "a.pass"})
+
+	offline, _ := w.run(7, "env")
+	online, err := io.ReadAll(w.post(t.Context(), testKey, string(withPass)).Body)
+
+	require.NoError(t, err)
+	assert.NotContains(t, strings.ToLower(offline), "proxy")
+	for _, name := range []string{"http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"} {
+		assert.Contains(t, string(online), name+"="+internet.ProxyAddress("a.pass"))
+	}
 }
 
 func TestACommandOverItsTimeIsStoppedAndSaysSo(t *testing.T) {

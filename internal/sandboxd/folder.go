@@ -42,7 +42,7 @@ func (h *helper) removeFolder(ctx context.Context, jobID int64) error {
 	}
 	empty := exec.CommandContext(ctx, shell, "-c", emptyFolder, shell, folder)
 	empty.Dir = "/"
-	empty.Env = jobEnvironment(folder)
+	empty.Env = jobEnvironment(folder, "")
 	empty.SysProcAttr = asUser(jobUser(jobID))
 	var reason bytes.Buffer
 	empty.Stderr = &reason

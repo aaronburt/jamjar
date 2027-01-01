@@ -49,7 +49,7 @@ func inJSON(text string) string {
 	return string(encoded)
 }
 
-var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
+var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"new_chat_internet":"limited","numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -244,6 +244,22 @@ func TestNewChatsStartWithWhatTheOwnerChose(t *testing.T) {
 	assert.True(t, chosen.Web)
 	h.change(cookie, `{"new_chat_commands":false}`)
 	assert.False(t, decode[jobResponse](t, h.do(http.MethodPost, "/api/jobs", withMessage("three"), cookie)).Job.Commands)
+}
+
+func TestAChatsInternetStartsOnTheChosenLevelAndOnlyTakesKnownOnes(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	start := func(body string) string {
+		return decode[jobResponse](t, h.do(http.MethodPost, "/api/jobs", body, cookie)).Job.Internet
+	}
+
+	assert.Equal(t, "limited", start(withMessage("one")))
+	h.change(cookie, `{"new_chat_internet":"offline"}`)
+	assert.Equal(t, "offline", start(withMessage("two")))
+	assert.Equal(t, "full", start(`{"message":"three","internet":"full"}`))
+
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"new_chat_internet":"open"}`, cookie), http.StatusBadRequest, "invalid_request")
+	requireError(t, h.do(http.MethodPost, "/api/jobs", `{"message":"four","internet":"open"}`, cookie), http.StatusBadRequest, "invalid_request")
 }
 
 func TestTheHomeQuestionAndTitleInstructionsGoBackToTheirStart(t *testing.T) {

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"uuid"
+
+	"github.com/aaronburt/jamjar/internal/internet"
 )
 
 const (
@@ -24,7 +27,7 @@ const (
 	RoleAgent = "agent"
 	RoleTool  = "tool"
 
-	jobColumns     = "id, public_id, title, status, status_note, model, thinking, safety_check, web, commands, memory, jam, created_at, updated_at"
+	jobColumns     = "id, public_id, title, status, status_note, model, thinking, safety_check, web, commands, memory, internet, opened_sites, jam, created_at, updated_at"
 	jobPublicID    = "(SELECT public_id FROM jobs WHERE jobs.id = job_id)"
 	messageColumns = "id, job_id, " + jobPublicID + ", role, content_text, content_json, input_tokens, output_tokens, created_at"
 )
@@ -43,6 +46,8 @@ type Job struct {
 	Web         bool
 	Commands    bool
 	Memory      bool
+	Internet    string
+	OpenedSites []string
 	Jam         string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -74,6 +79,7 @@ type NewJob struct {
 	Web         bool
 	Commands    bool
 	Memory      bool
+	Internet    string
 	Message     NewMessage
 }
 
@@ -84,6 +90,7 @@ type JobChange struct {
 	Web         *bool
 	Commands    *bool
 	Memory      *bool
+	Internet    *string
 }
 
 type EndOutcome int
@@ -105,9 +112,10 @@ func (s *Store) CreateJob(ctx context.Context, asked NewJob, at time.Time) (job 
 			return err
 		}
 		publicID := uuid.NewV7().String()
+		level := cmp.Or(asked.Internet, internet.Offline)
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO jobs (public_id, title, status, model, thinking, safety_check, web, commands, memory, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			publicID, asked.Title, StatusQueued, asked.Model, asked.Thinking, asked.SafetyCheck, asked.Web, asked.Commands, asked.Memory, jam, formatTime(at), formatTime(at))
+			"INSERT INTO jobs (public_id, title, status, model, thinking, safety_check, web, commands, memory, internet, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			publicID, asked.Title, StatusQueued, asked.Model, asked.Thinking, asked.SafetyCheck, asked.Web, asked.Commands, asked.Memory, level, jam, formatTime(at), formatTime(at))
 		if err != nil {
 			return err
 		}
@@ -115,7 +123,7 @@ func (s *Store) CreateJob(ctx context.Context, asked NewJob, at time.Time) (job 
 		if err != nil {
 			return err
 		}
-		job = Job{ID: id, PublicID: publicID, Title: asked.Title, Status: StatusQueued, Model: asked.Model, Thinking: asked.Thinking, SafetyCheck: asked.SafetyCheck, Web: asked.Web, Commands: asked.Commands, Memory: asked.Memory, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		job = Job{ID: id, PublicID: publicID, Title: asked.Title, Status: StatusQueued, Model: asked.Model, Thinking: asked.Thinking, SafetyCheck: asked.SafetyCheck, Web: asked.Web, Commands: asked.Commands, Memory: asked.Memory, Internet: level, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
 		if message, err = insertOwnerMessage(ctx, tx, id, asked.Message, at); err != nil || asked.Title != "" || len(message.Files) == 0 {
 			return err
 		}
@@ -239,8 +247,8 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, asked NewMessa
 
 func (s *Store) ChangeJob(ctx context.Context, jobID int64, change JobChange) (Job, bool, error) {
 	job, err := scanJob(s.db.QueryRowContext(ctx,
-		"UPDATE jobs SET model = COALESCE(?, model), thinking = COALESCE(?, thinking), safety_check = COALESCE(?, safety_check), web = COALESCE(?, web), commands = COALESCE(?, commands), memory = COALESCE(?, memory) WHERE id = ? RETURNING "+jobColumns,
-		change.Model, change.Thinking, change.SafetyCheck, change.Web, change.Commands, change.Memory, jobID).Scan)
+		"UPDATE jobs SET model = COALESCE(?, model), thinking = COALESCE(?, thinking), safety_check = COALESCE(?, safety_check), web = COALESCE(?, web), commands = COALESCE(?, commands), memory = COALESCE(?, memory), opened_sites = CASE WHEN COALESCE(?, internet) = internet THEN opened_sites ELSE '' END, internet = COALESCE(?, internet) WHERE id = ? RETURNING "+jobColumns,
+		change.Model, change.Thinking, change.SafetyCheck, change.Web, change.Commands, change.Memory, change.Internet, change.Internet, jobID).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, false, nil
 	}
@@ -364,9 +372,12 @@ func nextJam(ctx context.Context, q queryer) (string, error) {
 
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
-	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.PublicID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.Thinking, &job.SafetyCheck, &job.Web, &job.Commands, &job.Memory, &job.Jam, &createdAt, &updatedAt); err != nil {
+	var openedSites, createdAt, updatedAt string
+	if err := scan(&job.ID, &job.PublicID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.Thinking, &job.SafetyCheck, &job.Web, &job.Commands, &job.Memory, &job.Internet, &openedSites, &job.Jam, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
+	}
+	if openedSites != "" {
+		job.OpenedSites = strings.Fields(openedSites)
 	}
 	var err error
 	if job.CreatedAt, err = time.Parse(time.RFC3339, createdAt); err != nil {

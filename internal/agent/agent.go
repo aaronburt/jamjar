@@ -31,6 +31,7 @@ const (
 	faultNote         = "JamJar hit an unexpected fault while running this chat."
 	askingWebNote     = "Waiting for you to allow or deny a web call."
 	askingCommandNote = "Waiting for you to allow or deny a command."
+	askingSiteNote    = "Waiting for you to allow or deny a website."
 
 	serviceNameInstruction = " Your name is %s."
 	ownerNameInstruction   = " The owner's name is %s."
@@ -82,6 +83,7 @@ type Config struct {
 	Tools   []Tool
 	Outside Outside
 	Files   Files
+	OwnSite string
 	Live    *live.Hub
 	Logger  *slog.Logger
 	Now     func() time.Time
@@ -89,16 +91,17 @@ type Config struct {
 }
 
 type Runner struct {
-	store  Store
-	model  Model
-	tools  []Tool
-	gate   Outside
-	files  Files
-	live   *live.Hub
-	logger *slog.Logger
-	now    func() time.Time
-	wait   func(ctx context.Context, wait time.Duration) error
-	wake   chan struct{}
+	store   Store
+	model   Model
+	tools   []Tool
+	gate    Outside
+	files   Files
+	ownSite string
+	live    *live.Hub
+	logger  *slog.Logger
+	now     func() time.Time
+	wait    func(ctx context.Context, wait time.Duration) error
+	wake    chan struct{}
 
 	mu      sync.Mutex
 	cancels map[int64]*context.CancelFunc
@@ -115,6 +118,7 @@ func New(config Config) *Runner {
 		tools:   config.Tools,
 		gate:    config.Outside,
 		files:   config.Files,
+		ownSite: config.OwnSite,
 		live:    config.Live,
 		logger:  config.Logger,
 		now:     config.Now,
@@ -440,8 +444,22 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		Patience:        patience,
 	}
 	for _, tool := range r.tools {
-		if (!job.Commands && tool.Name == outside.CommandTool) || (!job.Memory && tool.Name == SuggestNote) {
-			continue
+		switch tool.Name {
+		case outside.CommandTool:
+			if !job.Commands {
+				continue
+			}
+		case outside.SiteTool:
+			if !opensSites(job) {
+				continue
+			}
+		case SuggestNote:
+			if !job.Memory {
+				continue
+			}
+		}
+		if tool.Describe != nil {
+			tool.Description = tool.Describe(job.Internet)
 		}
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}

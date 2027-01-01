@@ -21,10 +21,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
 
-const sandboxKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const (
+	sandboxKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	filterKey  = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+)
 
 func settingsFor(t *testing.T) settings {
 	t.Helper()
@@ -33,6 +37,7 @@ func settingsFor(t *testing.T) settings {
 		publicURL:      "http://localhost:8080",
 		sandboxAddress: "http://127.0.0.1:1",
 		sandboxKey:     sandboxKey,
+		filterKey:      filterKey,
 		masterKey:      sandboxKey,
 	}
 }
@@ -153,9 +158,13 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 	}))
 	defer provider.Close()
 	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		command, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Authorization") != sandbox.Authorization(sandboxKey) || string(command) != `{"job_id":1,"command":"ls","seconds":120}` {
-			http.Error(w, "unexpected command: "+string(command), http.StatusBadRequest)
+		var command sandbox.Command
+		err := json.NewDecoder(r.Body).Decode(&command)
+		pass, passErr := internet.Read(filterKey, command.Pass, time.Now())
+		command.Pass = ""
+		if err != nil || passErr != nil || r.Header.Get("Authorization") != sandbox.Authorization(sandboxKey) ||
+			command != (sandbox.Command{JobID: 1, Command: "ls", Seconds: 120}) || pass.JobID != 1 || pass.Level != internet.Limited {
+			http.Error(w, "unexpected command", http.StatusBadRequest)
 			return
 		}
 		fmt.Fprint(w, `{"output":"a.txt\n"}`+"\n"+`{"exit_code":0}`+"\n")

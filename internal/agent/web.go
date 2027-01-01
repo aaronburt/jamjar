@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -21,10 +22,14 @@ const (
 )
 
 func askingNoteFor(tool string) string {
-	if tool == outside.CommandTool {
+	switch tool {
+	case outside.CommandTool:
 		return askingCommandNote
+	case outside.SiteTool:
+		return askingSiteNote
+	default:
+		return askingWebNote
 	}
-	return askingWebNote
 }
 
 func (r *Runner) webTools(ctx context.Context, job store.Job) ([]outside.Tool, error) {
@@ -55,7 +60,7 @@ func (r *Runner) runCommand(ctx context.Context, message store.Message, job stor
 		return Result{Output: badArgumentsResult, Failed: true}, false, nil
 	}
 	judged := job.SafetyCheck && r.gate != nil
-	if judged {
+	if judged && job.Internet != internet.Full {
 		if judged, err = r.gate.ChecksCommands(ctx); err != nil {
 			return Result{}, false, err
 		}

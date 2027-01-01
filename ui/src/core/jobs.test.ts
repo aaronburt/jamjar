@@ -27,6 +27,8 @@ function job(id: string, change: Partial<Job> = {}): Job {
     safety_check: true,
     web: true,
     commands: true,
+    internet: "limited",
+    opened_sites: [],
     memory: true,
     jam: "raspberry",
     created_at: "2027-01-01T12:00:00Z",
@@ -101,6 +103,7 @@ const settings: Settings = {
   new_chat_web: true,
   new_chat_safety_check: true,
   new_chat_commands: true,
+  new_chat_internet: "limited",
   new_chat_memory: true,
   numbers: {} as Settings["numbers"],
 };

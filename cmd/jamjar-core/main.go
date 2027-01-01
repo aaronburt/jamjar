@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/aaronburt/jamjar/internal/agent"
+	"github.com/aaronburt/jamjar/internal/guard"
 	"github.com/aaronburt/jamjar/internal/headings"
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
@@ -44,6 +46,7 @@ type settings struct {
 	publicURL      string
 	sandboxAddress string
 	sandboxKey     string
+	filterKey      string
 	webAddress     string
 	masterKey      string
 }
@@ -68,6 +71,7 @@ func main() {
 		publicURL:      os.Getenv(publicURLVariable),
 		sandboxAddress: helper,
 		sandboxKey:     os.Getenv(sandbox.KeyVariable),
+		filterKey:      os.Getenv(internet.KeyVariable),
 		webAddress:     web,
 		masterKey:      os.Getenv(secrets.KeyVariable),
 	}); err != nil {
@@ -93,6 +97,9 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		return errors.Join(fmt.Errorf("%s: %w", publicURLVariable, err), listener.Close())
 	}
 	if err := sandbox.CheckKey(settings.sandboxKey); err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	if err := internet.CheckKey(settings.filterKey); err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	vault, err := secrets.New(settings.masterKey)
@@ -130,6 +137,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		return errors.Join(err, listener.Close())
 	}
 
+	passes := internet.Issuer{Key: settings.filterKey, Chats: database, Now: time.Now}
 	pages := live.NewHub(database, logger)
 	defer pages.Close()
 	jobs := agent.New(agent.Config{
@@ -137,8 +145,9 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Model:   models,
 		Outside: gate,
 		Files:   files,
+		OwnSite: guard.SiteName(publicURL.Hostname()),
 		Live:    pages,
-		Tools:   []agent.Tool{agent.CommandTool(machine, database), agent.AskOwnerTool(), agent.SuggestNoteTool(database, pages, time.Now)},
+		Tools:   []agent.Tool{agent.CommandTool(machine, database, passes), agent.OpenSiteTool(database, pages), agent.AskOwnerTool(), agent.SuggestNoteTool(database, pages, time.Now)},
 		Logger:  logger,
 		Now:     time.Now,
 	})

@@ -54,7 +54,7 @@ program=$(grep --only-matching '/assets/[^"]*\.js' <<<"$page" || true)
 same "the core serves the built page's program" "200 text/javascript; charset=utf-8" \
   "$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code} %{content_type}' "http://127.0.0.1:8080$program")"
 
-for container in jamjar-core jamjar-sandbox jamjar-web jamjar-browser jamjar-searxng; do
+for container in jamjar-core jamjar-sandbox jamjar-filter jamjar-web jamjar-browser jamjar-searxng; do
   expect "$container" "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
   expect "$container" "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'
   expect "$container" "no gaining rights" '{{.HostConfig.SecurityOpt}}' '[no-new-privileges:true]'
@@ -74,7 +74,7 @@ expect jamjar-sandbox "process limit" '{{.HostConfig.PidsLimit}}' 512
 expect jamjar-sandbox "memory-only /tmp" '{{index .HostConfig.Tmpfs "/tmp"}}' 'size=256m,mode=1777,nosuid,nodev'
 expect jamjar-sandbox "no published port" "$ports" ''
 expect jamjar-sandbox "networks" '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' 'jamjar_sandbox '
-same "only the core and the sandbox are on the private network" $'jamjar-core\njamjar-sandbox' \
+same "only the core, the filter and the sandbox are on the private network" $'jamjar-core\njamjar-filter\njamjar-sandbox' \
   "$(docker network inspect --format '{{range .Containers}}{{println .Name}}{{end}}' jamjar_sandbox | sed '/^$/d' | sort)"
 
 key=$(sed -n 's/^JAMJAR_SANDBOX_KEY=//p' .env)
@@ -136,6 +136,9 @@ same "the sandbox finds no core port on its own network" blocked "$(reach "$core
 same "the sandbox cannot reach the core's front side" blocked "$(reach "$core_front" 8080)"
 same "the sandbox cannot reach the server by its network address" blocked "$(reach "${sandbox_range%.*}.1" "$server_service_port")"
 same "the sandbox cannot reach the server by its own address" blocked "$(reach "$server_address" "$server_service_port")"
+
+source scripts/checks/software.sh
+source scripts/checks/internet.sh
 
 cookies=$(mktemp)
 heard=$(mktemp)

@@ -33,6 +33,7 @@ type Command struct {
 	JobID   int64  `json:"job_id"`
 	Command string `json:"command"`
 	Seconds int    `json:"seconds"`
+	Pass    string `json:"pass,omitempty"`
 }
 
 type File struct {

@@ -19,7 +19,7 @@ chmod 600 "$settings"
 if [ -n "$(tail -c 1 "$settings")" ]; then
   echo >>"$settings"
 fi
-for line in JAMJAR_SANDBOX_KEY JAMJAR_MASTER_KEY JAMJAR_SEARXNG_SECRET; do
+for line in JAMJAR_SANDBOX_KEY JAMJAR_FILTER_KEY JAMJAR_MASTER_KEY JAMJAR_SEARXNG_SECRET; do
   if grep -q "^$line=[[:space:]]*$" "$settings"; then
     echo "$line in $settings is empty. Delete that line and run this again." >&2
     exit 1
@@ -37,6 +37,8 @@ random_key() {
 add JAMJAR_PUBLIC_URL http://localhost:8080
 random_key
 add JAMJAR_SANDBOX_KEY "$key"
+random_key
+add JAMJAR_FILTER_KEY "$key"
 random_key
 add JAMJAR_MASTER_KEY "$key"
 random_key
