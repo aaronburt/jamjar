@@ -91,6 +91,7 @@ signedInTest("the starting level is chosen in Settings", async ({ page }) => {
   });
   await expect(start.getByRole("radio", { name: "Limited" })).toBeChecked();
   await start.getByRole("radio", { name: "Offline" }).press("Space");
+  await expect(page.getByText("Saved.")).toBeAttached();
   await page.reload();
   await expect(start.getByRole("radio", { name: "Offline" })).toBeChecked();
   await expectAccessible(page);
