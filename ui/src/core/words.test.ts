@@ -2,11 +2,13 @@ import { expect, test } from "vitest";
 import type { Check } from "./jobs";
 import {
   deviceName,
+  foldedWords,
   momentWords,
   queueLine,
   requestWords,
   sinceWords,
   statusLine,
+  timeBeside,
   verdictLine,
 } from "./words";
 
@@ -136,3 +138,32 @@ test.each([
 ])("%s is %s", (userAgent, name) => {
   expect(deviceName(userAgent)).toBe(name);
 });
+
+test.each([
+  [200, ["done"], "1 sec · 1 step"],
+  [42_000, ["done", "done"], "42 sec · 2 steps"],
+  [360_000, ["done", "failed"], "6 min · 2 steps · 1 failed"],
+  [3_600_000, ["done"], "1 hr · 1 step"],
+  [7_500_000, ["done"], "2 hr 5 min · 1 step"],
+] as const)("%i ms of steps %o fold into %s", (took, states, words) => {
+  const steps = states.map((state) => ({
+    id: state,
+    description: "",
+    command: "ls",
+    state,
+  }));
+  expect(foldedWords(took, steps)).toBe(words);
+});
+
+test.each([
+  ["running", at(2027, 0, 1, 13, 56), "4 min"],
+  ["running", at(2027, 0, 1, 14, 0), undefined],
+  ["waiting", at(2027, 0, 1, 10, 12), undefined],
+  ["done", at(2027, 0, 1, 10, 12), "10:12"],
+  ["failed", at(2026, 11, 30, 10, 12), "30 Dec"],
+] as const)(
+  "the time beside a %s chat of %s is %s",
+  (status, moment, words) => {
+    expect(timeBeside(status, moment, now)).toBe(words);
+  },
+);

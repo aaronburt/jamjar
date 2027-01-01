@@ -5,11 +5,11 @@ import type { Devices, DevicesState } from "../core/devices";
 import type { Session } from "../core/session";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { JobList } from "../parts/JobList";
+import { JobList, Owner, StartLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { DevicesScreen } from "./DevicesScreen";
 import { JobScreen } from "./JobScreen";
-import { Page, Shell, startLink } from "./Shell";
+import { Page, Shell, Wordmark } from "./Shell";
 import { SettingsScreen } from "./SettingsScreen";
 import { problemWords, StartScreen } from "./StartScreen";
 
@@ -96,6 +96,11 @@ export function SignedIn({
           return outcome.ok ? undefined : problemWords(outcome.problem);
         };
 
+  const shownModel =
+    screen.name === "start"
+      ? state.settings?.default_model
+      : state.jobs.find((each) => each.id === openID)?.model;
+
   const body = () => {
     switch (screen.name) {
       case "start":
@@ -109,12 +114,29 @@ export function SignedIn({
         );
       case "jobs":
         return (
-          <Plain title={title} titleRef={titleRef}>
-            <Link to="/" className={startLink}>
-              Start a chat
-            </Link>
-            <JobList jobs={state.jobs} onOlder={onOlder} />
-          </Plain>
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface wide:bg-page">
+            <div className="wide:hidden">
+              <Wordmark />
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2 wide:p-12">
+              <div className="mx-auto flex w-full max-w-measure flex-col">
+                <div className="flex items-center justify-between py-2 pl-3">
+                  <h1
+                    ref={titleRef}
+                    tabIndex={-1}
+                    className="text-small font-bold text-ink-muted wide:font-display wide:text-title-lg wide:text-ink"
+                  >
+                    {title}
+                  </h1>
+                  <StartLink />
+                </div>
+                <JobList jobs={state.jobs} onOlder={onOlder} />
+              </div>
+            </div>
+            <div className="wide:hidden">
+              <Owner atSettings={false} />
+            </div>
+          </main>
         );
       case "devices":
         return (
@@ -224,6 +246,7 @@ export function SignedIn({
       jobs={state.jobs}
       currentID={openID}
       at={screen.name}
+      model={shownModel}
       onOlder={onOlder}
     >
       {body()}

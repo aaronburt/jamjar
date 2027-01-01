@@ -1,22 +1,25 @@
+import { ArrowUpIcon, StopIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
-import { Button } from "./Button";
 import { FieldError } from "./Field";
+import { IconButton } from "./IconButton";
 
 interface MessageBoxProps {
   label: string;
   action: string;
-  hint?: string;
   prompt?: string;
   tall?: boolean;
+  stopping?: boolean;
+  onStop?: () => void;
   onSend: (message: string) => Promise<string | undefined>;
 }
 
 export function MessageBox({
   label,
   action,
-  hint,
   prompt,
   tall = false,
+  stopping = false,
+  onStop,
   onSend,
 }: MessageBoxProps) {
   const id = useId();
@@ -24,12 +27,14 @@ export function MessageBox({
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const empty = text.trim() === "";
+  const stops = onStop !== undefined && empty && !busy;
 
   const send = async () => {
-    if (busy) {
+    if (busy || stops) {
       return;
     }
-    if (text.trim() === "") {
+    if (empty) {
       setError("Type a message first.");
       box.current?.focus();
       return;
@@ -44,9 +49,6 @@ export function MessageBox({
     box.current?.focus();
   };
 
-  const described = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
-    .filter(Boolean)
-    .join(" ");
   return (
     <form
       className="flex flex-col gap-2"
@@ -55,22 +57,19 @@ export function MessageBox({
         void send();
       }}
     >
-      <label
-        htmlFor={id}
-        className={tall ? "block text-ui font-semibold text-ink" : "sr-only"}
+      <div
+        className={`flex rounded-lg border-2 border-outline bg-page p-1 hover:border-ink has-aria-invalid:border-danger ${tall ? "flex-col gap-1" : "items-end gap-1"}`}
       >
-        {label}
-      </label>
-      <div className={tall ? "flex flex-col gap-4" : "flex items-end gap-3"}>
         <textarea
           ref={box}
           id={id}
-          rows={tall ? 5 : 1}
+          rows={tall ? 4 : 1}
           value={text}
+          aria-label={label}
           placeholder={prompt}
           aria-invalid={error ? true : undefined}
-          aria-describedby={described || undefined}
-          className={`min-h-control-lg min-w-0 flex-1 resize-none rounded-lg border-2 border-outline bg-page px-5 py-3 text-body text-ink placeholder:text-ink-muted hover:border-ink aria-invalid:border-danger ${tall ? "" : "field-sizing-content"}`}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`min-h-control min-w-0 flex-1 resize-none rounded-lg bg-transparent px-4 py-2 text-body text-ink -outline-offset-4 placeholder:text-ink-muted ${tall ? "" : "field-sizing-content"}`}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (
@@ -83,16 +82,28 @@ export function MessageBox({
             }
           }}
         />
-        <Button type="submit" busy={busy}>
-          {action}
-        </Button>
+        <div className="flex flex-none justify-end">
+          {stops ? (
+            <IconButton
+              key="stop"
+              type="button"
+              name="Stop"
+              icon={StopIcon}
+              busy={stopping}
+              onPress={onStop}
+            />
+          ) : (
+            <IconButton
+              key="send"
+              type="submit"
+              name={action}
+              icon={ArrowUpIcon}
+              busy={busy}
+            />
+          )}
+        </div>
       </div>
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
-      {hint ? (
-        <p id={`${id}-hint`} className="text-small text-ink-muted">
-          {hint}
-        </p>
-      ) : null}
     </form>
   );
 }

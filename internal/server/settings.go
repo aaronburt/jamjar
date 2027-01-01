@@ -13,6 +13,7 @@ import (
 
 const (
 	defaultModelSetting = "default_model"
+	foldStepsSetting    = "fold_steps"
 	switchOn            = "on"
 )
 
@@ -23,6 +24,7 @@ type settingsJSON struct {
 	WebAccess            bool   `json:"web_access"`
 	JobsAtOnce           int    `json:"jobs_at_once"`
 	PauseAfter           int    `json:"pause_after"`
+	FoldSteps            bool   `json:"fold_steps"`
 }
 
 type settingsEnvelope struct {
@@ -35,7 +37,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
-	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting} {
+	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -61,6 +63,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		WebAccess:            stored[outside.SwitchSetting] != outside.SwitchOff,
 		JobsAtOnce:           numbers[agent.JobsAtOnce.Setting],
 		PauseAfter:           numbers[agent.PauseAfter.Setting],
+		FoldSteps:            stored[foldStepsSetting] != outside.SwitchOff,
 	}})
 }
 
@@ -72,6 +75,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebAccess            *bool   `json:"web_access"`
 		JobsAtOnce           *int    `json:"jobs_at_once"`
 		PauseAfter           *int    `json:"pause_after"`
+		FoldSteps            *bool   `json:"fold_steps"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -102,10 +106,16 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		changes[outside.StrictnessSetting] = *request.ClassifierStrictness
 	}
-	if request.WebAccess != nil {
-		changes[outside.SwitchSetting] = outside.SwitchOff
-		if *request.WebAccess {
-			changes[outside.SwitchSetting] = switchOn
+	for _, asked := range []struct {
+		setting string
+		on      *bool
+	}{{outside.SwitchSetting, request.WebAccess}, {foldStepsSetting, request.FoldSteps}} {
+		if asked.on == nil {
+			continue
+		}
+		changes[asked.setting] = outside.SwitchOff
+		if *asked.on {
+			changes[asked.setting] = switchOn
 		}
 	}
 	for _, asked := range []struct {
