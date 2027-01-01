@@ -895,17 +895,6 @@ Ask level: Strict
 - Revisit when: A real job shows a gap the text should cover, or D76 changes.
 - Check: The agent loop's tests.
 
-### D84 Agent and tool messages are stored in JamJar's own shape
-- Date: 2027-01-01
-- Decided by: user
-- Area: data
-- Context: D65 stores one row per message with the full content as JSON, and D69 left open what that JSON holds for agent and tool rows. Every later screen and tool reads it.
-- Decision: An agent row's JSON holds text and tool_calls, each call with an id, a name and its arguments as a nested object. A tool row's JSON holds tool_call_id, name, output and is_error. One model reply is one agent row even when it asks for several tools, and each result is its own tool row. The plain text column holds the reply text for an agent row and the output for a tool row. Model thinking is not requested or stored for now.
-- Options considered: Our own shape (stored jobs outlive any provider or library; a mapping each way, and a provider-only extra needs a field later; hard to undo once jobs exist). Bifrost's shape as it arrives (least code; stored rows tied to Bifrost's format, arguments as JSON inside text).
-- Consequences: Replacing Bifrost or a provider leaves stored jobs untouched. The model client converts in both directions.
-- Revisit when: A provider needs something kept with a reply that this shape has no field for, such as signed thinking.
-- Check: The agent loop's tests.
-
 ### D85 Small details inside the agent loop code
 - Date: 2027-01-01
 - Decided by: user
@@ -1093,6 +1082,17 @@ Ask level: Strict
 - Revisit when: The page needs a kind of message this list lacks.
 - Check: The tests in internal/live, internal/server and internal/agent.
 
+### D102 Agent messages keep the model's thinking and send it back
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D65 stores one row per message with the full content as JSON. DeepSeek, the model of the end-to-end check (D94), thinks before it answers and refuses the next call of a job that uses tools unless that thinking is sent back. The earlier record, D84, left thinking out.
+- Decision: An agent row's JSON holds text, tool_calls and the model's thinking when it gave any, each call with an id, a name and its arguments as a nested object. A tool row's JSON holds tool_call_id, name, output and is_error. One model reply is one agent row even when it asks for several tools, and each result is its own tool row. The plain text column holds the reply text for an agent row and the output for a tool row. Stored thinking is sent back to the model on the job's later calls.
+- Options considered: Store it and send it back (jobs keep the model's full ability; each reply takes more space, and thinking counts toward the 8,192 tokens a reply may use). Turn thinking off (faster, nothing new stored; likely weaker on jobs with many steps, and a switch for one model family).
+- Consequences: Stored jobs grow by their thinking. Rows stay in JamJar's own shape, so replacing Bifrost or a provider leaves stored jobs untouched. Whether the page shows thinking is not decided here.
+- Revisit when: A provider needs a signature kept with its thinking, or stored thinking makes jobs too large.
+- Check: The model client's and agent loop's tests.
+
 ## Proposed
 
 ## Delegations
@@ -1103,3 +1103,4 @@ Ask level: Strict
 ## Superseded
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
 - D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
+- D84 Agent and tool messages are stored in JamJar's own shape. Replaced by D102, 2027-01-01.
