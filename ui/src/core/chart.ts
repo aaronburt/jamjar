@@ -101,19 +101,25 @@ const currencies = "£$€¥₹";
 export const isSymbol = (unit: string) =>
   unit === "%" || (unit.length === 1 && currencies.includes(unit));
 
+function digits(size: number, money: boolean): Intl.NumberFormatOptions {
+  if (money && size >= 0.01) {
+    const pence = Number.isInteger(Number(size.toFixed(2))) ? 0 : 2;
+    return { minimumFractionDigits: pence, maximumFractionDigits: pence };
+  }
+  return size > 0 && size < 1
+    ? { maximumSignificantDigits: 3 }
+    : { maximumFractionDigits: 2 };
+}
+
 export function chartValue(value: number | null, unit: string): string {
   if (value === null) {
     return "None given";
   }
   const size = Math.abs(value);
-  const number = size.toLocaleString(
-    "en",
-    size > 0 && size < 1
-      ? { maximumSignificantDigits: 3 }
-      : { maximumFractionDigits: 2 },
-  );
+  const money = unit !== "%" && isSymbol(unit);
+  const number = size.toLocaleString("en-GB", digits(size, money));
   const sign = value < 0 ? "−" : "";
-  if (unit !== "%" && isSymbol(unit)) {
+  if (money) {
     return `${sign}${unit}${number}`;
   }
   return `${sign}${number}${unit && unit !== "%" ? " " : ""}${unit}`;
