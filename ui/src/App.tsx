@@ -10,6 +10,7 @@ import { Button } from "./parts/Button";
 import { EntryCard } from "./parts/EntryCard";
 import { PasswordScreen } from "./screens/PasswordScreen";
 import { Go } from "./parts/Link";
+import { defaultServiceName, ServiceName } from "./parts/ServiceName";
 import { SignedIn, signedInTitle } from "./screens/SignedIn";
 
 interface AppProps {
@@ -54,6 +55,9 @@ export function App({
     devicesStore.subscribe,
     devicesStore.get,
   );
+  const { settings, reading } = jobsState;
+  const waiting = state.known && state.signedIn && reading === "reading";
+  const named = settings?.service_name || defaultServiceName;
   const heading = useRef<HTMLHeadingElement>(null);
   const title = titleOf(state, screen, jobsState);
   const shownBefore = useRef<string>(undefined);
@@ -63,10 +67,15 @@ export function App({
     title === undefined ? undefined : `${title} ${JSON.stringify(screen)}`;
 
   useEffect(() => {
+    if (title !== undefined) {
+      document.title = `${title} · ${named}`;
+    }
+  }, [title, named]);
+
+  useEffect(() => {
     if (title === undefined || place === undefined) {
       return;
     }
-    document.title = `${title} · JamJar`;
     if (shownBefore.current !== undefined && shownBefore.current !== place) {
       moved.current = true;
       heading.current?.focus();
@@ -109,19 +118,21 @@ export function App({
     );
   }
   return (
-    <Go value={router.go}>
-      <SignedIn
-        router={router}
-        screen={screen}
-        jobs={jobs}
-        state={jobsState}
-        session={session}
-        devices={devices}
-        devicesState={devicesState}
-        theme={theme}
-        titleRef={heading}
-        title={title ?? ""}
-      />
-    </Go>
+    <ServiceName value={waiting && !settings ? "" : named}>
+      <Go value={router.go}>
+        <SignedIn
+          router={router}
+          screen={screen}
+          jobs={jobs}
+          state={jobsState}
+          session={session}
+          devices={devices}
+          devicesState={devicesState}
+          theme={theme}
+          titleRef={heading}
+          title={title ?? ""}
+        />
+      </Go>
+    </ServiceName>
   );
 }

@@ -23,13 +23,14 @@ import type { Session } from "../core/session";
 import type { Theme, ThemeChoice } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { NumberField } from "../parts/Field";
+import { NameField, NumberField } from "../parts/Field";
 import { IconLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { ListRow } from "../parts/ListRow";
 import { Rows } from "../parts/Rows";
 import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
+import { defaultServiceName } from "../parts/ServiceName";
 import { Switch } from "../parts/Switch";
 import { useWide } from "../parts/useWide";
 import { InstructionsSection } from "./InstructionsSection";
@@ -272,7 +273,14 @@ function SectionBody({
           <MemorySection jobs={jobs} memory={state.memory} onDone={setSaid} />
         );
       case "appearance":
-        return <Appearance settings={settings} theme={theme} onSave={save} />;
+        return (
+          <Appearance
+            settings={settings}
+            theme={theme}
+            onSave={save}
+            onSaveInPlace={saveInPlace}
+          />
+        );
       case "sign-in":
         return (
           <SignInSection
@@ -405,13 +413,28 @@ interface AppearanceProps {
   settings: Settings;
   theme: Theme;
   onSave: (change: Partial<Settings>) => void;
+  onSaveInPlace: (change: Partial<Settings>) => Promise<string | undefined>;
 }
 
-function Appearance({ settings, theme, onSave }: AppearanceProps) {
+function Appearance({
+  settings,
+  theme,
+  onSave,
+  onSaveInPlace,
+}: AppearanceProps) {
   const wide = useWide();
   const chosen = useSyncExternalStore(theme.subscribe, theme.get);
   return (
     <Rows label="Appearance">
+      <li>
+        <NameField
+          label="JamJar’s name"
+          value={settings.service_name}
+          example={defaultServiceName}
+          most={30}
+          onSave={(service_name) => onSaveInPlace({ service_name })}
+        />
+      </li>
       <ListRow title="Theme" under>
         <Segmented
           label="Theme"

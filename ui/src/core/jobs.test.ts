@@ -75,6 +75,7 @@ const settings: Settings = {
   owner_name: "Sam",
   instructions: "You are JamJar.",
   default_instructions: "You are JamJar.",
+  service_name: "",
   jobs_at_once: 3,
   pause_after: 50,
 };

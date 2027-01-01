@@ -19,6 +19,7 @@ import {
   type Turn,
 } from "../core/jobs";
 import { FileName } from "./FileName";
+import { useServiceName } from "./ServiceName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Reply } from "./Reply";
 import { Spinner } from "./Spinner";
@@ -255,6 +256,7 @@ interface ConversationProps {
 }
 
 export function Conversation({ turns, folds, found }: ConversationProps) {
+  const name = useServiceName();
   return turns.map((turn) =>
     turn.who === "owner" ? (
       <article
@@ -290,7 +292,7 @@ export function Conversation({ turns, folds, found }: ConversationProps) {
         className="flex w-full flex-col gap-2 text-body text-ink"
       >
         <h2 className="sr-only">
-          {turn.writing === undefined ? "JamJar said" : "JamJar is writing"}
+          {turn.writing === undefined ? `${name} said` : `${name} is writing`}
         </h2>
         <AgentSaid turn={turn} folds={folds} found={found} />
         {turn.writing === undefined ? null : (

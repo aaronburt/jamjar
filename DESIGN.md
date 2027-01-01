@@ -27,6 +27,7 @@ The values behind the names used here (every colour, size and duration) live in 
 
 ## Words
 
+- Use the name the owner gave JamJar (`useServiceName`) where it is a title, a question or the speaker of a reply. Messages about the program itself, and the signed-out pages, say JamJar.
 - A chat is a "chat". Never job, task, run, thread or session. Names in the code still say job.
 - The six statuses are always these words: Queued, Working, Waiting for you, Done, Failed, Stopped.
 - A button says what it does: "Start a chat", "Allow this search". Never "OK", "Submit" or "Confirm".
