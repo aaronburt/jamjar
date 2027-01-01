@@ -1489,6 +1489,17 @@ Ask level: Strict
 - Revisit when: Typing model names proves a nuisance.
 - Check: ui/tests/web.spec.ts.
 
+### D139 Pick the default model by provider, then from a searchable list of its models
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner had to type the default model as provider/model. Some providers offer a handful of models and others offer hundreds.
+- Decision: The owner chooses a provider, then types to narrow that provider's models and picks one. This replaces the parts of D121 and D138 that say the model's name is typed with no list to pick from.
+- Options considered: Provider, then searchable models (works with long lists; one new part in the design system). Provider, then a plain list (existing parts only; much scrolling). One searchable list of everything (one box; waits for every provider).
+- Consequences: The design system gains a search field that opens a list.
+- Revisit when: The owner needs to choose a model per job.
+- Check: ui/tests/model.spec.ts.
+
 ## Proposed
 
 ## Delegations
