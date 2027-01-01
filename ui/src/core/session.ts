@@ -1,0 +1,110 @@
+import { ApiError, type Api } from "./api";
+import type { Store } from "./store";
+
+export const minPasswordLength = 15;
+export const maxPasswordLength = 256;
+
+export type SessionState =
+  | { known: false; unreachable?: true }
+  | { known: true; passwordSet: boolean; signedIn: boolean };
+
+export type Outcome =
+  | { ok: true }
+  | { ok: false; problem: "wrong_password" | "failed" | "unreachable" }
+  | { ok: false; problem: "too_many_attempts"; waitSeconds: number }
+  | {
+      ok: false;
+      problem: "password_too_short" | "password_too_long";
+    };
+
+interface SessionAnswer {
+  password_set: boolean;
+  signed_in: boolean;
+}
+
+export interface Session {
+  load(): Promise<void>;
+  setPassword(password: string): Promise<Outcome>;
+  signIn(password: string): Promise<Outcome>;
+}
+
+function outcomeOf(error: unknown): Outcome {
+  if (!(error instanceof ApiError)) {
+    return { ok: false, problem: "unreachable" };
+  }
+  switch (error.code) {
+    case "wrong_password":
+    case "password_too_short":
+    case "password_too_long":
+      return { ok: false, problem: error.code };
+    case "too_many_attempts":
+      if (error.retryAfterSeconds !== undefined) {
+        return {
+          ok: false,
+          problem: "too_many_attempts",
+          waitSeconds: error.retryAfterSeconds,
+        };
+      }
+  }
+  return { ok: false, problem: "failed" };
+}
+
+export function createSession(api: Api, store: Store<SessionState>): Session {
+  const keep = (answer: SessionAnswer) =>
+    store.set({
+      known: true,
+      passwordSet: answer.password_set,
+      signedIn: answer.signed_in,
+    });
+  const attempt = async (call: Promise<SessionAnswer>): Promise<Outcome> => {
+    try {
+      keep(await call);
+    } catch (error) {
+      return outcomeOf(error);
+    }
+    return { ok: true };
+  };
+  return {
+    async load() {
+      try {
+        keep(await api.call<SessionAnswer>("GET", "/api/session"));
+      } catch {
+        store.set({ known: false, unreachable: true });
+      }
+    },
+    setPassword: (password) =>
+      attempt(api.call("PUT", "/api/password", { new_password: password })),
+    signIn: (password) =>
+      attempt(api.call("POST", "/api/session", { password })),
+  };
+}
+
+export function passwordLengthProblem(
+  password: string,
+):
+  | { problem: "password_too_short" | "password_too_long"; length: number }
+  | undefined {
+  const length = [...password].length;
+  if (length < minPasswordLength) {
+    return { problem: "password_too_short", length };
+  }
+  if (length > maxPasswordLength) {
+    return { problem: "password_too_long", length };
+  }
+  return undefined;
+}
+
+function counted(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+export function waitInWords(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return [
+    minutes > 0 ? counted(minutes, "minute") : "",
+    rest > 0 || minutes === 0 ? counted(rest, "second") : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

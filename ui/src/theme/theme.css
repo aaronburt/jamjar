@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  --*: initial;
+
+  --font-display: "Gabarito Variable", system-ui, sans-serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.35;
+  --text-ui: 1.0625rem;
+  --text-ui--line-height: 1.4;
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.5;
+  --text-output: 1rem;
+  --text-output--line-height: 1.6;
+  --text-title-sm: 1.625rem;
+  --text-title-sm--line-height: 1.15;
+  --text-title-sm--font-weight: 700;
+  --text-title-md: 1.875rem;
+  --text-title-md--line-height: 1.15;
+  --text-title-md--font-weight: 700;
+  --text-title-lg: 2.125rem;
+  --text-title-lg--line-height: 1.1;
+  --text-title-lg--font-weight: 700;
+  --text-title-xl: 3.25rem;
+  --text-title-xl--line-height: 1.02;
+  --text-title-xl--letter-spacing: -0.01em;
+  --text-title-xl--font-weight: 700;
+
+  --spacing-0: 0rem;
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-5: 1.25rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-10: 2.5rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+  --spacing-target: 1.5rem;
+  --spacing-control: 2.75rem;
+  --spacing-control-lg: 3.5rem;
+  --spacing-lid-sm: 1.875rem;
+  --spacing-lid-md: 3rem;
+  --spacing-lid-lg: 4.5rem;
+  --spacing-lid-xl: 7rem;
+
+  --container-number: 7rem;
+  --container-field: 26rem;
+  --container-sidebar: 21.75rem;
+  --container-bubble: 35rem;
+  --container-prose: 38.75rem;
+  --container-measure: 47.5rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.75rem;
+  --radius-xl: 2.25rem;
+  --radius-pill: 999px;
+
+  --breakpoint-wide: 56rem;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-lid-turn: lid-turn 2.4s linear infinite;
+  --animate-spin: lid-turn 0.8s linear infinite;
+  @keyframes lid-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-ink: var(--on-ink);
+  --color-outline: var(--outline);
+  --color-hairline: var(--hairline);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-scrim: var(--scrim);
+  --color-lid-shade: var(--lid-shade);
+  --color-jam-shade: var(--jam-shade);
+  --color-on-jam: var(--on-jam);
+  --color-jam: var(--jam);
+  --color-jam-solid: var(--jam-solid);
+  --color-jam-tint: var(--jam-tint);
+  --color-transparent: transparent;
+  --shadow-float: var(--elevation-float);
+}
+
+@utility duration-fast {
+  transition-duration: 120ms;
+}
+@utility duration-base {
+  transition-duration: 200ms;
+}
+@utility duration-slow {
+  transition-duration: 320ms;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  [data-jam="raspberry"] { --jam: var(--jam-raspberry); --jam-solid: var(--jam-raspberry-solid); --jam-tint: var(--jam-raspberry-tint); }
+  [data-jam="apricot"] { --jam: var(--jam-apricot); --jam-solid: var(--jam-apricot-solid); --jam-tint: var(--jam-apricot-tint); }
+  [data-jam="greengage"] { --jam: var(--jam-greengage); --jam-solid: var(--jam-greengage-solid); --jam-tint: var(--jam-greengage-tint); }
+  [data-jam="blackcurrant"] { --jam: var(--jam-blackcurrant); --jam-solid: var(--jam-blackcurrant-solid); --jam-tint: var(--jam-blackcurrant-tint); }
+  [data-jam="blueberry"] { --jam: var(--jam-blueberry); --jam-solid: var(--jam-blueberry-solid); --jam-tint: var(--jam-blueberry-tint); }
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  [data-on-jam] :focus-visible {
+    outline-color: var(--on-jam);
+  }
+  [data-on-ink] :focus-visible {
+    outline-color: var(--on-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

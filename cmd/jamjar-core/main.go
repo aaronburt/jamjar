@@ -15,6 +15,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
+	"github.com/aaronburt/jamjar/internal/page"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 	"github.com/aaronburt/jamjar/internal/server"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -46,10 +47,15 @@ func main() {
 		logger.Error("jamjar-core could not listen", "error", err)
 		os.Exit(1)
 	}
+	database, helper, err := places()
+	if err != nil {
+		logger.Error("jamjar-core could not start", "error", err)
+		os.Exit(1)
+	}
 	if err := run(ctx, logger, listener, settings{
-		databasePath:   databasePath,
+		databasePath:   database,
 		publicURL:      os.Getenv(publicURLVariable),
-		sandboxAddress: sandboxAddress,
+		sandboxAddress: helper,
 		sandboxKey:     os.Getenv(sandbox.KeyVariable),
 		providers:      llm.ProvidersFromEnv(os.Getenv),
 	}); err != nil {
@@ -99,6 +105,13 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Logger: logger,
 		Now:    time.Now,
 	})
+	pageFiles, err := page.Files()
+	if err != nil {
+		return errors.Join(fmt.Errorf("open the page: %w", err), listener.Close())
+	}
+	if !page.Built {
+		logger.Warn("this core was built without its page and serves a placeholder")
+	}
 	handler, err := server.New(server.Config{
 		Store:     database,
 		Logger:    logger,
@@ -106,6 +119,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Providers: models.Providers(),
 		Jobs:      jobs,
 		Live:      pages,
+		Page:      pageFiles,
 		Now:       time.Now,
 	})
 	if err != nil {
