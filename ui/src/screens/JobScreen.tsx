@@ -84,6 +84,7 @@ export function JobScreen({
     (message) => message.role === "agent" && message.text !== "",
   );
   const ended = isEnded(job.status);
+  const waiting = job.status === "waiting" && !asking;
 
   const paused = isPaused(job);
   const queued =
@@ -246,13 +247,9 @@ export function JobScreen({
         <div className="w-full max-w-measure">
           <MessageBox
             key={job.id}
-            label={
-              job.status === "waiting" && !asking
-                ? "Reply to this chat"
-                : "Add to this chat"
-            }
+            label={waiting ? "Reply to this chat" : "Add to this chat"}
+            prompt={waiting ? "Reply to this chat" : undefined}
             action="Send"
-            hint={ended ? "A new message queues this chat again." : undefined}
             onSend={async (message) => {
               const outcome = await jobs.reply(job.id, message);
               return outcome.ok ? undefined : problemWords(outcome.problem);

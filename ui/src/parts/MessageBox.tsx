@@ -6,6 +6,7 @@ interface MessageBoxProps {
   label: string;
   action: string;
   hint?: string;
+  prompt?: string;
   tall?: boolean;
   onSend: (message: string) => Promise<string | undefined>;
 }
@@ -14,6 +15,7 @@ export function MessageBox({
   label,
   action,
   hint,
+  prompt,
   tall = false,
   onSend,
 }: MessageBoxProps) {
@@ -53,7 +55,10 @@ export function MessageBox({
         void send();
       }}
     >
-      <label htmlFor={id} className="block text-ui font-semibold text-ink">
+      <label
+        htmlFor={id}
+        className={tall ? "block text-ui font-semibold text-ink" : "sr-only"}
+      >
         {label}
       </label>
       <div className={tall ? "flex flex-col gap-4" : "flex items-end gap-3"}>
@@ -62,9 +67,10 @@ export function MessageBox({
           id={id}
           rows={tall ? 5 : 1}
           value={text}
+          placeholder={prompt}
           aria-invalid={error ? true : undefined}
           aria-describedby={described || undefined}
-          className={`min-h-control-lg min-w-0 flex-1 resize-none rounded-lg border-2 border-outline bg-page px-5 py-3 text-body text-ink hover:border-ink aria-invalid:border-danger ${tall ? "" : "field-sizing-content"}`}
+          className={`min-h-control-lg min-w-0 flex-1 resize-none rounded-lg border-2 border-outline bg-page px-5 py-3 text-body text-ink placeholder:text-ink-muted hover:border-ink aria-invalid:border-danger ${tall ? "" : "field-sizing-content"}`}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (

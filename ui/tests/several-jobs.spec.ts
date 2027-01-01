@@ -141,7 +141,7 @@ signedInTest(
     await expect(asking).toContainText(
       "Paused after 10 model calls. Reply to continue.",
     );
-    await expect(page.getByLabel("Reply to this chat")).toBeVisible();
+    await expect(page.getByPlaceholder("Reply to this chat")).toBeVisible();
     await expectAccessible(page);
   },
 );
