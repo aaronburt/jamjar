@@ -35,6 +35,9 @@ const (
 
 	agentNameInstruction   = " Your name is %s."
 	ownerNameInstruction   = " The owner's name is %s."
+	chartInstruction       = ` To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label.`
+	visualInstruction      = " The owner prefers visual answers. When numbers can be compared or change over time, show a chart, and use a table for other comparisons. Keep the words around them short. Never make up numbers to fill a chart."
+	textInstruction        = " The owner prefers answers in words. Show a chart only when the owner asks for one, and use a table only when words would be hard to follow."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
 	memoryOffInstruction   = " " + memoryOffResult
@@ -512,6 +515,16 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	}
 	if name != "" {
 		instructions += fmt.Sprintf(ownerNameInstruction, name)
+	}
+	style, _, err := r.store.Setting(ctx, ReplyStyleSetting)
+	if err != nil {
+		return "", err
+	}
+	instructions += chartInstruction
+	if style == RepliesText {
+		instructions += textInstruction
+	} else {
+		instructions += visualInstruction
 	}
 	if !webOn {
 		instructions += webOffInstruction

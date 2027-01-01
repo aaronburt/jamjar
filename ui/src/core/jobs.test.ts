@@ -106,6 +106,7 @@ const settings: Settings = {
   new_chat_web: true,
   new_chat_safety_check: true,
   new_chat_commands: true,
+  reply_style: "visual",
   new_chat_internet: "limited",
   new_chat_memory: true,
   numbers: {} as Settings["numbers"],

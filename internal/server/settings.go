@@ -75,6 +75,7 @@ type settingsJSON struct {
 	Numbers                  map[string]numberJSON `json:"numbers"`
 	ServiceName              string                `json:"service_name"`
 	AgentName                string                `json:"agent_name"`
+	ReplyStyle               string                `json:"reply_style"`
 	Logo                     string                `json:"logo"`
 	HeadingModel             string                `json:"heading_model"`
 	SuggestedHeading         bool                  `json:"suggested_heading"`
@@ -100,13 +101,13 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
-	stored := map[string]string{outside.StrictnessSetting: outside.Balanced, newChatInternetSetting: internet.Limited}
+	stored := map[string]string{outside.StrictnessSetting: outside.Balanced, newChatInternetSetting: internet.Limited, agent.ReplyStyleSetting: agent.RepliesVisual}
 	startingTimes := map[string]string{}
 	for _, part := range headings.Parts {
 		stored[part.Setting] = part.Start
 		startingTimes[part.Setting] = part.Start
 	}
-	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, newChatInternetSetting, agent.OwnerNameSetting, agent.ServiceNameSetting, agent.AgentNameSetting, logoSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
+	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, newChatInternetSetting, agent.OwnerNameSetting, agent.ServiceNameSetting, agent.AgentNameSetting, agent.ReplyStyleSetting, logoSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -163,6 +164,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		Numbers:                  numbers,
 		ServiceName:              stored[agent.ServiceNameSetting],
 		AgentName:                stored[agent.AgentNameSetting],
+		ReplyStyle:               stored[agent.ReplyStyleSetting],
 		Logo:                     addressOfLogo(stored[logoSetting]),
 		HeadingModel:             stored[headings.ModelSetting],
 		HeadingThinking:          stored[llm.ThinkingSetting(headings.ModelSetting)],
@@ -203,6 +205,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		Numbers              map[string]int `json:"numbers"`
 		ServiceName          *string        `json:"service_name"`
 		AgentName            *string        `json:"agent_name"`
+		ReplyStyle           *string        `json:"reply_style"`
 		HeadingModel         *string        `json:"heading_model"`
 		HeadingThinking      *string        `json:"heading_model_thinking"`
 		SuggestedHeading     *bool          `json:"suggested_heading"`
@@ -259,6 +262,13 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes[outside.StrictnessSetting] = *request.ClassifierStrictness
+	}
+	if request.ReplyStyle != nil {
+		if *request.ReplyStyle != agent.RepliesVisual && *request.ReplyStyle != agent.RepliesText {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "reply_style must be visual or text.")
+			return
+		}
+		changes[agent.ReplyStyleSetting] = *request.ReplyStyle
 	}
 	if request.NewChatInternet != nil {
 		if !s.levelIsKnown(w, r, newChatInternetSetting, *request.NewChatInternet) {

@@ -55,7 +55,7 @@ func TestAChatIsNeverGivenAToolThatIsOffAndIsToldSo(t *testing.T) {
 
 			request := w.model.seen()[0]
 			assert.Equal(t, kind.tools, toolNames(request))
-			assert.Equal(t, StandingInstructions+kind.told, request.System)
+			assert.Equal(t, StandingInstructions+visualReplies+kind.told, request.System)
 		})
 	}
 }
@@ -176,7 +176,7 @@ func TestTheAgentIsToldTheOwnersNameOnceItIsKnown(t *testing.T) {
 	job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Memory: true})
 	w.waitForStatus(job.ID, store.StatusDone)
 
-	assert.Equal(t, StandingInstructions+" The owner's name is Sam."+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
+	assert.Equal(t, StandingInstructions+" The owner's name is Sam."+visualReplies+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
 }
 
 func TestTheAgentGoesByTheNameItsOwnerChose(t *testing.T) {
@@ -191,6 +191,6 @@ func TestTheAgentGoesByTheNameItsOwnerChose(t *testing.T) {
 		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true})
 		w.waitForStatus(job.ID, store.StatusDone)
 
-		assert.True(t, strings.HasPrefix(w.model.seen()[0].System, told+commandsOffInstruction), w.model.seen()[0].System)
+		assert.True(t, strings.HasPrefix(w.model.seen()[0].System, told+visualReplies+commandsOffInstruction), w.model.seen()[0].System)
 	}
 }

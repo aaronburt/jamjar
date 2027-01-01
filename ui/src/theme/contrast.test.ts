@@ -71,6 +71,11 @@ const pairs: [front: string, back: string, needed: number][] = [
   ["on-ink", "ink-hover", 4.5],
   ["outline", "page", 3],
   ["outline", "surface", 3],
+  ...[1, 2, 3, 4, 5].map((series): [string, string, number] => [
+    `chart-${series}`,
+    "page",
+    3,
+  ]),
   ["danger", "page", 4.5],
   ["danger", "surface", 4.5],
   ["danger", "surface-hover", 4.5],

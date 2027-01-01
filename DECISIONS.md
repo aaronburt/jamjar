@@ -2948,8 +2948,50 @@ Ask level: Strict
 - Revisit when: Long replies are tiring to read on a wide screen.
 - Check: ui/tests/reply.spec.ts
 
+### D276 Replies can be Visual or Text
+- Date: 2027-01-01
+- Decided by: user (in the prompt); the words and rules on a card
+- Area: interfaces
+- Context: The owner asked for an option in Settings that changes what the model is told, so that its replies are more or less visual. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3A192sbowytomDpfzAdxmcg.
+- Decision: Settings, Instructions starts with a row named Replies: Visual or Text. It covers every chat and counts from a chat's next step. Its words follow the instructions and names, also when the owner wrote their own (D221). Visual adds "The owner prefers visual answers. When numbers can be compared or change over time, show a chart, and use a table for other comparisons. Keep the words around them short. Never make up numbers to fill a chart." Text adds "The owner prefers answers in words. Show a chart only when the owner asks for one, and use a table only when words would be hard to follow." With both, the model is also told how to write a chart.
+- Options considered: Approve as written (one switch that always works; single chats can't differ). Change some first.
+- Consequences: Adds to what D83 and D223 send with every model call. Kept as the setting `reply_style`.
+- Revisit when: One chat needs the other style, or models ignore the words.
+- Check: internal/agent/agent_test.go, internal/server/settings_test.go and ui/tests/charts.spec.ts
+
+### D277 Replies start on Visual
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The setting of D276 needs a starting value. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt38CnwVxrwJBB1YgjDFo48Ub.
+- Decision: Replies are Visual until the owner picks Text.
+- Options considered: Visual (graphs show up straight away; some replies get longer and cost more tokens). Text (replies stay as they were; graphs only when asked for).
+- Consequences: Chats that already exist become Visual too.
+- Revisit when: Charts turn up where they don't help.
+- Check: internal/server/settings_test.go and ui/tests/charts.spec.ts
+
+### D278 JamJar draws its own charts in replies
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked that the Markdown of replies support graphs, as a component in the design that the model can use. Until now a reply could show tables but no graph, and pictures become links (D212). Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3QpjcWzNDXbd58hEMAT9S65.
+- Decision: The page has a Chart part that draws bar, line and pie charts from a code block marked `chart` in a reply. The model gives the kind and the numbers; the part decides the look, by DESIGN.md. No library is added.
+- Options considered: JamJar's own charts (match the page, nothing to install; no flowcharts, and each new kind is built by hand). Own charts plus Mermaid (adds flowcharts and timelines; loosens the page's rule on styles, and a large library to update). Mermaid for everything (many kinds at once; plainer charts, the same looser rule, about 210 KB more to load).
+- Consequences: Flowcharts and timelines stay out. Tried on 2027-01-01, Mermaid 13.0.0 draws solid black shapes under the page's Content-Security-Policy.
+- Revisit when: Replies need flowcharts, or a kind of chart that is hard to draw by hand.
+- Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts and ui/tests/charts.spec.ts
 
 ## Proposed
+
+### D279 The small details of charts
+- Date: 2027-01-01
+- Area: interfaces
+- Context: Building D278 needed details that were not on its card.
+- Recommendation: The model is told: "To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label." A chart holds up to 60 bars or 400 points. A pie with more than 5 parts is drawn as bars. Five chart colours are added to the theme, separate from the chats' colours. Copying a reply puts a chart in as a table of its numbers, and as its JSON in plain text. A chart that can't be drawn says so and shows what was written.
+- Options considered: Keep as built (every chart looks the same; a model can't choose colours or sizes). Change some.
+- Consequences: The look is written down in DESIGN.md under Charts.
+- Revisit when: Models often write charts that can't be drawn.
+- Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts, ui/src/theme/contrast.test.ts and ui/tests/charts.spec.ts
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.

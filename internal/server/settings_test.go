@@ -49,7 +49,7 @@ func inJSON(text string) string {
 	return string(encoded)
 }
 
-var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","agent_name":"","logo":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"new_chat_internet":"limited","numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
+var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","agent_name":"","reply_style":"visual","logo":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"new_chat_internet":"limited","numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -310,4 +310,17 @@ func TestTheFileLimitsFollowTheSettings(t *testing.T) {
 
 	assert.Contains(t, h.do(http.MethodPost, "/api/uploads?name=a", strings.Repeat("x", 1_000_001), cookie).Body.String(), "up to 1 MB")
 	assert.Contains(t, h.do(http.MethodPost, "/api/jobs", `{"message":"hi","files":["x","y"]}`, cookie).Body.String(), "at most 1 files")
+}
+
+func TestRepliesAreVisualOrText(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+
+	changed := h.do(http.MethodPut, "/api/settings", `{"reply_style":"text"}`, cookie)
+	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+	assert.Contains(t, changed.Body.String(), `"reply_style":"text"`)
+
+	refused := h.do(http.MethodPut, "/api/settings", `{"reply_style":"graphs"}`, cookie)
+	assert.Equal(t, http.StatusBadRequest, refused.Code)
+	assert.Contains(t, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String(), `"reply_style":"text"`)
 }

@@ -21,7 +21,7 @@ The values behind the names used here (every colour, size and duration) live in 
 - Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence. From `wide:` up, the bubbles in a chat's heading may be 36 pixels and a step's line 32.
 - Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. A text field, and the button of a Select, show it as one 3 px line over their own edge, in `danger` when a text field has an error. The search box above the chats has no border, and shows focus as one quiet 2 px line in `outline`. The message box shows it as one 3 px line on its outer edge, not around the text inside, in `danger` when there is an error. The page heading, which is given focus only so that screen readers start there, shows none.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
-- Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block, or a reply's table or code block.
+- Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block, a reply's table or code block, or the numbers of a Chart.
 - Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
 - Output from a chat is untrusted. A step's output is rendered as text. A reply is formatted from Markdown by the Reply part alone. Neither ever becomes raw HTML or loads a remote image.
 
@@ -52,10 +52,12 @@ Colours are roles. Use the role, never a value.
 | `outline`                                | The edge of fields and switches.                                                              |
 | `hairline`                               | Decorative dividers only. Never the only sign of a boundary.                                  |
 | `danger`, `danger-tint`                  | Things that went wrong or cannot be undone. Never decoration.                                 |
+| `chart-1` to `chart-5`                   | The series of a chart, or the parts of a pie.                                                 |
 | `jam`, `jam-solid`, `jam-tint`, `on-jam` | The current chat's colour, at lid, block and background strength, and what sits on the solid. |
 
 - Text is `ink` or `ink-muted`. Jam colours are never used for running text.
 - A part never names a jam colour. It sits inside an element carrying the chat's `data-jam` and uses `jam`, `jam-solid` and `jam-tint`.
+- `chart-1` to `chart-5` are the series of a Chart, always in that order, and nothing else. They are told apart with any kind of colour blindness, which a new set must be checked for. Words in a chart are `ink` or `ink-muted`, never a chart colour.
 - A chat's colour comes from the chat's record. The page never chooses or changes it.
 - Jam colours tell chats apart and mean nothing else. Status is the lid's shape and its word.
 - `jam-solid` is only for a request that waits on the owner.
@@ -67,7 +69,7 @@ Colours are roles. Use the role, never a value.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
 - `font-mono` with `text-output` is only for sandbox output, commands and code in a reply.
 - Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links and on the words a search found, no capitals for emphasis.
-- A reply, with its thoughts, tables and code blocks, uses the full width of the conversation. Other running text is at most `max-w-prose` wide.
+- A reply, with its thoughts, tables, charts and code blocks, uses the full width of the conversation. Other running text is at most `max-w-prose` wide.
 - A reply's own headings sit below the chat's: `text-title-sm`, then `text-title-xs`, then bold and semibold `text-body`. Its italics show as `font-semibold`.
 - A link in a reply opens in a new tab, and only web and email addresses become links. A picture in a reply becomes a link. The owner's own messages are shown as typed.
 - Fonts are packed into the build. The page never loads a font from another host.
@@ -104,7 +106,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, Logo, LogoField, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, Thinking, Thoughts, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Logo, LogoField, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, Thinking, Thoughts, Chart, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -136,6 +138,22 @@ Colours are roles. Use the role, never a value.
 - A switch shows the word On or Off beside its track. A chosen option of Segmented is bold as well as filled. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
 - Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks. With the safety check off the block is compact: the question, the call with its icon, Deny and Allow.
+
+## Charts
+
+The Chart part draws a graph in a reply. The model gives the kind, the title, the unit and the numbers in a code block marked `chart`. The part alone decides how it looks, and a model can't pick colours, sizes or type.
+
+- There are three kinds: bar to compare, line for change over time, pie for up to five parts of a whole. A pie with more parts, or a line with one point, is drawn as bars.
+- A chart is a `figure` in the flow of the reply, the full width of the conversation, with no box around it. Its title is `text-ui font-semibold`. Everything else in it is `text-small`, with numbers in `tabular-nums`.
+- Series take `chart-1` to `chart-5` in order. One series is always `chart-1`. There are at most five, and never two scales in one chart.
+- Bars lie on their side, so that names are readable on a phone: the name, the bar, the value. They start at zero, square there and rounded at the other end, `h-4` for one series and `h-3` for several. The chart is a table underneath, so a screen reader reads every value.
+- A line chart is `h-chart` tall, with 2 px lines over `hairline` rules and round numbers up its side. It starts at zero unless the values sit close together well above it. Above it stand the names with their values at the last point, or at the point under the pointer or finger. Each line also has its own shape there, so that colour is never the only sign. Numbers, a Fold under it, holds every value in a table, for the keyboard and screen readers.
+- A pie is `size-pie`, starts at the top and runs clockwise. Its parts are divided by a 2 px gap in `page`. Beside it, or under it on a phone, each part has its name, share and value.
+- A value that is missing says "None given" and leaves a gap. It is never drawn as zero.
+- With several series in bars, or in a pie, a square in the series' colour stands before its name.
+- While a chart is being written, one quiet line says "Drawing a chart." A chart that can't be drawn says so and shows what was written as a code block.
+- Nothing in a chart moves. A chart's words are untrusted and are shown as text.
+- Another kind of chart is a new drawing inside the Chart part, added here first. Never a charting library's own look.
 
 ## Logo
 
