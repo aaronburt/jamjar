@@ -58,8 +58,13 @@ same "the browser's container reaches the guard, so the probe works" reached "$(
 same "the browser's container cannot reach the internet by itself" blocked "$(from_browser 1.1.1.1 443)"
 same "the browser's container cannot reach the server" blocked "$(from_browser "$server_address" "$server_service_port")"
 same "the browser's container finds no tools port" blocked "$(from_browser jamjar-web-guard 8082)"
-same "the sandbox cannot reach the web server" blocked \
-  "$(reach "$(docker inspect --format '{{.NetworkSettings.Networks.jamjar_web.IPAddress}}' jamjar-web)" 8082)"
+address_on() {
+  docker inspect --format "{{.NetworkSettings.Networks.$2.IPAddress}}" "$1"
+}
+
+same "the sandbox cannot reach the web server" blocked "$(reach "$(address_on jamjar-web jamjar_web)" 8082)"
+same "the sandbox cannot reach the browser" blocked "$(reach "$(address_on jamjar-browser jamjar_browser)" 9222)"
+same "the sandbox cannot reach SearXNG" blocked "$(reach "$(address_on jamjar-searxng jamjar_search)" 8080)"
 
 found=$(web_tool web_search '{"words": "strawberry jam recipe"}')
 if [[ "$found" == "1. "* || "$found" == "no search engine answered"* ]]; then

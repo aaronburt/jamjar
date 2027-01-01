@@ -28,6 +28,7 @@ type liveBody struct {
 	Job     *jobBody     `json:"job"`
 	JobID   int64        `json:"job_id"`
 	Message *messageBody `json:"message"`
+	Check   *checkBody   `json:"check"`
 	Source  string       `json:"source"`
 	Text    string       `json:"text"`
 	Start   bool         `json:"start"`

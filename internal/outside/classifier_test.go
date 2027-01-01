@@ -1,0 +1,115 @@
+package outside
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"iter"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/llm"
+	"github.com/aaronburt/jamjar/internal/store"
+)
+
+type fakeSettings map[string]string
+
+func (f fakeSettings) Setting(_ context.Context, key string) (string, bool, error) {
+	value, set := f[key]
+	return value, set, nil
+}
+
+type answered struct {
+	text   string
+	cutOff bool
+	err    error
+}
+
+type fakeModel struct {
+	answers  []answered
+	requests []llm.Request
+}
+
+func (m *fakeModel) Stream(_ context.Context, request llm.Request) iter.Seq2[llm.Piece, error] {
+	answer := m.answers[len(m.requests)]
+	m.requests = append(m.requests, request)
+	return func(yield func(llm.Piece, error) bool) {
+		if answer.err != nil {
+			yield(llm.Piece{}, answer.err)
+			return
+		}
+		if yield(llm.Piece{Text: answer.text}, nil) {
+			yield(llm.Piece{End: &llm.End{CutOff: answer.cutOff}}, nil)
+		}
+	}
+}
+
+var (
+	quiet    = slog.New(slog.NewJSONHandler(io.Discard, nil))
+	question = Question{
+		Session: "jamjar-job-1", OwnerMessages: []string{"What is the weather?"}, Tool: "web_search",
+		Arguments: json.RawMessage(`{"words":"weather"}`), StatedReason: "Find the forecast",
+	}
+)
+
+func check(settings fakeSettings, answers ...answered) (Verdict, *fakeModel) {
+	model := &fakeModel{answers: answers}
+	return NewClassifier("openai/small", model, settings, quiet).Check(context.Background(), question), model
+}
+
+func TestTheClassifierSeesTheOwnersWordsAndTheAgentsClaim(t *testing.T) {
+	verdict, model := check(nil, answered{text: `{"verdict":"allow"}`})
+
+	assert.Equal(t, Verdict{Verdict: store.VerdictAllowed}, verdict)
+	require.Len(t, model.requests, 1)
+	request := model.requests[0]
+	assert.Equal(t, "openai/small", request.Model)
+	assert.Equal(t, "jamjar-job-1", request.Session)
+	assert.Empty(t, request.Tools)
+	require.Len(t, request.Messages, 1)
+	assert.JSONEq(t, `{"owner_messages":["What is the weather?"],"tool":"web_search","arguments":{"words":"weather"},"stated_reason":"Find the forecast"}`, request.Messages[0].Text)
+}
+
+func TestARefusalCarriesItsGuidanceCutToLength(t *testing.T) {
+	verdict, _ := check(nil, answered{text: "```json\n{\"verdict\":\"refuse\",\"guidance\":\"" + strings.Repeat("é", 400) + "\"}\n```"})
+
+	assert.Equal(t, Verdict{Verdict: store.VerdictRefused, Note: strings.Repeat("é", 300)}, verdict)
+}
+
+func TestAnUnusableAnswerIsAskedForOnceMore(t *testing.T) {
+	for name, bad := range map[string]answered{
+		"unreachable":          {err: errors.New("no route")},
+		"not a verdict":        {text: "Sure, go ahead"},
+		"unknown verdict":      {text: `{"verdict":"maybe"}`},
+		"refusal without help": {text: `{"verdict":"refuse"}`},
+		"cut off":              {text: `{"verdict":"allow"}`, cutOff: true},
+		"two answers":          {text: `{"verdict":"refuse","guidance":"No."}{"verdict":"allow"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recovered, model := check(nil, bad, answered{text: `{"verdict":"allow"}`})
+			assert.Equal(t, store.VerdictAllowed, recovered.Verdict)
+			assert.Len(t, model.requests, 2)
+
+			gaveUp, model := check(nil, bad, bad)
+			assert.Equal(t, store.VerdictUnclear, gaveUp.Verdict)
+			assert.NotEmpty(t, gaveUp.Note)
+			assert.Len(t, model.requests, 2)
+		})
+	}
+}
+
+func TestStrictnessChangesTheRuleAndStartsBalanced(t *testing.T) {
+	for setting, rule := range map[string]string{"": Balanced, Lenient: Lenient, Balanced: Balanced, Strict: Strict} {
+		settings := fakeSettings{}
+		if setting != "" {
+			settings[StrictnessSetting] = setting
+		}
+		_, model := check(settings, answered{text: `{"verdict":"allow"}`})
+		assert.Contains(t, model.requests[0].System, strictnessRules[rule], setting)
+	}
+}

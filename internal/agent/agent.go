@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"iter"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
+	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -27,6 +29,7 @@ const (
 	pausedNote = "Paused after 50 model calls. Reply to continue."
 	cutOffNote = "The model's reply was cut off at 8,192 tokens."
 	faultNote  = "JamJar hit an unexpected fault while running this job."
+	askingNote = "Waiting for you to allow or deny a web call."
 )
 
 var retryWaits = []time.Duration{2 * time.Second, 8 * time.Second, 30 * time.Second}
@@ -38,26 +41,39 @@ type Store interface {
 	AddAgentMessage(ctx context.Context, jobID int64, text, content string, inputTokens, outputTokens int, at time.Time) (store.Message, error)
 	AddToolMessage(ctx context.Context, jobID int64, text, content string, at time.Time) (store.Message, error)
 	EndRun(ctx context.Context, jobID int64, status, note string, seenMessageID int64, at time.Time) (store.RunOutcome, error)
+	AddCheck(ctx context.Context, check store.Check, at time.Time) (store.Check, error)
+	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
+	StartCheck(ctx context.Context, id int64) error
+	DenyPendingChecks(ctx context.Context, jobID int64) error
 }
 
 type Model interface {
 	Stream(ctx context.Context, request llm.Request) iter.Seq2[llm.Piece, error]
 }
 
+type Outside interface {
+	Open(ctx context.Context) (bool, error)
+	Tools(ctx context.Context) ([]outside.Tool, error)
+	Check(ctx context.Context, question outside.Question) outside.Verdict
+	Call(ctx context.Context, tool string, arguments json.RawMessage) (output string, failed bool)
+}
+
 type Config struct {
-	Store  Store
-	Model  Model
-	Tools  []Tool
-	Live   *live.Hub
-	Logger *slog.Logger
-	Now    func() time.Time
-	Wait   func(ctx context.Context, wait time.Duration) error
+	Store   Store
+	Model   Model
+	Tools   []Tool
+	Outside Outside
+	Live    *live.Hub
+	Logger  *slog.Logger
+	Now     func() time.Time
+	Wait    func(ctx context.Context, wait time.Duration) error
 }
 
 type Runner struct {
 	store  Store
 	model  Model
 	tools  []Tool
+	gate   Outside
 	live   *live.Hub
 	logger *slog.Logger
 	now    func() time.Time
@@ -77,6 +93,7 @@ func New(config Config) *Runner {
 		store:   config.Store,
 		model:   config.Model,
 		tools:   config.Tools,
+		gate:    config.Outside,
 		live:    config.Live,
 		logger:  config.Logger,
 		now:     config.Now,
@@ -191,78 +208,109 @@ func (r *Runner) runGuarded(ctx context.Context, job store.Job) {
 }
 
 func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) error {
-	rows, err := r.store.JobMessages(ctx, job.ID)
+	stopped, err := r.settle(ctx, job.ID, progress)
 	if err != nil {
-		return err
-	}
-	if err := r.storeInterruptedResults(ctx, job.ID, rows); err != nil {
 		return ignoreNotRunning(err)
 	}
 
 	calls := 0
 	for {
-		rows, err := r.store.JobMessages(ctx, job.ID)
-		if err != nil {
-			return err
+		if ctx.Err() != nil {
+			return nil
 		}
-		conversation, err := toConversation(rows)
-		if err != nil {
-			return err
-		}
-		seen := rows[len(rows)-1].ID
-
-		status, note := "", ""
-		var reply *llm.End
-		var text string
-		if calls >= maxModelCalls {
-			status, note = store.StatusWaiting, pausedNote
-		} else {
-			text, reply, err = r.ask(ctx, job, conversation, progress)
-			calls++
-			switch {
-			case ctx.Err() != nil:
-				return nil
-			case err != nil:
-				status, note = store.StatusFailed, failureNote(err)
-			case reply.CutOff:
-				status, note = store.StatusFailed, cutOffNote
-			}
-		}
-
-		if status == "" {
-			asked := parseToolCalls(reply.ToolCalls)
-			content, err := agentContent(text, reply.Thinking, asked)
-			if err != nil {
-				return err
-			}
-			message, err := r.store.AddAgentMessage(ctx, job.ID, text, content, reply.InputTokens, reply.OutputTokens, r.now())
-			if err != nil {
-				return ignoreNotRunning(err)
-			}
-			r.live.MessageSaved(message)
-			if len(asked) == 0 {
-				status = store.StatusDone
-			} else if note, err = r.runTools(ctx, job.ID, asked, progress); err != nil {
-				return ignoreNotRunning(err)
-			} else if note != "" {
-				status = store.StatusFailed
+		if stopped.status == "" {
+			if calls >= maxModelCalls {
+				stopped, err = r.pause(ctx, job.ID)
 			} else {
+				stopped, err = r.step(ctx, job, progress)
+				calls++
+			}
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err != nil {
+				return ignoreNotRunning(err)
+			}
+			if stopped.status == "" {
 				continue
 			}
 		}
 
-		if ctx.Err() != nil {
-			return nil
-		}
-		outcome, err := r.endRun(ctx, job.ID, status, note, seen)
+		outcome, err := r.endRun(ctx, job.ID, stopped.status, stopped.note, stopped.seen)
 		if err != nil {
 			return err
 		}
 		if outcome != store.OwnerSpoke {
 			return nil
 		}
+		if stopped.asking {
+			if err := r.store.DenyPendingChecks(ctx, job.ID); err != nil {
+				return err
+			}
+		}
+		if stopped, err = r.settle(ctx, job.ID, progress); err != nil {
+			return ignoreNotRunning(err)
+		}
 		calls = 0
 	}
+}
+
+type stop struct {
+	status string
+	note   string
+	seen   int64
+	asking bool
+}
+
+func (r *Runner) pause(ctx context.Context, jobID int64) (stop, error) {
+	rows, err := r.store.JobMessages(ctx, jobID)
+	if err != nil {
+		return stop{}, err
+	}
+	return stop{status: store.StatusWaiting, note: pausedNote, seen: lastMessageID(rows)}, nil
+}
+
+func (r *Runner) step(ctx context.Context, job store.Job, progress *live.Run) (stop, error) {
+	rows, err := r.store.JobMessages(ctx, job.ID)
+	if err != nil {
+		return stop{}, err
+	}
+	conversation, err := toConversation(rows)
+	if err != nil {
+		return stop{}, err
+	}
+	seen := lastMessageID(rows)
+
+	text, reply, err := r.ask(ctx, job, conversation, progress)
+	switch {
+	case ctx.Err() != nil:
+		return stop{}, nil
+	case err != nil:
+		return stop{status: store.StatusFailed, note: failureNote(err), seen: seen}, nil
+	case reply.CutOff:
+		return stop{status: store.StatusFailed, note: cutOffNote, seen: seen}, nil
+	}
+
+	asked := parseToolCalls(reply.ToolCalls)
+	content, err := agentContent(text, reply.Thinking, asked)
+	if err != nil {
+		return stop{}, err
+	}
+	message, err := r.store.AddAgentMessage(ctx, job.ID, text, content, reply.InputTokens, reply.OutputTokens, r.now())
+	if err != nil {
+		return stop{}, err
+	}
+	r.live.MessageSaved(message)
+	if len(asked) == 0 {
+		return stop{status: store.StatusDone, seen: seen}, nil
+	}
+	stopped, err := r.runTools(ctx, message, asked, progress)
+	stopped.seen = seen
+	return stopped, err
+}
+
+func lastMessageID(rows []store.Message) int64 {
+	return rows[len(rows)-1].ID
 }
 
 func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
@@ -274,6 +322,13 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		MaxOutputTokens: maxOutputTokens,
 	}
 	for _, tool := range r.tools {
+		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
+	}
+	webTools, err := r.webTools(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	for _, tool := range webTools {
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}
 	for attempt := 0; ; attempt++ {

@@ -21,6 +21,7 @@ const (
 type Event struct {
 	Job     *store.Job
 	Message *store.Message
+	Check   *store.Check
 	Text    *Text
 }
 
@@ -115,6 +116,12 @@ func (h *Hub) MessageSaved(message store.Message) {
 		run.text.Reset()
 	}
 	h.sendAll(Event{Message: &message})
+}
+
+func (h *Hub) CheckSaved(check store.Check) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sendAll(Event{Check: &check})
 }
 
 func (h *Hub) Follow(jobID int64) *Run {

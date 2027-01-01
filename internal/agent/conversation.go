@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -127,24 +128,23 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 	return messages, nil
 }
 
-func (c storedConversation) interruptedCalls() ([]toolCall, error) {
-	for index := len(c.rows) - 1; index >= 0; index-- {
-		switch c.rows[index].Role {
+func (c storedConversation) unfinishedCalls() (message store.Message, unfinished []toolCall, ownerSpoke bool, err error) {
+	for _, row := range slices.Backward(c.rows) {
+		switch row.Role {
 		case store.RoleOwner:
-			return nil, nil
+			ownerSpoke = true
 		case store.RoleAgent:
 			var agent agentMessage
-			if err := json.Unmarshal([]byte(c.rows[index].Content), &agent); err != nil {
-				return nil, fmt.Errorf("message %d: %w", c.rows[index].ID, err)
+			if err := json.Unmarshal([]byte(row.Content), &agent); err != nil {
+				return store.Message{}, nil, false, fmt.Errorf("message %d: %w", row.ID, err)
 			}
-			var interrupted []toolCall
 			for _, call := range agent.ToolCalls {
 				if _, finished := c.results[call.ID]; !finished {
-					interrupted = append(interrupted, call)
+					unfinished = append(unfinished, call)
 				}
 			}
-			return interrupted, nil
+			return row, unfinished, ownerSpoke, nil
 		}
 	}
-	return nil, nil
+	return store.Message{}, nil, ownerSpoke, nil
 }

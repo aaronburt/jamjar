@@ -15,7 +15,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Goal: The signed-in owner starts a job in the page, the agent runs one command in the sandbox, and the command's output arrives live in the page.
 - Depends on: none
 - Exit check: `scripts/stack-check.sh` passes on GitHub: after `docker compose up` it signs in, starts a job that asks for a sandbox command, reads that command's output from the live channel, and confirms the sandbox reaches neither the internet nor any core port.
-- Status: Not started
+- Status: Done
 - Placed by: user
 
 ### Work
@@ -42,15 +42,15 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Goal: A job reaches the web only through an MCP server the classifier allowed, and a call that does not fit the owner's request stalls the job for the owner.
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: a job's fitting MCP call is allowed and answered, an unfitting call is refused twice and the job waits for the owner, a switched-off server is never called, and the sandbox cannot reach any MCP container.
-- Status: Not started
+- Status: In progress
 - Placed by: user
 
 ### Work
-- [ ] MCP client in the agent loop, through the official Go library, with the gate in front of every call (D9, D13, D37)
-- [ ] Classifier: a separate model named in the settings file judges each call from the owner's words, the call and the stated reason (D25, D27, D30, D36)
+- [x] MCP client in the agent loop, through the official Go library, with the gate in front of every call (D9, D13, D37, D135)
+- [x] Classifier: a separate model named in the settings file judges each call from the owner's words, the call and the stated reason (D25, D27, D30, D36, D129, D135)
 - [ ] Refusals: one guided retry, then the job stalls until the owner allows or denies it in the page (D31)
 - [ ] Settings in the database, changed in the page: classifier strictness starting on balanced, and a switch per MCP server (D32, D46, D47)
-- [ ] First built-in MCP server in its own locked-down container, reachable only by the core (D14, D50) [blocked: which MCP servers ship first]
+- [x] First built-in MCP server in its own locked-down container, reachable only by the core (D14, D50, D125 to D134)
 
 ### Tracks
 - First, alone: the shape of a classifier verdict and of a stalled job, and the MCP service in `docker-compose.yml`.
@@ -129,13 +129,5 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 - D17 The repository aaronburt/jamjar.
 
 ## Waiting on you
-- Pull requests 1 (the record, D18 onward) and 2 (the skeleton) are open and unmerged.
-- Gap: the form of the setup command (D49). Blocks the setup command in M1.
-- Gap: the page's build, test and lint tools. Blocks the page shell in M1.
-- Gap: the shape of live messages on the WebSocket. Blocks the live channel in M1.
-- Gap: the sandbox's memory and process limits and the rights the helper keeps (D50). Blocks the sandbox container in M1.
-- Gap: the message format between core and helper. Blocks the link in M1.
-- Gap: which model provider and model come first, and where the job's model is named. Blocks model access in M1.
-- Gap: which MCP servers ship first. Blocks the first built-in MCP server in M2.
 - Gap: whether a passkey alone signs the owner in (D60), and the tool that drives a real browser in checks. Blocks passkeys in M4.
 - Gap: the exact sandbox package list (D43). Blocks M5.

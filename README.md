@@ -85,7 +85,15 @@ All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. J
 
 ## Web access
 
-Three containers are ready for web access, but jobs cannot use them yet: the check on every web call is still being built.
+A job has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the job, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
+
+To switch web access on, name a model in `JAMJAR_CLASSIFIER_MODEL` in `.env`, written `provider/model` and from a provider whose key or address is also there, then run `docker compose up --detach`. Without one, jobs run without the web. A name the core cannot use stops it from starting.
+
+- A refused call is not sent. The agent is told in one sentence what would fit and may try again.
+- If its next web call is refused too, or the classifier gives no usable answer twice, the job waits for you to allow or deny that one call.
+- The settings hold an off switch for web access and how strict the classifier is: lenient, balanced or strict.
+
+Three containers do the work:
 
 - `jamjar-web` is JamJar's own MCP server with two tools, `web_search` and `read_page`. Only the core can reach it.
 - `jamjar-browser` is Chrome without a window. It has no internet connection of its own: everything a page loads goes through a guard in `jamjar-web`, which refuses any address that is not on the public internet. Each page opens in a fresh session.

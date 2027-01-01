@@ -49,6 +49,7 @@ type jobResponse struct {
 	Job      jobBody       `json:"job"`
 	Message  *messageBody  `json:"message"`
 	Messages []messageBody `json:"messages"`
+	Checks   []checkBody   `json:"checks"`
 }
 
 type jobListResponse struct {

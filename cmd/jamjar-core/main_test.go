@@ -261,3 +261,18 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 		t.Fatal("run did not stop after cancel")
 	}
 }
+
+func TestRunFailsWhenTheClassifierModelCannotBeUsed(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	for _, model := range []string{"small", "openai/", "gemini/small"} {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		wrong := settingsFor(t)
+		wrong.providers = map[string]llm.Provider{"openai": {APIKey: "key"}}
+		wrong.classifier = model
+
+		err = run(context.Background(), logger, listener, wrong)
+
+		require.ErrorContains(t, err, "JAMJAR_CLASSIFIER_MODEL", model)
+	}
+}
