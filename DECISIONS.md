@@ -455,6 +455,17 @@ Ask level: Strict
 - Revisit when: Image size becomes a problem, or a newer Ubuntu long-term release replaces 26.04.
 - Check: none
 
+### D43 Bake the everyday set of software into the sandbox
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: Jobs use only what the sandbox image ships with (D16). Too little and jobs fail on a missing tool; too much and the image is large with more to patch.
+- Decision: The sandbox image holds a shell, common command-line tools, git, Python, Node, popular Python data and document libraries, and tools for PDFs, images and archives. It holds no compilers for Go, Rust, C or Java.
+- Options considered: Everyday set (covers scripts, spreadsheets, PDFs, web data; no compiled languages; rebuild to change). Lean set (smallest, least to patch; many jobs hit a missing library; rebuild to change). Broad set (almost any coding job; much larger, mostly unused; rebuild to change).
+- Consequences: Ordinary jobs run without bloat. A job that needs a compiler cannot run. The exact package list is still to be named.
+- Revisit when: Jobs keep failing for want of a compiler or another missing tool.
+- Check: none
+
 ## Proposed
 
 ## Delegations
