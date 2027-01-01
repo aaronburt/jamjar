@@ -1093,6 +1093,17 @@ Ask level: Strict
 - Revisit when: A provider needs a signature kept with its thinking, or stored thinking makes jobs too large.
 - Check: The model client's and agent loop's tests.
 
+### D103 The tools that build the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: D4 chose a React and TypeScript page, D12 builds it into the server program and D100 chose Tailwind 4. The exact tools and versions were approved as a list.
+- Decision: The page is its own package in the ui folder, installed with npm on Node 26. Vite 8.4.6 builds it, with React 19.3.1, TypeScript 7.1.2 and Tailwind's Vite plugin 4.3.5. The look's three typefaces come as Fontsource 6.0.1 packages and are packed into the build, so nothing loads from another site. Every version is fixed in a lock file and changes only by a deliberate edit. The image build gains a Node step, pinned by digest. The built page is packed into the core program, and the repository keeps a one-line placeholder page so the Go checks run without Node.
+- Options considered: Approve as listed (Tailwind builds through Vite, Jammy uses the same set, npm adds nothing to install). pnpm in place of npm (faster and stricter about dependencies; one more tool on every machine that builds JamJar; easy to swap later).
+- Consequences: Building the image needs Node; the Go checks do not. All are MIT licensed except TypeScript (Apache 2.0) and the typefaces (Open Font License).
+- Revisit when: One of these tools stops being maintained, or installs become slow enough to want pnpm.
+- Check: The image build and the page's own checks.
+
 ## Proposed
 
 ## Delegations
