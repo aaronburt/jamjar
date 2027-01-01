@@ -1071,6 +1071,17 @@ Ask level: Strict
 - Revisit when: Checking both themes slows work more than the second theme is worth.
 - Check: none yet; the contrast check on the colour file is to cover both themes.
 
+### D100 Write the page's styles with Tailwind 4
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The design system's colours, sizes and spacing live in code as named values, called tokens. How styles are written decides how tokens are enforced, and the page's build tool depends on it. Jammy uses Tailwind.
+- Decision: The page's styles are written with Tailwind 4 (tailwindcss 4.3.5, MIT, read from the npm registry 2027-01-01). The design system's tokens are its theme, and Tailwind's built-in colours and sizes are switched off so that only the tokens exist as classes.
+- Options considered: Plain CSS files with tokens as variables (no dependency; nothing stops a hand-typed value without an added check). Tailwind 4 (its scale is the easy path so tokens are mostly enforced, familiar from Jammy; a build dependency and long class lists in every part). Typed styles with vanilla-extract (a misspelt token fails the build; a dependency plus a build add-on, least common). Changing method once screens exist means rewriting every component's styles.
+- Consequences: Styles compile to ordinary style files at build time, so nothing needs inline styles to run. Tailwind joins the build, and a hand-typed value in square brackets is still possible unless a lint rule forbids it.
+- Revisit when: Tailwind's class lists make components hard to read, or a major version changes how themes are written.
+- Check: none yet; a lint rule against hand-typed values is to be chosen with the page's lint tools.
+
 ## Proposed
 
 ## Delegations
