@@ -1434,6 +1434,17 @@ Ask level: Strict
 - Revisit when: The browser is given sign-ins, or Docker allows the inner sandbox by default.
 - Check: none yet; the stack check of milestone 2.
 
+### D134 Small details of searching and page reading
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building web access (D125 to D133) needs smaller choices for the web server, the browser and SearXNG; they were approved together before the code.
+- Decision: The agent gets two tools: web_search takes search words, read_page takes one address. A search returns up to 10 results, each with a title, address and short extract. A page has 30 seconds to load; the agent gets its visible text and links, cut at 32,000 characters. Only http and https addresses on the public internet open, checked after the name is looked up and for everything the page loads. Each page opens in a fresh browser session with no saved sign-ins; downloads are blocked and PDFs cannot be read yet. One page opens at a time and others queue. Go drives the browser through chromedp. The containers are jamjar-web, jamjar-browser and jamjar-searxng, all pinned. SearXNG uses its default engines and only the web server can reach it.
+- Options considered: Approve as listed. Change some.
+- Consequences: Starts small and strict. Three jobs reading at once wait for each other.
+- Revisit when: Jobs often wait for the browser, or need PDFs.
+- Check: none yet; the web server's tests and the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
