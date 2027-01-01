@@ -1335,6 +1335,193 @@ Ask level: Strict
 - Revisit when: The check fails for reasons that are not JamJar's.
 - Check: scripts/stack-check.sh.
 
+### D125 The first MCP server searches the web and reads pages
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: Everything outside the sandbox is reached through MCP servers behind the classifier (D9), and milestone 2 ships the first one.
+- Decision: JamJar's first built-in MCP server offers two things: searching the web, and reading a page in full.
+- Options considered: Search and read pages (proper research; the most to build). Search only (quickest and safest; jobs cannot open a link). Read pages only (no search provider; the owner supplies every link).
+- Consequences: A job can find something and then read it. Reading pages needs a guard so it cannot open addresses on the owner's own network.
+- Revisit when: Jobs need to act on pages, not only read them.
+- Check: none yet; the stack check of milestone 2.
+
+### D126 Web searches go to a SearXNG that runs beside JamJar
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The first MCP server searches the web (D125), so something has to answer the searches. Any choice sends the search words off the server.
+- Decision: Searches are answered by SearXNG, a free search program that passes them on to engines such as Google, run by the owner in its own container.
+- Options considered: Exa (10 dollars of free searches a month; an account and a key). SearXNG (no account or cost; one more container). Brave Search (5 dollars free a month; storing results needs a custom plan). Tavily (1,000 free credits a month; an account and a key).
+- Consequences: No account, key or bill for search. One more container to run and update, and search engines may block a server that searches automatically.
+- Revisit when: Engines block the searches often enough to spoil jobs.
+- Check: none yet; the stack check of milestone 2.
+
+### D127 JamJar's web access server is our own, written in Go
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The first MCP server (D125) reads untrusted web pages in its own locked-down container (D14), so whose code runs there matters.
+- Decision: The server is JamJar's own Go program, built with the official MCP library (D37). It asks SearXNG for searches (D126) and reads pages itself.
+- Options considered: Our own in Go (small, in our control, same tests; ours to maintain). A ready-made one (less to build, page reading already tried on many sites; someone else's code, often Node or Python).
+- Consequences: A small container with code we can test. Turning messy pages into clean text is ours to get right.
+- Revisit when: Page reading takes more upkeep than it is worth.
+- Check: none yet; the server's own tests.
+
+### D128 Pages are read in a real browser
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The web access server reads pages (D125, D127). Some sites only show their text once a browser has run the page's scripts.
+- Decision: JamJar opens each page in a real browser and reads the text from there.
+- Options considered: Fetch the page's text (fast and light, no scripts run; pages that need scripts come back nearly empty). Open it in a real browser (reads almost any page; much heavier and slower).
+- Consequences: Almost any page can be read. A whole browser has to be limited and kept updated, and scripts from unknown sites run inside its container, so that container must reach neither the core nor the owner's network.
+- Revisit when: The browser's memory or updates cost more than the extra pages are worth.
+- Check: none yet; the stack check of milestone 2.
+
+### D129 No classifier model means no web access
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A separate model named in the settings file checks every call outside the sandbox (D9, D27). A fresh install has none named yet.
+- Decision: Until a classifier model is named, web access stays off and the page says what is missing.
+- Options considered: Keep web access off (nothing goes out unchecked; one more setup step). Ask the owner about each call (works straight away; jobs stop at every search and page).
+- Consequences: No call ever leaves without a check. A job that needs the web cannot finish until the model is named.
+- Revisit when: People setting JamJar up miss the step often.
+- Check: none yet; the core's tests in milestone 2.
+
+### D130 Allow covers that one call only
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A call the classifier refuses twice stalls the job until the owner allows or denies it (D31). How much one press of Allow covers was open.
+- Decision: Allow lets through exactly the one call the owner was shown. Every later call is checked as usual.
+- Options considered: That one call (tightest; a job may come back again). That server for the rest of the job (fewer stops; later calls go out unchecked). Both buttons (a choice each time; the wider one is easy to press out of habit).
+- Consequences: The owner approves only what they saw. A job that reads several similar pages may stop several times.
+- Revisit when: Jobs stop for the owner too often.
+- Check: none yet; the core's tests in milestone 2.
+
+### D131 Web access starts along with JamJar
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Web access adds the web server, SearXNG (D126) and a browser (D128). The card for this choice was written before the browser was chosen and named only the first two.
+- Decision: The containers for web access start with the same command as the rest of JamJar.
+- Options considered: Always start it (one command gives everything; always uses memory). Start it only if turned on (saves memory; needs a line in the settings file and a restart).
+- Consequences: Setup stays simple, and the switch in the page still blocks every web call. Idle memory is higher on every install, more so with a browser.
+- Revisit when: The idle memory, once measured with the browser, is too much for a small server.
+- Check: none yet; the stack check of milestone 2.
+
+### D132 The browser runs in its own container behind our guard
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The browser that reads pages (D128) runs scripts from unknown sites, so what it could reach if a site breaks into it matters.
+- Decision: The browser has a container of its own with no internet connection. Its traffic passes through our web server, which refuses addresses on the owner's own network.
+- Options considered: Its own container (Docker itself keeps it behind the guard; one more container). Inside the web server's container (one fewer; a broken-into browser could skip the guard).
+- Consequences: A site that breaks into the browser still cannot go around the guard. Web access has three containers: web server, browser and SearXNG.
+- Revisit when: The third container's memory is too much for small servers.
+- Check: none yet; the stack check of milestone 2.
+
+### D133 Chrome's own inner sandbox is off
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Chrome normally walls off each page with Linux features that Docker blocks by default. The browser already has a container with no direct way out (D132).
+- Decision: Chrome's inner sandbox is switched off, and the container is the wall.
+- Options considered: Off (works on any server with no special Docker rules; one wall instead of two). On with a custom Docker rule (a second wall; loosens one Docker protection and may not start on some servers).
+- Consequences: Setup stays simple. A site that breaks into Chrome controls that container until it restarts, so the container must hold no keys or sign-ins.
+- Revisit when: The browser is given sign-ins, or Docker allows the inner sandbox by default.
+- Check: none yet; the stack check of milestone 2.
+
+### D134 Small details of searching and page reading
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building web access (D125 to D133) needs smaller choices for the web server, the browser and SearXNG; they were approved together before the code.
+- Decision: The agent gets two tools: web_search takes search words, read_page takes one address. A search returns up to 10 results, each with a title, address and short extract. A page has 30 seconds to load; the agent gets its visible text and links, cut at 32,000 characters. Only http and https addresses on the public internet open, checked after the name is looked up and for everything the page loads. Each page opens in a fresh browser session with no saved sign-ins; downloads are blocked and PDFs cannot be read yet. One page opens at a time and others queue. Go drives the browser through chromedp. The containers are jamjar-web, jamjar-browser and jamjar-searxng, all pinned. SearXNG uses its default engines and only the web server can reach it.
+- Options considered: Approve as listed. Change some.
+- Consequences: Starts small and strict. Three jobs reading at once wait for each other.
+- Revisit when: Jobs often wait for the browser, or need PDFs.
+- Check: none yet; the web server's tests and the stack check of milestone 2.
+
+### D135 How the core checks each web call
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25, D27, D30, D31) needed smaller rules before it could be built; they were approved together.
+- Decision: The line JAMJAR_CLASSIFIER_MODEL in .env names the model as provider/model. Every web call must carry the agent's reason, which the classifier treats as a claim and the web server never sees. The classifier answers allow or refuse, and a refusal gives one short sentence on what would fit the request. If the agent's next web call is refused too, the job waits for the owner; commands in between do not reset that, an allowed web call does. If the classifier cannot be reached or its answer makes no sense it is asked once more, then the job waits. A waiting job frees its place and survives a restart. If the owner denies a call, or writes to the job instead, the agent is told and carries on without it. A switched-off server is not offered, and calls already on their way are refused. Each verdict is saved with its call and shown in the job.
+- Options considered: Approve as listed. Change some.
+- Consequences: Anything unclear waits for the owner instead of going out.
+- Revisit when: Jobs wait for the owner too often, or a bad call gets through.
+- Check: none yet; the core's tests and the stack check of milestone 2.
+
+### D136 Small details inside searching and page reading
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building D134 raised choices it did not cover.
+- Decision: Only Docker's private network keeps others from the web server; there is no shared key between it and the core. A page's text is cut at 24,000 characters so its links fit in the 32,000. A page counts as loaded when its network goes quiet, or is read as it stands after 30 seconds. Memory limits are 256 MB for the web server, 1 GB and two processors for the browser and 512 MB for SearXNG. The agent is told which search engine blocked JamJar, and the container check accepts that as an answer. Existing installs run scripts/setup.sh again to add SearXNG's key.
+- Options considered: Approve as listed (built and passing). Change some.
+- Consequences: The three web containers use about 170 MB together after light use.
+- Revisit when: Pages are cut too short, or another container joins the web server's network.
+- Check: scripts/checks/web.sh and the tests in internal/web.
+
+### D137 Small details inside checking web calls
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Building D135 raised choices it did not cover.
+- Decision: Lenient refuses only calls that clearly have nothing to do with the request, balanced also refuses calls that wander from it, and strict allows only what it plainly needs. At every level a call that would send out a password, key or personal details without need is refused. Calls refused in the same reply count as one refusal. A web call cut off by a restart is not sent again and the agent is told. The core will not start if the classifier's model is malformed or its provider has no key or address. The agent's reason is the step's line, with the call under it. If the web server is down the agent works without it until it is back. A web call may take 150 seconds, waiting included.
+- Options considered: Approve as listed (when unclear, the call stays in and the owner is asked). Change some.
+- Consequences: A mistyped classifier model stops JamJar instead of quietly leaving the web off.
+- Revisit when: The levels refuse too much or too little in use.
+- Check: The tests in internal/outside, internal/agent and cmd/jamjar-core.
+
+### D138 Small details inside the web access screens
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the Settings screen and the allow or deny prompt from the approved drawings raised choices the records did not cover.
+- Decision: The page calls the classifier the safety check. Each web step says who decided, the safety check or the owner. After the first time, the default model is changed only in Settings, and the Start screen links there. The model's name is typed, with no list to pick from, and is saved on leaving the field or pressing Enter. On a phone a job's own screen has no Settings link; the other screens do. After the owner answers, keyboard focus moves to the conversation. The drawn settings for jobs at once, pausing, theme and sign-in wait for the milestones that build them.
+- Options considered: Approve as listed (follows the drawings). Change some.
+- Consequences: Settings is the one place for ordinary settings.
+- Revisit when: Typing model names proves a nuisance.
+- Check: ui/tests/web.spec.ts.
+
+### D139 Pick the default model by provider, then from a searchable list of its models
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner had to type the default model as provider/model. Some providers offer a handful of models and others offer hundreds.
+- Decision: The owner chooses a provider, then types to narrow that provider's models and picks one. This replaces the parts of D121 and D138 that say the model's name is typed with no list to pick from.
+- Options considered: Provider, then searchable models (works with long lists; one new part in the design system). Provider, then a plain list (existing parts only; much scrolling). One searchable list of everything (one box; waits for every provider).
+- Consequences: The design system gains a search field that opens a list.
+- Revisit when: The owner needs to choose a model per job.
+- Check: ui/tests/model.spec.ts.
+
+### D140 Small details inside the model picker
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D139 left open where the lists come from, what is left out, and what happens when there is no list.
+- Decision: Only providers with a key or address in the settings file are offered, and a lone one is already chosen. Models are fetched live when a provider is chosen and nothing is stored. The page asks the core, so keys never reach it. Models are listed A to Z under the provider's own names, without those the provider marks as unable to chat or use tools. If a list fails or doesn't exist, the page says so and the owner types the name; an unlisted name can always be typed. In Settings nothing changes until a model is picked, then it saves at once; the first start keeps its save button. The classifier's model stays in the settings file.
+- Options considered: Approve as listed (keys stay in the core; never stuck without a list). Change some.
+- Consequences: Most lists don't say which models can use tools, so a listed model may still fail. Fireworks and BytePlus have no list.
+- Revisit when: Waiting for a list becomes a nuisance.
+- Check: internal/llm/models_test.go, internal/server/providers_test.go and ui/tests/model.spec.ts.
+
+### D141 How the finished model picker behaves
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the picker (D139, D140) raised choices those records did not cover.
+- Decision: A name that isn't listed shows as Use "name" at the end of the list. Enter picks the match when only one is left, or uses the typed text when nothing matches. Leaving the box with a half-typed name puts the saved model back. After the provider changes, the page says which model jobs still use until a new one is picked. The core stops waiting for a provider's list after 20 seconds, and the name is then typed.
+- Options considered: Approve as built (a half-typed name can't become the default). Change some.
+- Consequences: Using an unlisted name takes a deliberate pick.
+- Revisit when: A provider's list regularly takes longer than 20 seconds.
+- Check: ui/tests/model.spec.ts, except the 20 second limit.
+
 ## Proposed
 
 ## Delegations
