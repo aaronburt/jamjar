@@ -83,6 +83,9 @@ export interface Settings {
   classifier_relaxed_about: string;
   classifier_strict_about: string;
   check_commands: boolean;
+  title_model: string;
+  automatic_summaries: boolean;
+  owner_name: string;
 }
 
 export interface Provider {
@@ -147,8 +150,6 @@ export type JobProblem =
   | "file_too_large"
   | "file_not_found"
   | "commands_off"
-  | "no_classifier_model"
-  | "commands_not_checked"
   | "failed"
   | "unreachable";
 
@@ -183,16 +184,6 @@ export type OwnRules = Pick<
   "classifier_relaxed_about" | "classifier_strict_about"
 >;
 
-export interface Trial extends OwnRules {
-  message: string;
-  kind: "command" | "page" | "search";
-  call: string;
-}
-
-export type TrialOutcome =
-  | { ok: true; verdict: "allowed" | "refused" | "unclear"; note: string }
-  | { ok: false; problem: JobProblem };
-
 export interface Jobs {
   load(): Promise<void>;
   loadOlder(): Promise<JobOutcome>;
@@ -225,7 +216,6 @@ export interface Jobs {
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
   instructions(): Promise<Instruction[] | undefined>;
-  trySafetyCheck(trial: Trial): Promise<TrialOutcome>;
   clear(): void;
 }
 
@@ -259,8 +249,6 @@ function problemOf(error: unknown): JobProblem {
     case "check_not_waiting":
     case "file_not_found":
     case "commands_off":
-    case "no_classifier_model":
-    case "commands_not_checked":
       return error.code;
   }
   return "failed";
@@ -586,17 +574,6 @@ export function createJobs(
         );
         return answer.instructions;
       }),
-    async trySafetyCheck(trial) {
-      try {
-        const answer = await call<{
-          verdict: "allowed" | "refused" | "unclear";
-          note: string;
-        }>("POST", "/api/safety-check/try", trial);
-        return { ok: true, ...answer };
-      } catch (error) {
-        return { ok: false, problem: problemOf(error) };
-      }
-    },
     clear() {
       readBackTo = undefined;
       store.set(emptyJobs);

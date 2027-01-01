@@ -15,7 +15,6 @@ interface MessageBoxProps {
   label: string;
   action: string;
   prompt?: string;
-  tall?: boolean;
   stopping?: boolean;
   uploads: Uploads;
   takesFiles: boolean;
@@ -27,7 +26,6 @@ export function MessageBox({
   label,
   action,
   prompt,
-  tall = false,
   stopping = false,
   uploads,
   takesFiles,
@@ -96,7 +94,8 @@ export function MessageBox({
       }}
     >
       <div
-        className={`flex flex-wrap items-end gap-1 rounded-lg border-2 border-outline bg-page p-1 hover:border-ink has-aria-invalid:border-danger`}
+        data-message-box
+        className="flex flex-wrap items-end gap-1 rounded-lg border-2 border-outline bg-page p-1 hover:border-ink has-aria-invalid:border-danger"
       >
         {files.length > 0 ? (
           <div className="w-full p-1">
@@ -121,17 +120,17 @@ export function MessageBox({
             box.current?.focus();
           }}
         />
-        {tall ? null : clip}
+        {clip}
         <textarea
           ref={box}
           id={id}
-          rows={tall ? 4 : 1}
+          rows={1}
           value={text}
           aria-label={label}
           placeholder={prompt}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`min-h-control min-w-0 flex-1 resize-none rounded-lg bg-transparent py-2 text-body text-ink -outline-offset-4 placeholder:text-ink-muted ${tall ? "w-full flex-none px-4" : "field-sizing-content px-3"}`}
+          className="field-sizing-content min-h-control min-w-0 flex-1 resize-none rounded-lg bg-transparent px-3 py-2 text-body text-ink placeholder:text-ink-muted"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (
@@ -144,7 +143,6 @@ export function MessageBox({
             }
           }}
         />
-        {tall ? clip : null}
         <div className="ml-auto flex flex-none">
           {stops ? (
             <IconButton

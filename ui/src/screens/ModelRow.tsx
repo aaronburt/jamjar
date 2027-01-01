@@ -38,7 +38,7 @@ export function ModelRow({
     >
       <Panel
         name={title}
-        hover={`${title}: ${current === "" ? "no model chosen" : current}`}
+        hover={`${title}: ${current === "" ? shown : current}`}
         stretched
         width="form"
         face={

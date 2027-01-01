@@ -20,6 +20,7 @@ import {
 } from "../core/jobs";
 import { FileName } from "./FileName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
+import { Reply } from "./Reply";
 import { Spinner } from "./Spinner";
 
 type AgentTurn = Extract<Turn, { who: "agent" }>;
@@ -144,11 +145,7 @@ function Parts({
 }) {
   return parts.map((part) => (
     <div key={part.key} className="flex flex-col gap-2">
-      {part.text ? (
-        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
-          {part.text}
-        </p>
-      ) : null}
+      {part.text ? <Reply text={part.text} /> : null}
       {part.steps.length > 0 ? (
         <ul aria-label="Steps" className="-mx-2 flex flex-col">
           {part.steps.map((step, place) => (
@@ -226,11 +223,7 @@ function AgentSaid({ turn, folds }: { turn: AgentTurn; folds: boolean }) {
   return (
     <>
       <Folded took={took} parts={parts.slice(0, lastAtWork + 1)} />
-      {answer.length === 0 && lastWords ? (
-        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
-          {lastWords}
-        </p>
-      ) : null}
+      {answer.length === 0 && lastWords ? <Reply text={lastWords} /> : null}
       <Parts parts={answer} />
     </>
   );
@@ -280,13 +273,13 @@ export function Conversation({ turns, folds }: ConversationProps) {
         </h2>
         <AgentSaid turn={turn} folds={folds} />
         {turn.writing === undefined ? null : (
-          <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
-            {turn.writing}
+          <div>
+            <Reply text={turn.writing} writing />
             <span
               aria-hidden="true"
-              className="ml-1 inline-block h-5 w-2 rounded-sm bg-ink-muted align-middle"
+              className="mt-1 inline-block h-5 w-2 rounded-sm bg-ink-muted align-middle"
             />
-          </p>
+          </div>
         )}
       </article>
     ),

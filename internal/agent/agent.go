@@ -21,7 +21,7 @@ import (
 const (
 	maxOutputTokens = 8192
 
-	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
+	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
 	cutOffNote        = "The model's reply was cut off at 8,192 tokens."
@@ -30,6 +30,7 @@ const (
 	askingWebNote     = "Waiting for you to allow or deny a web call."
 	askingCommandNote = "Waiting for you to allow or deny a command."
 
+	ownerNameInstruction   = " The owner's name is %s."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
 	switchedOffInstruction = " Only the owner can switch it back on. If the work needs it, say so and do what you can without it."
@@ -50,6 +51,7 @@ type Store interface {
 	StartCheck(ctx context.Context, id int64) error
 	DenyPendingChecks(ctx context.Context, jobID int64) error
 	OwnerSpokeSince(ctx context.Context, jobID, messageID int64) (bool, error)
+	Setting(ctx context.Context, key string) (value string, set bool, err error)
 	NumberSetting(ctx context.Context, key string, unset int) (int, error)
 }
 
@@ -449,6 +451,13 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 		webOn = open
 	}
 	instructions := standingInstructions
+	name, _, err := r.store.Setting(ctx, OwnerNameSetting)
+	if err != nil {
+		return "", err
+	}
+	if name != "" {
+		instructions += fmt.Sprintf(ownerNameInstruction, name)
+	}
 	if !webOn {
 		instructions += webOffInstruction
 	}

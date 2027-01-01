@@ -162,14 +162,6 @@ func (c *Classifier) Check(ctx context.Context, question Question) Verdict {
 	if err != nil {
 		return undecided(err)
 	}
-	return c.Judge(ctx, question, rules)
-}
-
-func undecided(why error) Verdict {
-	return Verdict{Verdict: store.VerdictUnclear, Note: "The classifier could not decide: " + why.Error()}
-}
-
-func (c *Classifier) Judge(ctx context.Context, question Question, rules Rules) Verdict {
 	var failure error
 	for range tries {
 		verdict, err := c.ask(ctx, question, rules)
@@ -183,6 +175,10 @@ func (c *Classifier) Judge(ctx context.Context, question Question, rules Rules) 
 		c.logger.WarnContext(ctx, "the classifier gave no usable verdict", "error", err)
 	}
 	return undecided(failure)
+}
+
+func undecided(why error) Verdict {
+	return Verdict{Verdict: store.VerdictUnclear, Note: "The classifier could not decide: " + why.Error()}
 }
 
 func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (Verdict, error) {
@@ -202,37 +198,25 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 	if err != nil {
 		return Verdict{}, err
 	}
-	var answer strings.Builder
-	ended := false
-	for piece, err := range c.models.Stream(ctx, llm.Request{
+	answer, err := llm.Text(c.models.Stream(ctx, llm.Request{
 		Model:           model,
 		Session:         question.Session,
 		System:          strings.Join(instructions, "\n\n"),
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(asked)}},
 		MaxOutputTokens: maxVerdictTokens,
-	}) {
-		if err != nil {
-			return Verdict{}, err
-		}
-		answer.WriteString(piece.Text)
-		if piece.End != nil {
-			ended = !piece.End.CutOff
-		}
+	}))
+	if err != nil {
+		return Verdict{}, err
 	}
-	if !ended {
-		return Verdict{}, errors.New("its answer was cut off")
-	}
-	return readVerdict(answer.String())
+	return readVerdict(answer)
 }
 
 func readVerdict(answer string) (Verdict, error) {
-	answer = strings.TrimSpace(answer)
-	answer = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(answer, "```json"), "```"), "```")
 	var given struct {
 		Verdict  string `json:"verdict"`
 		Guidance string `json:"guidance"`
 	}
-	if err := json.Unmarshal([]byte(answer), &given); err != nil {
+	if err := llm.ReadJSON(answer, &given); err != nil {
 		return Verdict{}, errors.New("its answer was not a verdict")
 	}
 	guidance := strings.TrimSpace(given.Guidance)

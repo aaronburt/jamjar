@@ -167,3 +167,13 @@ func TestAddedFilesWaitWhileCommandsAreOff(t *testing.T) {
 	w.waitForStatus(job.ID, store.StatusDone)
 	assert.True(t, w.messages(job.ID)[0].Files[0].Delivered)
 }
+
+func TestTheAgentIsToldTheOwnersNameOnceItIsKnown(t *testing.T) {
+	w := newWebWorld(t, &fakeGate{})
+	require.NoError(t, w.store.SetSetting(t.Context(), OwnerNameSetting, "Sam", noon))
+	w.start()
+	job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true})
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Equal(t, standingInstructions+" The owner's name is Sam."+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
+}

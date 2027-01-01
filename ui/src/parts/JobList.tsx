@@ -1,10 +1,4 @@
-import {
-  CaretLeftIcon,
-  GearSixIcon,
-  PlusIcon,
-  UserIcon,
-  type Icon,
-} from "@phosphor-icons/react";
+import { CaretLeftIcon, PlusIcon, type Icon } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 import { needingOwner, needsOwner, type Job } from "../core/jobs";
 import { statusLine, statusWord, timeBeside } from "../core/words";
@@ -87,19 +81,25 @@ function Rows({ name, jobs, currentID }: RowsProps) {
   );
 }
 
+function linksIn(list: HTMLElement | null): HTMLAnchorElement[] {
+  return [...(list?.querySelectorAll("a") ?? [])];
+}
+
 export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   const list = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
 
   const showOlder = async (read: () => Promise<string | undefined>) => {
-    const shown = jobs.length;
+    const shown = new Set(linksIn(list.current).map((link) => link.href));
     setBusy(true);
     const refused = await read();
     setBusy(false);
     setProblem(refused);
     if (refused === undefined) {
-      list.current?.querySelectorAll("a")[shown]?.focus();
+      linksIn(list.current)
+        .find((link) => !shown.has(link.href))
+        ?.focus();
     }
   };
 
@@ -136,23 +136,6 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
         </Button>
       ) : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
-    </div>
-  );
-}
-
-export function Owner({ atSettings }: { atSettings: boolean }) {
-  return (
-    <div className="flex flex-none items-center gap-3 border-t-2 border-hairline py-2 pr-2 pl-4">
-      <span className="flex size-8 flex-none items-center justify-center rounded-pill bg-ink text-on-ink">
-        <UserIcon weight="bold" className="size-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 text-small font-bold">You</span>
-      <IconLink
-        to="/settings"
-        name="Settings"
-        icon={GearSixIcon}
-        current={atSettings}
-      />
     </div>
   );
 }

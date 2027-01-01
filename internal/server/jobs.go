@@ -15,12 +15,12 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/titles"
 	"github.com/aaronburt/jamjar/internal/uploads"
 )
 
 const (
-	jobsPerPage    = 50
-	maxTitleLength = 80
+	jobsPerPage = 50
 )
 
 type jobJSON struct {
@@ -435,8 +435,8 @@ func (s *server) jobOrRefusal(w http.ResponseWriter, r *http.Request) (store.Job
 func titleFrom(message string) string {
 	firstLine, _, _ := strings.Cut(strings.TrimSpace(message), "\n")
 	title := []rune(strings.TrimSpace(firstLine))
-	if len(title) > maxTitleLength {
-		title = title[:maxTitleLength]
+	if len(title) > titles.MaxLength {
+		title = title[:titles.MaxLength]
 	}
 	return string(title)
 }

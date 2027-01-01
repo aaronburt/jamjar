@@ -11,7 +11,7 @@ import {
 } from "./core";
 import { gate } from "./stand-in";
 
-test("the first start asks for a provider, then a model, then a job", async ({
+test("the first start asks for a provider, then a model, then a name, then a job", async ({
   page,
   standIn,
   complaints,
@@ -39,6 +39,18 @@ test("the first start asks for a provider, then a model, then a job", async ({
   await model.pressSequentially("test");
   await page.getByRole("option", { name: "test-model" }).click();
   await page.getByRole("button", { name: "Save this model" }).click();
+
+  const name = page.getByLabel("Your name");
+  await expect(
+    page.getByRole("heading", { name: "What should JamJar call you?" }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await name.press("Enter");
+  await expect(name).toHaveAccessibleDescription("Type your name first.");
+  await expect(name).toBeFocused();
+  await name.fill("Sam");
+  await name.press("Enter");
 
   const box = page.getByLabel("Say what you want done");
   await expect(
@@ -104,7 +116,7 @@ signedInTest(
     await expectAccessible(page);
     running.open();
 
-    await expect(main).toContainText("There is **one** photo.");
+    await expect(main).toContainText("There is one photo.");
     await expect(main).toContainText(/Done at/);
     await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
     await expect(steps).toHaveCount(0);

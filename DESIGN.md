@@ -19,11 +19,11 @@ The values behind the names used here (every colour, size and duration) live in 
 - Text contrast is at least 4.5:1. Control edges, focus rings, icons and lids are at least 3:1 against what they sit on. This holds in both themes.
 - A new colour pair is added to the contrast check before it is used. A pair the check does not know is not allowed.
 - Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence. From `wide:` up, the bubbles in a chat's heading may be 36 pixels and a step's line 32.
-- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The page heading, which is given focus only so that screen readers start there, shows none.
+- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The message box shows it as one 3 px line on its outer edge, not around the text inside, in `danger` when there is an error. The page heading, which is given focus only so that screen readers start there, shows none.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
-- Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block.
+- Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block, or a reply's table or code block.
 - Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
-- Output from a chat is untrusted. It is rendered as text. It never becomes HTML and never loads a remote image.
+- Output from a chat is untrusted. A step's output is rendered as text. A reply is formatted from Markdown by the Reply part alone. Neither ever becomes raw HTML or loads a remote image.
 
 ## Words
 
@@ -64,9 +64,11 @@ Colours are roles. Use the role, never a value.
 
 - Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. At most one `text-title-xl` per screen.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
-- `font-mono` with `text-output` is only for sandbox output and commands.
+- `font-mono` with `text-output` is only for sandbox output, commands and code in a reply.
 - Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links, no capitals for emphasis.
-- Running text is at most `max-w-prose` wide.
+- Running text is at most `max-w-prose` wide. A reply's tables and code blocks use the full width of the conversation.
+- A reply's own headings sit below the chat's: `text-title-sm`, then `text-title-xs`, then bold and semibold `text-body`. Its italics show as `font-semibold`.
+- A link in a reply opens in a new tab, and only web and email addresses become links. A picture in a reply becomes a link. The owner's own messages are shown as typed.
 - Fonts are packed into the build. The page never loads a font from another host.
 
 ## Space, size and shape
@@ -79,8 +81,9 @@ Colours are roles. Use the role, never a value.
 - There is one breakpoint, `wide:`. Below it the page is one column with a top bar holding the way back to all chats, lids for up to two other chats that need the owner, and the model. From it up the chat list sits beside the conversation.
 - On a chat's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
 - The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-xs` from `wide:` up, `size-lid-md` with bold `text-ui` below it. It shows the lid and the title, and the status word is for screen readers and on hover.
+- The Start screen's question sits in the middle of the page with the message box right under it. Below `wide:` the box sits at the bottom edge, as in a chat, and the question and the shield are in the middle of the space above it. The box is the same one as in a chat: one line that grows with the text. The question that asks for the owner's name is laid out the same way.
 - A conversation is at most `max-w-conversation` wide, the Start screen `max-w-start` and every other page `max-w-measure`.
-- The chat list is `max-w-sidebar`: the name on top, one line a chat, and the owner with Settings at the bottom.
+- The chat list is `max-w-sidebar`: the name on top, one line a chat, and the owner at the bottom: the first letter of their name in a circle, the name, and Settings. Pressing the name changes it.
 - While Settings is open its list of sections takes the chat list's place, with an arrow back to the chat the owner came from. On a phone Settings opens as that list, each row with what is chosen, and a section fills the screen under a top bar with its name.
 
 ## Motion
@@ -100,7 +103,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -113,7 +116,7 @@ Colours are roles. Use the role, never a value.
 - A setting is one row of Rows: its name on the left and its control on the right, with a rule under it. On a phone a wide control goes under the name. A line that states the obvious is left out.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.
-- Settings are saved as they are changed, except the boxes of the safety check, the password, and a provider's key or address, which have a Save button.
+- Settings are saved as they are changed, except the boxes of the safety check, the owner's name, the password, and a provider's key or address, which have a Save button.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.

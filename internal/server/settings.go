@@ -6,15 +6,18 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
+	"github.com/aaronburt/jamjar/internal/titles"
 )
 
 const (
 	defaultModelSetting = "default_model"
 	foldStepsSetting    = "fold_steps"
+	maxOwnerName        = 50
 )
 
 type settingsJSON struct {
@@ -28,6 +31,9 @@ type settingsJSON struct {
 	RelaxedAbout         string `json:"classifier_relaxed_about"`
 	StrictAbout          string `json:"classifier_strict_about"`
 	CheckCommands        bool   `json:"check_commands"`
+	TitleModel           string `json:"title_model"`
+	AutomaticSummaries   bool   `json:"automatic_summaries"`
+	OwnerName            string `json:"owner_name"`
 }
 
 type settingsEnvelope struct {
@@ -40,7 +46,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
-	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting} {
+	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, agent.OwnerNameSetting} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -70,6 +76,9 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		RelaxedAbout:         stored[outside.RelaxedSetting],
 		StrictAbout:          stored[outside.StrictSetting],
 		CheckCommands:        stored[outside.CommandsSetting] == outside.SwitchOn,
+		TitleModel:           stored[titles.ModelSetting],
+		AutomaticSummaries:   stored[titles.SwitchSetting] != outside.SwitchOff,
+		OwnerName:            stored[agent.OwnerNameSetting],
 	}})
 }
 
@@ -85,6 +94,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		RelaxedAbout         *string `json:"classifier_relaxed_about"`
 		StrictAbout          *string `json:"classifier_strict_about"`
 		CheckCommands        *bool   `json:"check_commands"`
+		TitleModel           *string `json:"title_model"`
+		AutomaticSummaries   *bool   `json:"automatic_summaries"`
+		OwnerName            *string `json:"owner_name"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -93,7 +105,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	for _, chosen := range []struct {
 		setting string
 		model   *string
-	}{{defaultModelSetting, request.DefaultModel}, {outside.ModelSetting, request.ClassifierModel}} {
+	}{{defaultModelSetting, request.DefaultModel}, {outside.ModelSetting, request.ClassifierModel}, {titles.ModelSetting, request.TitleModel}} {
 		if chosen.model == nil {
 			continue
 		}
@@ -112,7 +124,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	for _, asked := range []struct {
 		setting string
 		on      *bool
-	}{{outside.SwitchSetting, request.WebAccess}, {foldStepsSetting, request.FoldSteps}, {outside.CommandsSetting, request.CheckCommands}} {
+	}{{outside.SwitchSetting, request.WebAccess}, {foldStepsSetting, request.FoldSteps}, {outside.CommandsSetting, request.CheckCommands}, {titles.SwitchSetting, request.AutomaticSummaries}} {
 		if asked.on == nil {
 			continue
 		}
@@ -133,6 +145,14 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes[asked.setting] = strings.TrimSpace(*asked.rules)
+	}
+	if request.OwnerName != nil {
+		name := strings.Join(strings.Fields(*request.OwnerName), " ")
+		if name == "" || utf8.RuneCountInString(name) > maxOwnerName {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("owner_name must have 1 to %d characters.", maxOwnerName))
+			return
+		}
+		changes[agent.OwnerNameSetting] = name
 	}
 	for _, asked := range []struct {
 		limit  agent.Limit

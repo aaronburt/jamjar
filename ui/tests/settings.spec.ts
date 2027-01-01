@@ -3,6 +3,8 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   expectPageStaysPut,
+  expectReadyToType,
+  openModel,
   signedInTest,
   startChat,
 } from "./core";
@@ -106,6 +108,7 @@ signedInTest(
     const web = page.getByRole("switch", { name: "Web access" });
     await web.press("Space");
     await expect(web).not.toBeChecked();
+    await expect(page.getByText("Saved.")).toBeAttached();
     await page.reload();
     await expect(web).not.toBeChecked();
     expect(complaints).toEqual([]);
@@ -113,29 +116,18 @@ signedInTest(
 );
 
 signedInTest(
-  "the owner's instructions are tried before they are saved, and can be emptied again",
-  async ({ page, standIn, complaints }) => {
+  "the owner's instructions are saved, shown in full and can be emptied again",
+  async ({ page, complaints }) => {
     await page.request.put("/api/settings", { data: { check_commands: true } });
     await page.goto("/settings/safety-check");
     const firm = page.getByLabel("Be strict about");
     const save = page.getByRole("button", { name: "Save instructions" });
+    await expect(page.getByRole("heading")).toHaveText([
+      "Safety check",
+      "Your own instructions",
+    ]);
     await expect(save).toHaveAttribute("aria-disabled", "true");
     await firm.fill("Commands that delete files.");
-
-    await page.getByRole("button", { name: "Check this" }).click();
-    await expect(page.getByLabel("You ask")).toHaveAccessibleDescription(
-      "Type something you might ask a chat.",
-    );
-    await page.getByLabel("You ask").fill("Rename my photos");
-    await page.getByLabel("Command", { exact: true }).fill("rm -r photos");
-    standIn.verdicts.push(
-      '{"verdict":"refuse","guidance":"Keep the originals."}',
-    );
-    await page.getByRole("button", { name: "Check this" }).click();
-    await expect(page.getByText("Refused. Keep the originals.")).toBeVisible();
-    expect(JSON.stringify(standIn.judged.at(-1))).toContain(
-      "Commands that delete files.",
-    );
     await expectAccessible(page);
     await expectNoSidewaysScroll(page);
 
@@ -163,6 +155,32 @@ signedInTest(
     await page.reload();
     await expect(firm).toHaveValue("");
     expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "automatic summaries wait for a model, and can be switched off",
+  async ({ page }) => {
+    await page.goto("/settings/chats");
+    const summaries = page.getByRole("switch", { name: /Automatic summaries/ });
+    await expect(summaries).toBeChecked();
+    await expect(summaries).toHaveAccessibleName(/Waits until Chat titles/);
+    await expectAccessible(page);
+
+    await page.goto("/settings/models");
+    const model = (await openModel(page, "Chat titles")).getByRole("combobox");
+    await expectReadyToType(model);
+    await model.fill("other");
+    await model.press("Enter");
+    await expect(page.getByText("Saved.")).toBeAttached();
+
+    await page.goto("/settings/chats");
+    await expect(summaries).toHaveAccessibleName("Automatic summaries");
+    await summaries.press("Space");
+    await expect(summaries).not.toBeChecked();
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await page.reload();
+    await expect(summaries).not.toBeChecked();
   },
 );
 

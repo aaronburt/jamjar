@@ -188,7 +188,6 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("GET /api/safety-check/instructions", s.requireSession(s.getSafetyCheckInstructions))
-	mux.HandleFunc("POST /api/safety-check/try", s.requireSession(s.postSafetyCheckTry))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))
 	mux.Handle("/", built)
 	return withSecurityHeaders(s.refuseOtherWebsites(mux)), nil

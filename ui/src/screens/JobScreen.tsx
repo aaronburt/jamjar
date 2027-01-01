@@ -23,6 +23,7 @@ import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
 import { Panel, PanelRow } from "../parts/Panel";
 import { MessageBox } from "../parts/MessageBox";
+import { SpokenReply } from "../parts/Reply";
 import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
 import {
   ChatModel,
@@ -292,11 +293,13 @@ export function JobScreen({
         </div>
       </section>
       <output className="sr-only">
-        {asking || paused
-          ? `This chat is waiting for you. ${asked}`
-          : latestReply
-            ? `JamJar said: ${latestReply.text}`
-            : ""}
+        {asking || paused ? (
+          `This chat is waiting for you. ${asked}`
+        ) : latestReply ? (
+          <>
+            JamJar said: <SpokenReply text={latestReply.text} />
+          </>
+        ) : null}
       </output>
       <div className="relative flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-3 pt-1 pb-3 wide:px-10 wide:pb-5">
         <div className="w-full max-w-conversation">

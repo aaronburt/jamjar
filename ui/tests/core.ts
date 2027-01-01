@@ -119,6 +119,7 @@ export const signedInTest = test.extend({
     await page.request.put("/api/settings", {
       data: {
         default_model: "vllm/test-model",
+        owner_name: "Sam",
         ...(checked ? { classifier_model: `vllm/${checkerModel}` } : {}),
       },
     });
