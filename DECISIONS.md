@@ -774,6 +774,17 @@ Ask level: Strict
 - Revisit when: The owner wants different models for different jobs.
 - Check: none yet; the model access tests will cover it.
 
+### D72 Model replies reach the agent loop as they are written
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The model access code either hands the agent loop each reply piece by piece as the model writes it, or only once complete. The owner chose a WebSocket so the page can show live updates (D7).
+- Decision: Model replies are streamed: the model access code passes each piece of a reply on as it arrives.
+- Options considered: As written (words appear live, a stop can cut a long reply short; partial replies to handle on the live channel and on errors; moderate to undo). Whole replies (simplest to build and test; a long reply shows nothing until finished; moderate to undo).
+- Consequences: The page can show a reply while it is being written. The interface to the agent loop and the live channel's messages are built around pieces, and a reply cut off mid-way must be handled.
+- Revisit when: Handling partial replies costs more than live progress is worth.
+- Check: none yet; the model access tests will cover it.
+
 ## Proposed
 
 ## Delegations
