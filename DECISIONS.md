@@ -1368,6 +1368,17 @@ Ask level: Strict
 - Revisit when: Page reading takes more upkeep than it is worth.
 - Check: none yet; the server's own tests.
 
+### D128 Pages are read in a real browser
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The web access server reads pages (D125, D127). Some sites only show their text once a browser has run the page's scripts.
+- Decision: JamJar opens each page in a real browser and reads the text from there.
+- Options considered: Fetch the page's text (fast and light, no scripts run; pages that need scripts come back nearly empty). Open it in a real browser (reads almost any page; much heavier and slower).
+- Consequences: Almost any page can be read. A whole browser has to be limited and kept updated, and scripts from unknown sites run inside its container, so that container must reach neither the core nor the owner's network.
+- Revisit when: The browser's memory or updates cost more than the extra pages are worth.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
