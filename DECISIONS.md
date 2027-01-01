@@ -730,6 +730,17 @@ Ask level: Strict
 - Revisit when: The agent loop is built, or keeping and deleting jobs is decided.
 - Check: the jobs tests in internal/store and internal/server
 
+### D68 Small details inside the sign-in code
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: No detail is to be implied. Nine details in the sign-in pull request had not been on a card and were approved as a list.
+- Decision: Setting the password or signing in answers 200 with password_set and signed_in; signing out answers 204 even when nobody was signed in. JSON fields are password, current_password, new_password, password_set, signed_in, retry_after_seconds. An unknown address under /api answers not_found (404) when signed in. Signing in before a password is set answers invalid_request (400). Changing the password needs a session and the current password; a wrong one counts toward the shared counter and a correct one does not reset it. Beyond Go's built-in check, a state-changing request is refused when its Origin is not the public address. Passwords are checked one at a time. A session's last-used time is written at most once a minute, expired records are deleted at each sign-in, and the stored browser name is cut at 256 characters. The core refuses to start when JAMJAR_PUBLIC_URL is missing or malformed.
+- Options considered: Approve as listed (each is the stricter or plainer reading of D55 to D63). Change some first.
+- Consequences: A hostile page that points its own domain name at the server cannot claim a fresh install. Later addresses copy these answer forms.
+- Revisit when: The page needs a different answer form, or passkeys change sign-in (D60).
+- Check: the sign-in tests in internal/server
+
 ## Proposed
 
 ## Delegations
