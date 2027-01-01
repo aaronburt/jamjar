@@ -1401,6 +1401,17 @@ Ask level: Strict
 - Revisit when: Jobs stop for the owner too often.
 - Check: none yet; the core's tests in milestone 2.
 
+### D131 Web access starts along with JamJar
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Web access adds the web server, SearXNG (D126) and a browser (D128). The card for this choice was written before the browser was chosen and named only the first two.
+- Decision: The containers for web access start with the same command as the rest of JamJar.
+- Options considered: Always start it (one command gives everything; always uses memory). Start it only if turned on (saves memory; needs a line in the settings file and a restart).
+- Consequences: Setup stays simple, and the switch in the page still blocks every web call. Idle memory is higher on every install, more so with a browser.
+- Revisit when: The idle memory, once measured with the browser, is too much for a small server.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
