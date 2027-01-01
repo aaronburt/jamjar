@@ -2444,6 +2444,28 @@ Ask level: Strict
 - Revisit when: The owner's own instructions give it another name.
 - Check: internal/agent/permissions_test.go and internal/server/notes_test.go
 
+### D229 Memory has its own button beside the shield
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: interfaces
+- Context: Memory was a fourth switch behind the shield (D185). The owner asked for a button next to it, in the same style, with a brain that has a line through it when memory is off.
+- Decision: A brain button stands between the shield and the model. With memory off the brain is struck through and hovering says "Memory is switched off". Pressing it opens a small menu with the chat's memory switch. Behind the shield the memory switch is gone. On a phone, inside a chat, the switch is in the chat's menu and the button shows only while memory is off, as with the shield.
+- Options considered: None; the owner asked for it.
+- Consequences: Changes where D185 puts the memory switch, not what it does. Phosphor has no struck-through brain, so its brain is drawn with a line across it.
+- Revisit when: The top of a chat gets crowded.
+- Check: ui/tests/memory.spec.ts
+
+### D230 The search box has one quiet line
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: interfaces
+- Context: The open search box above the chats had a border and a bright focus ring around it. The owner liked how the box opens, and asked to remove the white border, "or at the very least, make it more dull".
+- Decision: The box has no border. While it is focused it shows one 2 px line in the muted `outline` colour, so that the keyboard focus can still be seen. Other text fields show focus as one line over their own edge.
+- Options considered: No line at all was asked for first, but then nothing would show which field is focused, which the owner's choice of AA with a 2 pixel focus ring needs.
+- Consequences: The search box looks quieter than other text fields.
+- Revisit when: The focused box is hard to spot.
+- Check: ui/tests/search.spec.ts
+
 ## Proposed
 
 ### Search result count

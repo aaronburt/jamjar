@@ -7,6 +7,7 @@ import {
   TerminalWindowIcon,
 } from "@phosphor-icons/react";
 import type { ChatChoices, Jobs, JobsState, Settings } from "../core/jobs";
+import { BrainSlashIcon } from "../parts/BrainSlashIcon";
 import { Panel } from "../parts/Panel";
 import { Switch } from "../parts/Switch";
 import { ModelPicker } from "./ModelPicker";
@@ -81,7 +82,7 @@ interface PermissionsProps {
 }
 
 export function isLimited(chat: Permissions) {
-  return !chat.web || !chat.commands || !chat.memory || !chat.safety_check;
+  return !chat.web || !chat.commands || !chat.safety_check;
 }
 
 export function PermissionSwitches({
@@ -124,13 +125,37 @@ export function PermissionSwitches({
         on={chat.commands}
         onChange={(chosen) => void onChange({ commands: chosen })}
       />
-      <Switch
-        icon={BrainIcon}
-        label="Memory"
-        on={chat.memory}
-        onChange={(chosen) => void onChange({ memory: chosen })}
-      />
     </div>
+  );
+}
+
+interface MemoryProps {
+  on: boolean;
+  onChange: Change;
+}
+
+export function MemorySwitch({ on, onChange }: MemoryProps) {
+  return (
+    <Switch
+      icon={on ? BrainIcon : BrainSlashIcon}
+      label="Memory"
+      on={on}
+      onChange={(chosen) => void onChange({ memory: chosen })}
+    />
+  );
+}
+
+export function ChatMemory({ on, onChange }: MemoryProps) {
+  const Brain = on ? BrainIcon : BrainSlashIcon;
+  return (
+    <Panel
+      name="Memory for this chat"
+      hover={`Memory is switched ${on ? "on" : "off"}`}
+      width="form"
+      face={<Brain weight="bold" className="size-5" aria-hidden="true" />}
+    >
+      {() => <MemorySwitch on={on} onChange={onChange} />}
+    </Panel>
   );
 }
 
@@ -140,11 +165,10 @@ export function ChatPermissions({
   onChange,
 }: PermissionsProps) {
   const Shield = chat.safety_check ? ShieldCheckIcon : ShieldSlashIcon;
-  const limited = !chat.web || !chat.commands || !chat.memory;
+  const limited = !chat.web || !chat.commands;
   const allowed = [
     { on: chat.web, name: "web", icon: GlobeIcon },
     { on: chat.commands, name: "commands", icon: TerminalWindowIcon },
-    { on: chat.memory, name: "memory", icon: BrainIcon },
   ].filter(({ on }) => on);
   const names = limited
     ? allowed.map(({ name }) => name).join(", ") || "only answer"

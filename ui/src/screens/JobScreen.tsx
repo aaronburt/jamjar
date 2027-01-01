@@ -29,8 +29,10 @@ import { SpokenReply } from "../parts/Reply";
 import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
 import {
   ChatModel,
+  ChatMemory,
   ChatPermissions,
   isLimited,
+  MemorySwitch,
   PermissionSwitches,
 } from "./ChatControls";
 import { problemWords } from "./StartScreen";
@@ -212,6 +214,9 @@ export function JobScreen({
               />
             ) : null}
           </div>
+          <div className={`flex-none ${job.memory ? "max-wide:hidden" : ""}`}>
+            <ChatMemory on={job.memory} onChange={switchPermission} />
+          </div>
           <div className="flex min-w-0 max-wide:hidden">
             <ChatModel
               jobs={jobs}
@@ -242,6 +247,7 @@ export function JobScreen({
                         onChange={switchPermission}
                       />
                     ) : null}
+                    <MemorySwitch on={job.memory} onChange={switchPermission} />
                   </div>
                   {canEnd ? (
                     <>

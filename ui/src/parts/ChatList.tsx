@@ -104,7 +104,7 @@ function SearchBox({ asked, onAsk, onClose }: SearchBoxProps) {
           enterKeyHint="search"
           maxLength={longestSearch}
           value={asked}
-          className="h-control w-full rounded-pill border-2 border-outline bg-page px-12 text-ui text-ink hover:border-ink"
+          className="h-control w-full rounded-pill bg-page px-12 text-ui text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-outline"
           onChange={(event) => onAsk(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {

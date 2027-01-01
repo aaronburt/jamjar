@@ -11,7 +11,12 @@ import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
 import { useServiceName } from "../parts/ServiceName";
-import { ChatModel, ChatPermissions, type Change } from "./ChatControls";
+import {
+  ChatMemory,
+  ChatModel,
+  ChatPermissions,
+  type Change,
+} from "./ChatControls";
 import { ModelPicker } from "./ModelPicker";
 import { NameForm } from "./Owner";
 import { ProviderForm } from "./Providers";
@@ -135,7 +140,10 @@ export function StartScreen({
       </p>
     ) : null;
     const permissions = (
-      <ChatPermissions chat={chat} settings={settings} onChange={onChoose} />
+      <>
+        <ChatPermissions chat={chat} settings={settings} onChange={onChoose} />
+        <ChatMemory on={chat.memory} onChange={onChoose} />
+      </>
     );
     return (
       <Middle
@@ -175,7 +183,7 @@ export function StartScreen({
         <h1 ref={titleRef} tabIndex={-1} className={question}>
           What should {name} do?
         </h1>
-        <div className="flex wide:hidden">{permissions}</div>
+        <div className="flex gap-2 wide:hidden">{permissions}</div>
         {notice ? <div className="wide:hidden">{notice}</div> : null}
       </Middle>
     );
