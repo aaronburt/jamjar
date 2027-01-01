@@ -444,6 +444,17 @@ Ask level: Strict
 - Revisit when: Debugging without a shell becomes a real obstacle.
 - Check: none
 
+### D42 The sandbox runs Ubuntu
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The sandbox is sealed and all its software is baked in (D9, D16), so the agent must succeed with what is there. Jammy's sandbox is Ubuntu 26.04.
+- Decision: The sandbox image is built on Ubuntu 26.04, as Jammy's is.
+- Options considered: Ubuntu (most familiar to agents, widest tool choice; largest image; moderate to undo). Debian slim (same package family, smaller; some older packages; moderate to undo). Alpine (smallest; prebuilt packages need extra work, unfamiliar commands; moderate to undo).
+- Consequences: Commands the agent tries first usually work. More software inside means more to rebuild for fixes.
+- Revisit when: Image size becomes a problem, or a newer Ubuntu long-term release replaces 26.04.
+- Check: none
+
 ## Proposed
 
 ## Delegations
