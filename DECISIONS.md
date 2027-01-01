@@ -873,6 +873,17 @@ Ask level: Strict
 - Revisit when: Cached or thinking tokens need tracking separately, or a spending screen is designed.
 - Check: The agent loop's tests.
 
+### D81 How the agent loop behaves
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: D76 to D79 settle the loop's big rules. Ten smaller behaviours were listed on one card and approved together before the loop's tests were written.
+- Decision: Up to three jobs run at once, oldest queued first, with three fixed in code until the settings screen exists. Before each model call the loop reads the job's messages afresh. Stopping a job cancels its model call or command at once. The model is sent every stored message; nothing is trimmed, and a job too long for its model fails with the provider's reason. A reply may be up to 8,192 tokens, and one cut off there fails the job and says so. Streamed pieces are joined and stored as one row. Several tools in one reply run one after another. A tool result over 32,000 characters is cut in the middle with a line saying how much was left out. An unknown tool or bad arguments send an error back to the model. Until the sandbox link is built, the loop runs with no tools.
+- Options considered: Approve as listed (the simplest behaviour fitting D76 to D79; each is one place to change). Change some (list revised before building).
+- Consequences: A job can be steered between steps. Long conversations fail until trimming is designed.
+- Revisit when: Jobs outgrow a model's window, or replies are cut off at 8,192 tokens in real use.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
