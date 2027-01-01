@@ -862,6 +862,17 @@ Ask level: Strict
 - Revisit when: A job is seen crashing the core repeatedly, or unattended spending after restarts becomes a worry.
 - Check: The agent loop's tests.
 
+### D80 Token counts are two columns on each agent row
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Every model reply ends with how many tokens went in and came out, which is what the owner is billed on. Counts that are not stored when a reply is stored cannot be recovered.
+- Decision: Each agent message row carries two number columns, the tokens that went in and the tokens that came out for that reply.
+- Options considered: Two columns on each agent row (a job's total is one plain query, per-reply detail stays; a migration to undo). Inside the row's JSON (no table change, room for extra counts; totals dig into JSON). Running totals on the job (cheapest to show; per-reply detail lost). Not stored yet (nothing built early; earlier jobs never have counts).
+- Consequences: A later spending screen has counts from the first job. Counts are tokens, not money; a price needs each model's rates.
+- Revisit when: Cached or thinking tokens need tracking separately, or a spending screen is designed.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
