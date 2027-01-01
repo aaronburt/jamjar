@@ -433,6 +433,17 @@ Ask level: Strict
 - Revisit when: Go 1.28 is released, or a chosen library does not support 1.27.
 - Check: none
 
+### D41 Ship the core in a distroless static image
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: The core is one static Go program with the page inside it (D4, D12). Its base image decides what else sits in the trusted container. Jammy uses Google's distroless static image.
+- Decision: The core container is built on the distroless static image, running as its unprivileged user.
+- Options considered: Distroless static (no shell or package tool, maintained certificates; harder to debug; easy to undo). Empty image (smallest; certificates and time zones ours to refresh; easy to undo). Alpine (shell for debugging; more to patch, tools for an intruder; easy to undo).
+- Consequences: Near-minimal attack surface with certificates and time zone data maintained upstream. No shell can be opened in the container.
+- Revisit when: Debugging without a shell becomes a real obstacle.
+- Check: none
+
 ## Proposed
 
 ## Delegations
