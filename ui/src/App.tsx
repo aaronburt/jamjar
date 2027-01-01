@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { Devices, DevicesState } from "./core/devices";
 import type { Jobs, JobsState } from "./core/jobs";
 import type { Router, Screen } from "./core/router";
 import type { Session, SessionState } from "./core/session";
@@ -16,6 +17,8 @@ interface AppProps {
   sessionStore: Store<SessionState>;
   jobs: Jobs;
   jobsStore: Store<JobsState>;
+  devices: Devices;
+  devicesStore: Store<DevicesState>;
 }
 
 function titleOf(
@@ -38,10 +41,16 @@ export function App({
   sessionStore,
   jobs,
   jobsStore,
+  devices,
+  devicesStore,
 }: AppProps) {
   const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.get);
   const screen = useSyncExternalStore(router.subscribe, router.screen);
   const jobsState = useSyncExternalStore(jobsStore.subscribe, jobsStore.get);
+  const devicesState = useSyncExternalStore(
+    devicesStore.subscribe,
+    devicesStore.get,
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const title = titleOf(state, screen, jobsState);
   const shownBefore = useRef<string>(undefined);
@@ -91,6 +100,7 @@ export function App({
       <PasswordScreen
         session={session}
         passwordSet={state.passwordSet}
+        passkeySet={state.passkeySet}
         titleRef={heading}
       />
     );
@@ -102,6 +112,9 @@ export function App({
         screen={screen}
         jobs={jobs}
         state={jobsState}
+        session={session}
+        devices={devices}
+        devicesState={devicesState}
         titleRef={heading}
         title={title ?? ""}
       />

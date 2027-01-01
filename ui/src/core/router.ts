@@ -2,6 +2,7 @@ export type Screen =
   | { name: "start" }
   | { name: "jobs" }
   | { name: "settings" }
+  | { name: "devices" }
   | { name: "job"; id: number }
   | { name: "not-found" };
 
@@ -26,6 +27,9 @@ export function screenAt(path: string): Screen {
   }
   if (path === "/settings") {
     return { name: "settings" };
+  }
+  if (path === "/settings/devices") {
+    return { name: "devices" };
   }
   const job = /^\/chats\/([1-9]\d*)$/.exec(path);
   if (job) {
