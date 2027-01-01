@@ -1,225 +1,401 @@
-import { useEffect, useState, type Ref } from "react";
-import type { Devices } from "../core/devices";
-import type { Jobs, Provider, Settings } from "../core/jobs";
+import {
+  ArrowLeftIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ChatCircleIcon,
+  CpuIcon,
+  DesktopIcon,
+  DeviceMobileIcon,
+  KeyIcon,
+  MoonIcon,
+  PaletteIcon,
+  ShieldCheckIcon,
+  SunIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import { useState, useSyncExternalStore, type Ref } from "react";
+import type { Devices, DevicesState } from "../core/devices";
+import type { Jobs, JobsState, Settings } from "../core/jobs";
+import { settingsSections, type SettingsSection } from "../core/router";
 import type { Session } from "../core/session";
+import type { Theme, ThemeChoice } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { NumberField } from "../parts/Field";
+import { IconLink, Owner } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
-import { RadioGroup } from "../parts/RadioGroup";
+import { ListRow } from "../parts/ListRow";
+import { Rows } from "../parts/Rows";
 import { Section } from "../parts/Section";
+import { Segmented } from "../parts/Segmented";
 import { Switch } from "../parts/Switch";
-import { ModelPicker } from "./ModelPicker";
-import { ProviderForm, ProviderList } from "./Providers";
-import { refusalWords } from "./DevicesScreen";
-import { Page } from "./Shell";
+import { useWide } from "../parts/useWide";
+import { ModelRow } from "./ModelRow";
+import { Providers } from "./Providers";
+import { levelName, SafetySection } from "./SafetySection";
+import { SignInSection } from "./SignInSection";
 import { problemWords } from "./StartScreen";
 
+const sections: Record<SettingsSection, { title: string; icon: Icon }> = {
+  models: { title: "Models", icon: CpuIcon },
+  chats: { title: "Chats", icon: ChatCircleIcon },
+  "safety-check": { title: "Safety check", icon: ShieldCheckIcon },
+  appearance: { title: "Appearance", icon: PaletteIcon },
+  "sign-in": { title: "Sign-in", icon: KeyIcon },
+};
+
+export function settingsTitle(section?: SettingsSection): string {
+  return section ? `${sections[section].title} settings` : "Settings";
+}
+
 interface SettingsScreenProps {
-  settings: Settings;
-  providers: Provider[];
-  providersSaved: number;
+  section?: SettingsSection;
+  chatsAt: string;
+  state: JobsState;
   jobs: Jobs;
   session: Session;
   devices: Devices;
-  deviceCount: number;
+  devicesState: DevicesState;
+  theme: Theme;
   titleRef: Ref<HTMLHeadingElement>;
 }
 
-const levels: {
-  value: Settings["classifier_strictness"];
-  label: string;
-  hint: string;
-}[] = [
-  {
-    value: "lenient",
-    label: "Lenient",
-    hint: "Allows any call that could plausibly help with what you asked.",
-  },
-  {
-    value: "balanced",
-    label: "Balanced",
-    hint: "Allows calls your request plainly needs, and calls that reasonably serve it.",
-  },
-  {
-    value: "strict",
-    label: "Strict",
-    hint: "Allows only calls your request plainly needs.",
-  },
-];
-
 export function SettingsScreen({
-  settings,
-  providers,
-  providersSaved,
-  jobs,
-  session,
-  devices,
-  deviceCount,
+  section: asked,
+  chatsAt,
   titleRef,
+  ...known
 }: SettingsScreenProps) {
-  const [problem, setProblem] = useState<string>();
-  const [saved, setSaved] = useState("");
-  const hasClassifier = settings.classifier_model !== "";
-
-  const save = async (change: Parameters<Jobs["saveSettings"]>[0]) => {
-    setSaved("");
-    const outcome = await jobs.saveSettings(change);
-    setProblem(outcome.ok ? undefined : problemWords(outcome.problem));
-    setSaved(outcome.ok ? "Saved." : "");
+  const wide = useWide();
+  const theme = useSyncExternalStore(known.theme.subscribe, known.theme.get);
+  const section = asked ?? (wide ? "models" : undefined);
+  const title = section ? sections[section].title : "Settings";
+  const { settings, providers } = known.state;
+  const on = providers.filter(({ state }) => state === "on").length;
+  const values: Partial<Record<SettingsSection, string>> = {
+    models: `${on} ${on === 1 ? "provider" : "providers"}`,
+    "safety-check": settings ? levelName(settings.classifier_strictness) : "",
+    appearance: themeNames[theme],
   };
 
-  const saveInPlace = async (change: Partial<Settings>) => {
-    setSaved("");
-    const outcome = await jobs.saveSettings(change);
-    setSaved(outcome.ok ? "Saved." : "");
-    return outcome.ok ? undefined : problemWords(outcome.problem);
-  };
-  const picking = { jobs, providers, providersSaved };
+  const list = (
+    <ul className="flex flex-col gap-1 p-2">
+      {settingsSections.map((each) => {
+        const { title: name, icon: Drawing } = sections[each];
+        const current = each === section;
+        return (
+          <li key={each}>
+            <Link
+              to={`/settings/${each}`}
+              current={current}
+              className={`flex h-control-lg items-center gap-3 rounded-md px-3 text-ui text-ink no-underline -outline-offset-2 wide:h-control wide:text-small ${current ? "bg-page font-bold" : "font-semibold hover:bg-surface-hover"}`}
+            >
+              <Drawing
+                weight="bold"
+                className="size-5 flex-none"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">{name}</span>
+              {wide ? null : (
+                <>
+                  <span className="text-small font-regular text-ink-muted">
+                    {values[each]}
+                  </span>
+                  <CaretRightIcon
+                    weight="bold"
+                    className="size-4 flex-none text-ink-muted"
+                    aria-hidden="true"
+                  />
+                </>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
-  return (
-    <Page>
-      <div className="flex flex-col gap-2">
-        <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
-          Settings
+  const body = section ? (
+    <div className="mx-auto flex w-full max-w-measure flex-col gap-5">
+      {wide ? (
+        <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-md">
+          {title}
         </h1>
-        <p className="max-w-prose text-body text-ink-muted">
-          Changes are saved as you make them and take effect at once.
-        </p>
-      </div>
-      {problem ? (
-        <Banner headline="JamJar could not save that.">{problem}</Banner>
       ) : null}
-      <output className="sr-only">{saved}</output>
-      <Section title="Model providers">
-        <ProviderList
-          jobs={jobs}
-          providers={providers}
-          onRemoved={() => setSaved("Removed.")}
+      <SectionBody key={section} section={section} {...known} />
+    </div>
+  ) : null;
+
+  if (wide) {
+    return (
+      <div className="flex h-dvh bg-page font-sans text-ink">
+        <nav
+          aria-label="Settings"
+          className="flex w-full max-w-sidebar flex-none flex-col bg-surface"
+        >
+          <div className="flex h-16 flex-none items-center gap-1 border-b-2 border-hairline px-2">
+            <IconLink to={chatsAt} name="Back to chats" icon={ArrowLeftIcon} />
+            <span className="font-display text-title-sm">Settings</span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
+          <Owner atSettings />
+        </nav>
+        <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-10 py-8">
+          {body}
+        </main>
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-dvh flex-col bg-page font-sans text-ink">
+      <header className="flex flex-none items-center gap-1 bg-surface p-1">
+        <IconLink
+          to={section ? "/settings" : "/chats"}
+          name={section ? "All settings" : "All chats"}
+          icon={CaretLeftIcon}
         />
-        <ProviderForm
-          jobs={jobs}
-          providers={providers}
-          kind="secondary"
-          onSaved={() => setSaved("Saved.")}
-        />
-      </Section>
-      <Section title="Chats">
-        <ModelPicker
-          {...picking}
-          label="Default model"
-          user="chats use"
-          current={settings.default_model}
-          hint="Every new chat uses it. A chat already started keeps the model it began with."
-          onSave={(default_model) => saveInPlace({ default_model })}
-        />
-        <NumberField
-          label="Chats working at once"
-          value={settings.jobs_at_once}
-          least={1}
-          most={10}
-          hint="More than this wait in the queue."
-          onSave={(jobs_at_once) => saveInPlace({ jobs_at_once })}
-        />
-        <NumberField
-          label="Pause a chat after"
-          value={settings.pause_after}
-          least={10}
-          most={500}
-          unit="model calls"
-          hint="The chat waits for your reply, then carries on with a fresh count."
-          onSave={(pause_after) => saveInPlace({ pause_after })}
-        />
-        <Switch
-          label="Fold steps away when a chat finishes"
-          on={settings.fold_steps}
-          onChange={(on) => void save({ fold_steps: on })}
-        />
-      </Section>
-      <Section title="Outside access">
-        <ModelPicker
-          {...picking}
-          label="Model for the safety check"
-          user="it uses"
-          current={settings.classifier_model}
-          hint="It looks at every web call before it goes out. A small, fast model does well."
-          onSave={(classifier_model) => saveInPlace({ classifier_model })}
-        />
-        <RadioGroup
-          label="How strict the safety check is"
-          hint="A call refused twice is put to you to allow or deny."
-          options={levels}
-          value={settings.classifier_strictness}
-          onChange={(level) => void save({ classifier_strictness: level })}
-        />
-        <div className="flex max-w-prose flex-col">
-          <h3 className="text-ui font-semibold">Outside servers</h3>
-          <Switch
-            label="Web search"
-            hint="Searches the web and reads pages."
-            on={hasClassifier && settings.web_access}
-            unavailable={!hasClassifier}
-            onChange={(on) => void save({ web_access: on })}
-          />
-          <p className="text-small text-ink-muted">
-            {hasClassifier
-              ? "A server you switch off cannot be called, even by a chat that is already working."
-              : "This is off because the safety check has no model. Choose one above."}
-          </p>
-        </div>
-      </Section>
-      <SignInSection
-        session={session}
-        devices={devices}
-        deviceCount={deviceCount}
-      />
-    </Page>
+        <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-sm">
+          {title}
+        </h1>
+      </header>
+      {section ? (
+        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          {body}
+        </main>
+      ) : (
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <nav aria-label="Settings">{list}</nav>
+        </main>
+      )}
+    </div>
   );
 }
 
-interface SignInSectionProps {
-  session: Session;
-  devices: Devices;
-  deviceCount: number;
-}
+const themeNames: Record<ThemeChoice, string> = {
+  device: "Device",
+  light: "Light",
+  dark: "Dark",
+};
 
-function SignInSection({ session, devices, deviceCount }: SignInSectionProps) {
-  const [busy, setBusy] = useState(false);
+type SectionBodyProps = Omit<
+  SettingsScreenProps,
+  "section" | "chatsAt" | "titleRef"
+> & { section: SettingsSection };
+
+function SectionBody({
+  section,
+  state,
+  jobs,
+  session,
+  devices,
+  devicesState,
+  theme,
+}: SectionBodyProps) {
   const [problem, setProblem] = useState<string>();
+  const [said, setSaid] = useState("");
+  const { settings } = state;
 
-  useEffect(() => {
-    void devices.load();
-  }, [devices]);
+  if (!settings) {
+    return state.reading === "failed" ? (
+      <>
+        <Banner headline="JamJar could not read your settings.">
+          Check that it is running, then try again.
+        </Banner>
+        <Button type="button" onPress={() => void jobs.load()}>
+          Try again
+        </Button>
+      </>
+    ) : (
+      <output className="text-body text-ink-muted">
+        Reading your settings.
+      </output>
+    );
+  }
 
-  const signOut = async () => {
-    setBusy(true);
-    const outcome = await session.signOut();
-    setBusy(false);
-    setProblem(outcome.ok ? undefined : refusalWords(outcome));
+  const saveInPlace = async (change: Partial<Settings>) => {
+    setSaid("");
+    const outcome = await jobs.saveSettings(change);
+    setSaid(outcome.ok ? "Saved." : "");
+    return outcome.ok ? undefined : problemWords(outcome.problem);
+  };
+  const save = (change: Partial<Settings>) => {
+    void saveInPlace(change).then(setProblem);
+  };
+
+  const content = () => {
+    switch (section) {
+      case "models":
+        return (
+          <Models
+            state={state}
+            settings={settings}
+            jobs={jobs}
+            onSave={saveInPlace}
+            onDone={setSaid}
+          />
+        );
+      case "chats":
+        return (
+          <Chats
+            settings={settings}
+            onSave={save}
+            onSaveInPlace={saveInPlace}
+          />
+        );
+      case "safety-check":
+        return (
+          <SafetySection
+            settings={settings}
+            jobs={jobs}
+            onSave={save}
+            onSaveInPlace={saveInPlace}
+          />
+        );
+      case "appearance":
+        return <Appearance settings={settings} theme={theme} onSave={save} />;
+      case "sign-in":
+        return (
+          <SignInSection
+            state={devicesState}
+            devices={devices}
+            session={session}
+            onDone={setSaid}
+          />
+        );
+    }
   };
 
   return (
-    <Section title="Sign-in">
+    <>
       {problem ? (
-        <Banner headline="JamJar could not sign you out.">{problem}</Banner>
+        <Banner headline="JamJar could not save that.">{problem}</Banner>
       ) : null}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Link
-          to="/settings/devices"
-          className={`${textLink} inline-flex min-h-control items-center text-ui font-semibold`}
-        >
-          Signed-in devices
-          {deviceCount > 0 ? ` (${deviceCount})` : ""}
-        </Link>
-        <Button
-          type="button"
-          kind="secondary"
-          busy={busy}
-          onPress={() => void signOut()}
-        >
-          Sign out
-        </Button>
-      </div>
-    </Section>
+      <output className="sr-only">{said}</output>
+      {content()}
+    </>
+  );
+}
+
+interface ModelsProps {
+  state: JobsState;
+  settings: Settings;
+  jobs: Jobs;
+  onSave: (change: Partial<Settings>) => Promise<string | undefined>;
+  onDone: (words: string) => void;
+}
+
+function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
+  const { providers, providersSaved } = state;
+  const picking = { jobs, providers, providersSaved };
+  return (
+    <>
+      <Providers jobs={jobs} providers={providers} onDone={onDone} />
+      <Section title="Which model does what">
+        <Rows label="Which model does what">
+          <ModelRow
+            {...picking}
+            title="New chats"
+            user="new chats use"
+            current={settings.default_model}
+            onSave={(default_model) => onSave({ default_model })}
+          />
+          <ModelRow
+            {...picking}
+            title="Safety check"
+            user="it uses"
+            current={settings.classifier_model}
+            onSave={(classifier_model) => onSave({ classifier_model })}
+          />
+        </Rows>
+      </Section>
+    </>
+  );
+}
+
+interface ChatsProps {
+  settings: Settings;
+  onSave: (change: Partial<Settings>) => void;
+  onSaveInPlace: (change: Partial<Settings>) => Promise<string | undefined>;
+}
+
+function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
+  return (
+    <>
+      <Rows label="Chats">
+        <li>
+          <Switch
+            label="Web access"
+            on={settings.web_access}
+            onChange={(web_access) => onSave({ web_access })}
+          />
+        </li>
+        <li>
+          <NumberField
+            label="Chats working at once"
+            value={settings.jobs_at_once}
+            least={1}
+            most={10}
+            onSave={(jobs_at_once) => onSaveInPlace({ jobs_at_once })}
+          />
+        </li>
+        <li>
+          <NumberField
+            label="Pause a chat after"
+            value={settings.pause_after}
+            least={10}
+            most={500}
+            unit="model calls"
+            onSave={(pause_after) => onSaveInPlace({ pause_after })}
+          />
+        </li>
+      </Rows>
+      {settings.web_access && settings.classifier_model === "" ? (
+        <p className="text-small text-ink-muted">
+          The safety check has no model, so only chats with the check off can
+          use the web.{" "}
+          <Link to="/settings/models" className={textLink}>
+            Choose one in Models
+          </Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+interface AppearanceProps {
+  settings: Settings;
+  theme: Theme;
+  onSave: (change: Partial<Settings>) => void;
+}
+
+function Appearance({ settings, theme, onSave }: AppearanceProps) {
+  const wide = useWide();
+  const chosen = useSyncExternalStore(theme.subscribe, theme.get);
+  return (
+    <Rows label="Appearance">
+      <ListRow title="Theme" under>
+        <Segmented
+          label="Theme"
+          options={[
+            {
+              value: "device",
+              label: themeNames.device,
+              icon: wide ? DesktopIcon : DeviceMobileIcon,
+            },
+            { value: "light", label: themeNames.light, icon: SunIcon },
+            { value: "dark", label: themeNames.dark, icon: MoonIcon },
+          ]}
+          value={chosen}
+          onChange={theme.choose}
+        />
+      </ListRow>
+      <li>
+        <Switch
+          label="Fold steps when a chat finishes"
+          on={settings.fold_steps}
+          onChange={(fold_steps) => onSave({ fold_steps })}
+        />
+      </li>
+    </Rows>
   );
 }

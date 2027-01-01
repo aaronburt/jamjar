@@ -169,6 +169,9 @@ wait_for_job() {
   done
 }
 
+commands_run='([.checks[]? | select(.tool != "run_command") | .step_id]
+  + [.messages[] | select(.role == "tool" and .text == "Commands are switched off for this chat.") | .step_id]) as $others
+  | [.messages[].steps[]? | select(.command != "" and (.id | IN($others[]) | not)) | .command] | join(", ")'
 how_it_ended='.job | .status + (if .status_note == "" then "" else ": " + .status_note end)'
 
 found_in() {
@@ -236,6 +239,7 @@ source scripts/checks/several-jobs.sh
 source scripts/checks/web.sh
 source scripts/checks/web-jobs.sh
 source scripts/checks/chat-controls.sh
+source scripts/checks/chat-permissions.sh
 
 if ((failures > 0)); then
   fail "$failures of the checks above did not hold"

@@ -93,7 +93,7 @@ export function SearchSelect({
           ref={inputRef}
           autoCapitalize="none"
           spellCheck={false}
-          className={`${inputLook} pr-control`}
+          className={`${inputLook} pr-control pl-5`}
         />
         <Button className="absolute inset-y-0 right-0 flex w-control cursor-pointer items-center justify-end rounded-pill pr-5 text-ink disabled:cursor-not-allowed disabled:opacity-50">
           <CaretDownIcon

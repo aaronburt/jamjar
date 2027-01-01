@@ -6,6 +6,7 @@ interface IconButtonProps {
   icon: Icon;
   type: "button" | "submit";
   quiet?: boolean;
+  danger?: boolean;
   busy?: boolean;
   onPress?: () => void;
 }
@@ -15,6 +16,7 @@ export function IconButton({
   icon: Drawing,
   type,
   quiet = false,
+  danger = false,
   busy = false,
   onPress,
 }: IconButtonProps) {
@@ -25,7 +27,7 @@ export function IconButton({
       title={name}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      className={`inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:cursor-not-allowed ${quiet ? "bg-transparent text-ink hover:bg-surface-hover" : "bg-ink text-on-ink hover:bg-ink-hover"}`}
+      className={`inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:cursor-not-allowed ${quiet ? `bg-transparent hover:bg-surface-hover ${danger ? "text-danger" : "text-ink"}` : "bg-ink text-on-ink hover:bg-ink-hover"}`}
       onClick={(event) => {
         if (busy) {
           event.preventDefault();
@@ -37,7 +39,11 @@ export function IconButton({
       {busy ? (
         <Spinner />
       ) : (
-        <Drawing weight="bold" className="size-6" aria-hidden="true" />
+        <Drawing
+          weight="bold"
+          className={quiet ? "size-5" : "size-6"}
+          aria-hidden="true"
+        />
       )}
     </button>
   );

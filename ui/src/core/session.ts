@@ -41,6 +41,7 @@ export interface Session {
   load(): Promise<void>;
   check(): Promise<void>;
   setPassword(password: string): Promise<Outcome>;
+  changePassword(current: string, chosen: string): Promise<Outcome>;
   signIn(password: string): Promise<Outcome>;
   canUsePasskeys(): boolean;
   signInWithPasskey(): Promise<Outcome>;
@@ -111,6 +112,13 @@ export function createSession(
     },
     setPassword: (password) =>
       attempt(api.call("PUT", "/api/password", { new_password: password })),
+    changePassword: (current, chosen) =>
+      attempt(
+        api.call("PUT", "/api/password", {
+          current_password: current,
+          new_password: chosen,
+        }),
+      ),
     signIn: (password) =>
       attempt(api.call("POST", "/api/session", { password })),
     canUsePasskeys: () => browser.supported(),

@@ -1,31 +1,46 @@
-import { useRef, useState } from "react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import type { Jobs, Provider } from "../core/jobs";
+import { AddButton } from "../parts/AddButton";
 import { Button } from "../parts/Button";
 import { Dialog } from "../parts/Dialog";
 import { FieldError, PasswordField, TextField } from "../parts/Field";
+import { IconButton } from "../parts/IconButton";
+import { ListRow } from "../parts/ListRow";
+import { Rows } from "../parts/Rows";
+import { Section } from "../parts/Section";
 import { Select } from "../parts/Select";
 import { useFocusAfter } from "../parts/useFocusAfter";
+import { Well } from "../parts/Well";
 import { problemWords } from "./StartScreen";
 
 interface ProviderFormProps {
   jobs: Jobs;
   providers: Provider[];
-  kind: "primary" | "secondary";
+  changing?: Provider;
   onSaved?: () => void;
+  onCancel?: () => void;
 }
 
 export function ProviderForm({
   jobs,
   providers,
-  kind,
+  changing,
   onSaved,
+  onCancel,
 }: ProviderFormProps) {
-  const [id, setID] = useState<string | null>(null);
+  const [id, setID] = useState<string | null>(changing?.id ?? null);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const provider = providers.find((each) => each.id === id);
+
+  useEffect(() => {
+    if (changing) {
+      input.current?.focus();
+    }
+  }, [changing]);
 
   const save = async ({ id: chosen, needs }: Provider) => {
     const typed = value.trim();
@@ -77,17 +92,19 @@ export function ProviderForm({
         }
       }}
     >
-      <Select
-        label="Provider to turn on"
-        prompt="Choose a provider"
-        choices={providers.map((each) => ({ id: each.id, label: each.name }))}
-        value={id}
-        onChange={(chosen) => {
-          setID(chosen);
-          setValue("");
-          setError(undefined);
-        }}
-      />
+      {changing ? null : (
+        <Select
+          label="Provider"
+          prompt="Choose a provider"
+          choices={providers.map((each) => ({ id: each.id, label: each.name }))}
+          value={id}
+          onChange={(chosen) => {
+            setID(chosen);
+            setValue("");
+            setError(undefined);
+          }}
+        />
+      )}
       {provider?.needs === "key" ? (
         <PasswordField
           {...field}
@@ -107,31 +124,41 @@ export function ProviderForm({
           hint="If it runs on the same machine as JamJar, use http://host.docker.internal with its port."
         />
       ) : null}
-      {provider ? (
-        <Button type="submit" kind={kind} busy={busy}>
-          {provider.needs === "key" ? "Save this key" : "Save this address"}
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap gap-3">
+        {provider ? (
+          <Button type="submit" busy={busy}>
+            Save
+          </Button>
+        ) : null}
+        {onCancel ? (
+          <Button
+            type="button"
+            kind="quiet"
+            unavailable={busy}
+            onPress={onCancel}
+          >
+            Cancel
+          </Button>
+        ) : null}
+      </div>
     </form>
   );
 }
 
-interface ProviderListProps {
+interface ProvidersProps {
   jobs: Jobs;
   providers: Provider[];
-  onRemoved: () => void;
+  onDone: (words: string) => void;
 }
 
-export function ProviderList({
-  jobs,
-  providers,
-  onRemoved,
-}: ProviderListProps) {
+export function Providers({ jobs, providers, onDone }: ProvidersProps) {
+  const [open, setOpen] = useState<"adding" | Provider>();
   const [removing, setRemoving] = useState<Provider>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const { target: list, focus } = useFocusAfter<HTMLElement>();
+  const { target: list, focus } = useFocusAfter<HTMLUListElement>();
   const saved = providers.filter((each) => each.state !== "off");
+  const changing = open === "adding" ? undefined : open;
 
   const remove = async (provider: Provider) => {
     setBusy(true);
@@ -140,54 +167,84 @@ export function ProviderList({
     setRemoving(undefined);
     setProblem(outcome.ok ? undefined : problemWords(outcome.problem));
     if (outcome.ok) {
-      onRemoved();
+      onDone("Removed.");
+      setOpen(undefined);
       focus();
     }
   };
 
+  const close = () => {
+    setOpen(undefined);
+    focus();
+  };
+
   return (
-    <section
-      ref={list}
-      tabIndex={-1}
-      aria-label="Providers turned on"
-      className="flex max-w-field flex-col gap-3"
+    <Section
+      title="Providers"
+      action={
+        open ? null : (
+          <AddButton name="Add a provider" onPress={() => setOpen("adding")} />
+        )
+      }
     >
-      {saved.length === 0 ? (
+      {open ? (
+        <Well>
+          <ProviderForm
+            key={changing?.id}
+            jobs={jobs}
+            providers={
+              changing
+                ? [changing]
+                : providers.filter(({ state }) => state === "off")
+            }
+            changing={changing}
+            onSaved={() => {
+              onDone("Saved.");
+              close();
+            }}
+            onCancel={close}
+          />
+        </Well>
+      ) : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
+      {saved.length === 0 && !open ? (
         <p className="text-ui text-ink-muted">
           No provider is turned on yet. Chats need at least one.
         </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {saved.map((provider) => (
-            <li
-              key={provider.id}
-              className="flex items-center justify-between gap-3"
-            >
-              <span className="flex min-w-0 flex-col">
-                <span className="text-ui font-semibold">{provider.name}</span>
-                {provider.state === "unreadable" ? (
-                  <FieldError>
-                    JamJar can’t read what was saved. Save its {provider.needs}{" "}
-                    again.
-                  </FieldError>
-                ) : (
-                  <span className="text-small wrap-anywhere text-ink-muted">
-                    {provider.address ?? "Key saved"}
-                  </span>
-                )}
-              </span>
-              <Button
-                type="button"
-                kind="quiet"
-                onPress={() => setRemoving(provider)}
-              >
-                Remove<span className="sr-only"> {provider.name}</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {problem ? <FieldError>{problem}</FieldError> : null}
+      ) : null}
+      <Rows label="Providers" listRef={list}>
+        {saved.map((provider) => (
+          <ListRow
+            key={provider.id}
+            title={provider.name}
+            sub={
+              provider.state === "unreadable" ? (
+                <FieldError>
+                  JamJar can’t read what was saved. Save its {provider.needs}{" "}
+                  again.
+                </FieldError>
+              ) : (
+                (provider.address ?? "Key saved")
+              )
+            }
+          >
+            <IconButton
+              type="button"
+              quiet
+              name={`Change the ${provider.name} ${provider.needs}`}
+              icon={PencilSimpleIcon}
+              onPress={() => setOpen(provider)}
+            />
+            <IconButton
+              type="button"
+              quiet
+              name={`Remove ${provider.name}`}
+              icon={TrashIcon}
+              onPress={() => setRemoving(provider)}
+            />
+          </ListRow>
+        ))}
+      </Rows>
       {removing ? (
         <Dialog
           title={`Remove ${removing.name}?`}
@@ -203,6 +260,6 @@ export function ProviderList({
           Chats that use its models will fail until you turn it on again.
         </Dialog>
       ) : null}
-    </section>
+    </Section>
   );
 }

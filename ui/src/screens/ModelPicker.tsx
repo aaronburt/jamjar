@@ -147,8 +147,7 @@ function Picker({
       <>
         {warning}
         <p className="text-ui">
-          No provider is turned on. Add one{" "}
-          {plain ? "in Settings" : "under Model providers"}.
+          No provider is turned on. Add one in Settings.
         </p>
       </>
     );
