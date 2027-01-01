@@ -46,7 +46,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 same "health address" ok "$answer"
-same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false}' \
+same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false,"passkey_set":false}' \
   "$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)"
 
 page=$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/)
