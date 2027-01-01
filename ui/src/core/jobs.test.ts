@@ -10,6 +10,7 @@ import {
   type Check,
   type Job,
   type JobsState,
+  type LiveText,
   type Message,
   type Settings,
   type Uploader,
@@ -556,6 +557,67 @@ test("a reply being written shows in the agent's turn", () => {
   ]);
 });
 
+function thinks(
+  messages: Message[],
+  live?: LiveText,
+  status: Job["status"] = "running",
+) {
+  const last = conversation(messages, [], job("1", { status }), live).at(-1);
+  return last?.who === "agent" && last.thinking === true;
+}
+
+function saying(source: LiveText["source"], text: string): LiveText {
+  return { source, text };
+}
+
+test("thoughts show while they arrive, beside the reply, and once saved", () => {
+  const { jobs, store } = jobsAnswering(() => undefined);
+  const hear = (source: LiveText["source"], text: string, start?: boolean) =>
+    jobs.hear({ type: "live", job_id: "1", source, text, start });
+  const last = (messages = [message(1)]) =>
+    conversation(messages, [], job("1"), store.get().live[1]).at(-1);
+
+  hear("thinking", "\nThey said ", true);
+  hear("thinking", "hello.");
+  expect(last()).toMatchObject({
+    thinking: true,
+    thoughts: "They said hello.",
+  });
+
+  hear("reply", "Good ", true);
+  hear("reply", "morning");
+  expect(last()).toMatchObject({
+    writing: "Good morning",
+    thoughts: "They said hello.",
+  });
+
+  hear("reply", "Good day", true);
+  expect(last()).toMatchObject({ writing: "Good day", thoughts: undefined });
+
+  const saved = message(2, { role: "agent", thinking: "They said hello.\n" });
+  expect(last([message(1), saved])).toMatchObject({
+    parts: [{ key: 2, thoughts: "They said hello." }],
+  });
+});
+
+test("a working job is thinking until its reply has words or a step runs", () => {
+  const asked = message(1);
+  const planned = message(2, { role: "agent", steps: [step("a")] });
+  const ran = result(3, "a");
+
+  expect(thinks([asked])).toBe(true);
+  expect(thinks([asked], saying("thinking", "Hmm"))).toBe(true);
+  expect(thinks([asked], saying("reply", "Let me"))).toBe(false);
+  expect(thinks([asked, planned])).toBe(false);
+  expect(thinks([asked, planned], saying("command", "half"))).toBe(false);
+  expect(thinks([asked, planned, message(4)])).toBe(false);
+  expect(thinks([asked, planned, ran])).toBe(true);
+  expect(thinks([asked, planned, ran, message(4)])).toBe(true);
+  for (const status of ["queued", "waiting", "done", "stopped"] as const) {
+    expect(thinks([asked], undefined, status)).toBe(false);
+  }
+});
+
 test("a call that waits for the owner says so, with the steps after it next", () => {
   const messages = [
     message(2, { role: "agent", steps: [step("a"), step("b")] }),
@@ -738,7 +800,7 @@ test("a turn says how long it took once it is over and its steps are settled", (
   ];
 
   expect(tookOf(messages)).toEqual(["owner", undefined, "owner"]);
-  expect(tookOf(answered)).toEqual(["owner", 180_000, "owner"]);
+  expect(tookOf(answered)).toEqual(["owner", 180_000, "owner", undefined]);
   expect(tookOf(messages.slice(0, 2))).toEqual(["owner", undefined]);
   expect(tookOf(messages.slice(0, 2), "stopped")).toEqual(["owner", 60_000]);
 });

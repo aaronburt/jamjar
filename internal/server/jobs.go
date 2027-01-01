@@ -55,6 +55,7 @@ type messageJSON struct {
 	ID           int64      `json:"id"`
 	Role         string     `json:"role"`
 	Text         string     `json:"text"`
+	Thinking     string     `json:"thinking,omitempty"`
 	InputTokens  *int       `json:"input_tokens,omitempty"`
 	OutputTokens *int       `json:"output_tokens,omitempty"`
 	Steps        []stepJSON `json:"steps,omitempty"`
@@ -129,6 +130,7 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 	switch message.Role {
 	case store.RoleAgent:
 		var stored struct {
+			Thinking  string `json:"thinking"`
 			ToolCalls []struct {
 				ID        string                     `json:"id"`
 				Name      string                     `json:"name"`
@@ -138,6 +140,7 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 		if err := json.Unmarshal([]byte(message.Content), &stored); err != nil {
 			return messageJSON{}, fmt.Errorf("read stored agent message %d: %w", message.ID, err)
 		}
+		answer.Thinking = stored.Thinking
 		for _, call := range stored.ToolCalls {
 			if call.Name == agent.AskOwner {
 				continue

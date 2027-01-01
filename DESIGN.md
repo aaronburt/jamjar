@@ -90,8 +90,8 @@ Colours are roles. Use the role, never a value.
 ## Motion
 
 - Hover and press changes take `duration-fast`, things appearing `duration-base`, the lid's button popping up `duration-slow`, all with `ease-standard`.
-- Only two things move on their own: the arc on a working lid and the spinner on a busy control or step.
-- Under `prefers-reduced-motion: reduce` both stand still and every transition is instant.
+- Only three things move on their own: the arc on a working lid, the spinner on a busy control or step, and the dots of Thinking, which fade in turn.
+- Under `prefers-reduced-motion: reduce` all three stand still and every transition is instant.
 - Nothing flashes, bounces or slides across the screen.
 
 ## Styling
@@ -104,7 +104,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, Thinking, Thoughts, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -125,6 +125,8 @@ Colours are roles. Use the role, never a value.
 - Deleting a chat is the last row of the chat's menu, in `danger`, below a line when other rows are above it. It asks in a Dialog first.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
+- While a chat waits for its model, Thinking stands where the next words will appear: three dots, and a heading for screen readers. Once the model shares a thought, the dots carry a caret and open to show it. They go when words arrive or a step starts.
+- Thoughts stay as one quiet line above what came of them, with three still dots, the word Thoughts and a caret, and fold away with the steps. They show as plain text in `ink-muted` beside a rule, closed at first. Once the owner opens the newest, each new one opens by itself until they close it or leave the chat.
 - A web call and a request to open a website carry a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
 - In the chat list only a chat that waits for the owner or has failed shows its lid, at the right in place of the time. Those chats come first, waiting before failed, and a rule divides them from the rest. The two parts are lists named for screen readers.
 - The heading of the chat list holds a magnifying glass and a plus. The magnifying glass turns the heading into a search box with a cross, and the results take the list's place: the title and time, then the words around the match.

@@ -44,6 +44,7 @@ type messageBody struct {
 	ID           int64      `json:"id"`
 	Role         string     `json:"role"`
 	Text         string     `json:"text"`
+	Thinking     string     `json:"thinking"`
 	InputTokens  *int       `json:"input_tokens"`
 	OutputTokens *int       `json:"output_tokens"`
 	Steps        []stepBody `json:"steps"`
@@ -402,7 +403,7 @@ func TestAnAgentMessageListsItsStepsAndEachResultNamesItsStep(t *testing.T) {
 	_, claimed, err := h.store.ClaimQueuedJob(ctx, h.now)
 	require.NoError(t, err)
 	require.True(t, claimed)
-	_, err = h.store.AddAgentMessage(ctx, h.stored(job).ID, "Looking.", `{"text":"Looking.","thinking":"secret","tool_calls":[`+
+	_, err = h.store.AddAgentMessage(ctx, h.stored(job).ID, "Looking.", `{"text":"Looking.","thinking":"The folder first.","tool_calls":[`+
 		`{"id":"c1","name":"run_command","arguments":{"command":"ls photos","description":"List the photos"}},`+
 		`{"id":"c2","name":"run_command","arguments":{"command":"rm x"}},`+
 		`{"id":"c3","name":"run_command","arguments":{"command":5}}]}`, 1, 1, h.now)
@@ -415,9 +416,9 @@ func TestAnAgentMessageListsItsStepsAndEachResultNamesItsStep(t *testing.T) {
 	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	assert.NotContains(t, response.Body.String(), "secret")
 	messages := decode[jobResponse](t, response).Messages
 	require.Len(t, messages, 4)
+	assert.Equal(t, "The folder first.", messages[1].Thinking)
 	assert.Nil(t, messages[0].Steps)
 	assert.Nil(t, messages[0].Failed)
 	assert.Equal(t, []stepBody{{ID: "c1", Description: "List the photos", Command: "ls photos"}, {ID: "c2", Command: "rm x"}, {ID: "c3"}}, messages[1].Steps)

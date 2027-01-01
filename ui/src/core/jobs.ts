@@ -59,6 +59,7 @@ export interface Message {
   id: number;
   role: "owner" | "agent" | "tool";
   text: string;
+  thinking?: string;
   created_at: string;
   files?: AddedFile[];
   steps?: Step[];
@@ -176,8 +177,9 @@ export interface Provider {
 }
 
 export interface LiveText {
-  source: "reply" | "command";
+  source: "thinking" | "reply" | "command";
   text: string;
+  thinking?: string;
 }
 
 export type LiveEvent =
@@ -695,13 +697,18 @@ export function createJobs(
           return;
         case "live": {
           const { live } = store.get();
-          const before = event.start ? "" : (live[event.job_id]?.text ?? "");
+          const last = live[event.job_id];
+          const before = event.start ? "" : (last?.text ?? "");
+          const startedAfter =
+            last?.source === "thinking" ? last.text : undefined;
+          const thinking = event.start ? startedAfter : last?.thinking;
           change({
             live: {
               ...live,
               [event.job_id]: {
                 source: event.source,
                 text: before + event.text,
+                thinking: event.source === "reply" ? thinking : undefined,
               },
             },
           });
@@ -846,6 +853,7 @@ export interface ShownStep extends Step {
 export interface AgentPart {
   key: number;
   text: string;
+  thoughts?: string;
   steps: ShownStep[];
 }
 
@@ -856,6 +864,8 @@ export type Turn =
       who: "agent";
       parts: AgentPart[];
       writing?: string;
+      thinking?: true;
+      thoughts?: string;
       took?: number;
       reply?: ShownReply;
     };
@@ -883,6 +893,10 @@ export function waitingCheck(checks: Check[], job: Job): Check | undefined {
   return job.status === "waiting"
     ? checks.find((check) => check.waiting)
     : undefined;
+}
+
+function thoughtsIn(thinking = ""): string | undefined {
+  return thinking.trim() || undefined;
 }
 
 export function conversation(
@@ -959,6 +973,7 @@ export function conversation(
         turn.parts.push({
           key: message.id,
           text: message.text,
+          thoughts: thoughtsIn(message.thinking),
           steps,
         });
         break;
@@ -988,6 +1003,7 @@ export function conversation(
   }
   const latest = lastTurn?.who === "agent" ? lastTurn.parts.at(-1) : undefined;
   const open = latest?.steps.filter((step) => step.state === "unfinished");
+  const idle = shown.every((step) => step.state !== "unfinished");
   const asking = waitingCheck(checks, job) !== undefined;
   if (job.status !== "running" && !asking) {
     const cutShort = job.status === "failed" || job.status === "stopped";
@@ -1011,7 +1027,14 @@ export function conversation(
     open[0].output = live.text;
   }
   if (live?.source === "reply") {
-    agentTurn("writing").writing = live.text;
+    const turn = agentTurn("writing");
+    turn.writing = live.text;
+    turn.thoughts = thoughtsIn(live.thinking);
+  } else if (idle) {
+    const turn = agentTurn("writing");
+    turn.thinking = true;
+    turn.thoughts =
+      live?.source === "thinking" ? thoughtsIn(live.text) : undefined;
   }
   return turns;
 }

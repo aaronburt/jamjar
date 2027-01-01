@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	SourceReply   = "reply"
-	SourceCommand = "command"
+	SourceThinking = "thinking"
+	SourceReply    = "reply"
+	SourceCommand  = "command"
 
 	backlog = 256
 )

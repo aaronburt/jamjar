@@ -807,9 +807,29 @@ func TestARetriedModelCallStartsItsLiveTextAgain(t *testing.T) {
 	}, w.watchUntil(page, "job done"))
 }
 
+func TestThinkingIsSentLiveUntilTheReplyHasWords(t *testing.T) {
+	w := newWorld(t, plain("unused"))
+	w.runner.model = streams{
+		{thinking: []string{"They said ", "hello."}, pieces: []string{"\n\n", "Good ", "morning"}},
+	}.model()
+	page := w.live.Join(func() { t.Error("the page was cut off") })
+	w.start()
+
+	w.newJob("Hello")
+
+	assert.Equal(t, []string{
+		"job running",
+		"thinking starts: They said ", "thinking: hello.",
+		"reply starts: \n\nGood ", "reply: morning",
+		"message agent: \n\nGood morning",
+		"job done",
+	}, w.watchUntil(page, "job done"))
+}
+
 type stream struct {
-	pieces []string
-	err    error
+	thinking []string
+	pieces   []string
+	err      error
 }
 
 type streams []stream
@@ -824,6 +844,11 @@ func (s streams) model() *streamingModel { return &streamingModel{streams: s} }
 func (m *streamingModel) Stream(context.Context, llm.Request) iter.Seq2[llm.Piece, error] {
 	answer := m.streams[m.next.Add(1)-1]
 	return func(yield func(llm.Piece, error) bool) {
+		for _, piece := range answer.thinking {
+			if !yield(llm.Piece{Thinking: piece}, nil) {
+				return
+			}
+		}
 		for _, piece := range answer.pieces {
 			if !yield(llm.Piece{Text: piece}, nil) {
 				return
