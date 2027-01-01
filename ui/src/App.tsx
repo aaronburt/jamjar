@@ -4,6 +4,7 @@ import type { Jobs, JobsState } from "./core/jobs";
 import type { Router, Screen } from "./core/router";
 import type { Session, SessionState } from "./core/session";
 import type { Store } from "./core/store";
+import type { Theme } from "./core/theme";
 import { Banner } from "./parts/Banner";
 import { Button } from "./parts/Button";
 import { EntryCard } from "./parts/EntryCard";
@@ -19,6 +20,7 @@ interface AppProps {
   jobsStore: Store<JobsState>;
   devices: Devices;
   devicesStore: Store<DevicesState>;
+  theme: Theme;
 }
 
 function titleOf(
@@ -43,6 +45,7 @@ export function App({
   jobsStore,
   devices,
   devicesStore,
+  theme,
 }: AppProps) {
   const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.get);
   const screen = useSyncExternalStore(router.subscribe, router.screen);
@@ -115,6 +118,7 @@ export function App({
         session={session}
         devices={devices}
         devicesState={devicesState}
+        theme={theme}
         titleRef={heading}
         title={title ?? ""}
       />

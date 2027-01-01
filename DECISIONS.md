@@ -1969,7 +1969,7 @@ Ask level: Strict
 - Options considered: Withhold the tool (can't be talked round; the core has to know each chat's settings). Tell the classifier what a chat can't do (fits the web only; a classifier can be talked round).
 - Consequences: The check belongs in three places in the agent loop: when tools are listed for the model, when a call is run, and when a web call the owner allowed is picked up again.
 - Revisit when: A tool needs to be partly allowed.
-- Check: none yet; the agent loop's tests are to cover all three places.
+- Check: the agent loop's tests and the chat permissions part of `scripts/stack-check.sh`.
 
 ### D185 Each chat can have web, commands, memory and schedules switched on or off
 - Date: 2027-01-01
@@ -1980,7 +1980,7 @@ Ask level: Strict
 - Options considered: All four (a chat can be limited to the web alone; four switches). Web and commands only (two switches; every chat still gets the shared memory).
 - Consequences: Changes D177, which gives the shared memory to every chat: a chat with memory off gets none. The memory and schedules switches arrive with those features.
 - Revisit when: Another kind of outside access is added.
-- Check: none yet; the agent loop's tests are to cover it.
+- Check: the server's and the page's permissions tests cover web and commands; memory and schedules come with their parts.
 
 ### D186 Only the owner changes a chat's permissions, by hand
 - Date: 2027-01-01
@@ -1991,7 +1991,7 @@ Ask level: Strict
 - Options considered: By hand (a hostile page can't talk the chat into more rights). The agent changes its own (quicker by voice; could be talked into it).
 - Consequences: A chat that lacks a permission can only say so.
 - Revisit when: Switching by hand becomes a chore.
-- Check: none yet; no such tool exists.
+- Check: the server's tests.
 
 ### D187 A chat that can't run commands may browse any topic, checked for leaks
 - Date: 2027-01-01
@@ -2002,7 +2002,7 @@ Ask level: Strict
 - Options considered: Roam, but check for leaks (aimless searching; each call still costs a model call, and the check can miss a leak). No check at all (fastest; a hostile page could send out the chat's messages and memory unseen). Same check as other chats (nothing to build; wandering calls refused).
 - Consequences: Changes D32: these chats do not use the one strictness level. With the safety check off in a chat, the owner still approves each call (D159).
 - Revisit when: A leak gets through, or checking each call is too slow.
-- Check: none yet; the classifier's tests are to cover it.
+- Check: the classifier's and agent loop's tests.
 
 ### D188 A chat that can't run commands has no files
 - Date: 2027-01-01
@@ -2013,7 +2013,7 @@ Ask level: Strict
 - Options considered: No files (simple; a hostile page has no file to ask for; text has to be pasted). Let it read, not change (research can start from a file; needs a new tool, and a page could talk the chat into sending a file's contents).
 - Consequences: A research chat can't make a file either, and says so.
 - Revisit when: Research chats often need to start from a file.
-- Check: none yet; the server's and page's tests are to cover it.
+- Check: the server's and the page's permissions tests.
 
 ### D189 A chat's permissions sit behind the shield at the top of the chat
 - Date: 2027-01-01
@@ -2024,7 +2024,7 @@ Ask level: Strict
 - Options considered: Approve as drawn (no new button; the shield now means more than the check). Change something.
 - Consequences: The panel of D159 grows into this one. Telling the agent what is off adds to the standing instructions of D83; the exact words are not decided.
 - Revisit when: The same limits are set by hand again and again, which would call for sets.
-- Check: none yet; the chat screens' browser tests and the agent loop's tests are to cover it.
+- Check: the permissions browser tests.
 
 ### D190 A new chat starts with everything on
 - Date: 2027-01-01
@@ -2035,7 +2035,7 @@ Ask level: Strict
 - Options considered: Everything on (works like today; a limited chat must be set up on purpose). Same as the last chat (quick for several alike; easy to start with the wrong limits). Only the web on (safest; most jobs need a switch first).
 - Consequences: A forgotten switch leaves a chat able to do more than was meant.
 - Revisit when: Chats are often limited only after they have started.
-- Check: none yet; the server's tests are to cover it.
+- Check: the store's tests.
 
 ### D191 Chat permissions are built before milestone 5
 - Date: 2027-01-01
@@ -2057,7 +2057,7 @@ Ask level: Strict
 - Options considered: Two boxes, added (loose and strict can't be mixed up, default improvements still arrive; two fields). One box, added (freer; vague wording is easier to misread). Rewrite the default (full control; a mistake weakens everything and the text stops improving).
 - Consequences: Adds to D32; the three levels stay as the starting point. Loose wording can weaken the check.
 - Revisit when: Rules with exceptions are awkward to split in two.
-- Check: none yet; the classifier's tests are to cover it.
+- Check: the classifier's tests.
 
 ### D193 The owner's instructions can't loosen the rule on private details
 - Date: 2027-01-01
@@ -2068,7 +2068,7 @@ Ask level: Strict
 - Options considered: Keep it fixed ("allow everything" still leaves it standing; no exceptions). The owner's words win (exceptions possible; one careless line can leak details unasked).
 - Consequences: It is still an instruction to a model, so it lowers the risk and does not remove it.
 - Revisit when: Fair calls are often refused under this rule.
-- Check: none yet; the classifier's tests are to cover it.
+- Check: the classifier's tests.
 
 ### D194 One set of safety check instructions covers all chats
 - Date: 2027-01-01
@@ -2090,7 +2090,7 @@ Ask level: Strict
 - Options considered: Keep only the commands switch of each chat (can't be talked round; all or nothing). Judge every command (own wording covers commands; one more model call each). The owner asked for the second, with a switch.
 - Consequences: Changes D30, which limited the classifier to MCP calls. The commands switch of each chat (D185) stays. Each judged command costs a model call and a wait, and its text goes to the classifier's model.
 - Revisit when: Checking commands is too slow or refuses too much.
-- Check: none yet; the agent loop's tests are to cover it.
+- Check: the agent loop's tests.
 
 ### D196 Command checking starts switched off
 - Date: 2027-01-01
@@ -2101,7 +2101,7 @@ Ask level: Strict
 - Options considered: Off at first (chats as fast as today; commands unchecked until it is switched on). On at first (every command judged from day one; slower, and some fair commands refused).
 - Consequences: A line about commands in the owner's instructions does nothing until the switch is on. Commands stay in a sandbox with no internet of its own. The owner added that tools reaching outside the sandbox through MCP, such as SSH if one is ever added, do go through the safety check, as D25 already says for everything outside.
 - Revisit when: Others start installing JamJar.
-- Check: none yet; the server's tests are to cover it.
+- Check: the server's settings tests.
 
 ### D197 Small rules of the safety check menu
 - Date: 2027-01-01
@@ -2112,7 +2112,7 @@ Ask level: Strict
 - Options considered: Approve as drawn (wording can be tested before saving; the longest section of Settings). Change something.
 - Consequences: A Save button departs from settings that save on each change. Anyone who gets into the page can loosen the check (D47).
 - Revisit when: 1,000 characters is too few, or the section is too long to use on a phone.
-- Check: none yet; the Settings browser tests and the classifier's tests are to cover it.
+- Check: the Settings browser tests and the classifier's tests.
 
 ### D198 The Safety check row lines up with the other switches
 - Date: 2027-01-01
@@ -2123,7 +2123,7 @@ Ask level: Strict
 - Options considered: Line it up (one straight list, right for both uses; nothing shows what it covers). Keep it under Web (shows that tie; disappears when Web is off even if commands are checked).
 - Consequences: Changes the approved permissions drawing.
 - Revisit when: People take the check for a permission.
-- Check: none yet; the page's tests are to cover when it shows.
+- Check: the permissions browser tests.
 
 ### D199 The safety check menu is built with chat permissions
 - Date: 2027-01-01
@@ -2211,7 +2211,7 @@ Ask level: Strict
 - Options considered: In place of the chat list (most room, one list to read; chats out of sight). Along the top (chats stay in view; the row is full at seven). A window over the chat (the chat stays behind it; least room).
 - Consequences: Replaces the "Settings is one page" part of D117; saving each change as it is made stays. A chat that needs the owner is out of sight until they leave Settings. It is built before the safety check menu (D199).
 - Revisit when: Chats that wait are missed while Settings is open.
-- Check: none yet; the Settings browser tests are to cover it.
+- Check: the Settings browser tests.
 
 ### D207 Every model is chosen in the Models section
 - Date: 2027-01-01
@@ -2222,7 +2222,7 @@ Ask level: Strict
 - Options considered: All together in Models (a provider and its models are set up in one place; away from the feature each runs). Each beside its feature (each feature complete by itself; models spread out).
 - Consequences: Setting up the safety check means visiting two sections.
 - Revisit when: JamJar uses many more models.
-- Check: none yet; the Settings browser tests are to cover it.
+- Check: the Settings browser tests.
 
 ### D208 What each Settings section holds
 - Date: 2027-01-01
@@ -2233,7 +2233,7 @@ Ask level: Strict
 - Options considered: Approve as drawn (every setting has a home). Change some.
 - Consequences: Sections for parts not built yet arrive with those parts.
 - Revisit when: A section grows too long to use on a phone.
-- Check: none yet; the Settings browser tests are to cover it.
+- Check: the Settings browser tests.
 
 ### D209 The words used when something is switched off for a chat
 - Date: 2027-01-01
@@ -2244,7 +2244,18 @@ Ask level: Strict
 - Options considered: Approve as written (limits explained clearly; untested on real models). Change the wording.
 - Consequences: Adds to the standing instructions of D83. A limited chat sends a few more words with every model call.
 - Revisit when: A limited chat keeps trying what it can't do, or the check still refuses wandering.
-- Check: none yet; the agent loop's and the classifier's tests are to cover it.
+- Check: the agent loop's tests.
+
+### D210 The light or dark choice is kept on each device
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The theme switch of D99 was drawn in the Appearance section (D208), but not where the choice is remembered. It is built with Settings in sections, and so is the drawn password change.
+- Decision: Each browser remembers its own choice. Until one is made the page follows the device.
+- Options considered: On each device (a phone can be dark and a computer light, the page opens in the right colours; each is set by itself, and clearing the browser's data resets it). Everywhere at once (set once, in the backups; devices can't differ, and the page can flash the other colours first).
+- Consequences: The server knows nothing of the theme.
+- Revisit when: Setting each device by itself is a chore.
+- Check: the theme's tests and the Settings browser tests.
 
 ## Proposed
 

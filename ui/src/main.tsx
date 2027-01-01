@@ -10,12 +10,26 @@ import { createLive } from "./core/live";
 import { createRouter } from "./core/router";
 import { createSession, type SessionState } from "./core/session";
 import { createStore } from "./core/store";
+import { createTheme } from "./core/theme";
 import "./main.css";
 
 const root = document.getElementById("root");
 if (!root) {
   throw new Error("The page has no root element.");
 }
+
+const themeKey = "jamjar-theme";
+const theme = createTheme({
+  read: () => localStorage.getItem(themeKey),
+  write: (choice) => localStorage.setItem(themeKey, choice),
+  show(choice) {
+    if (choice === "device") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = choice;
+    }
+  },
+});
 
 const router = createRouter({
   path: () => window.location.pathname,
@@ -101,6 +115,7 @@ createRoot(root).render(
       jobsStore={jobsStore}
       devices={devices}
       devicesStore={devicesStore}
+      theme={theme}
     />
   </StrictMode>,
 );

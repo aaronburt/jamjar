@@ -1,17 +1,17 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import type { ChatChoices, Jobs, JobsState } from "../core/jobs";
-import type { Router, Screen } from "../core/router";
+import { addressOf, type Router, type Screen } from "../core/router";
 import type { Devices, DevicesState } from "../core/devices";
 import type { Session } from "../core/session";
+import type { Theme } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { JobList, Owner, StartLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { ChatModel } from "./ChatControls";
-import { DevicesScreen } from "./DevicesScreen";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, Wordmark } from "./Shell";
-import { SettingsScreen } from "./SettingsScreen";
+import { SettingsScreen, settingsTitle } from "./SettingsScreen";
 import { problemWords, StartScreen } from "./StartScreen";
 
 interface SignedInProps {
@@ -22,6 +22,7 @@ interface SignedInProps {
   session: Session;
   devices: Devices;
   devicesState: DevicesState;
+  theme: Theme;
   titleRef: Ref<HTMLHeadingElement>;
   title: string;
 }
@@ -52,9 +53,7 @@ export function signedInTitle(screen: Screen, state: JobsState): string {
     case "jobs":
       return "Chats";
     case "settings":
-      return "Settings";
-    case "devices":
-      return "Signed-in devices";
+      return settingsTitle(screen.section);
     case "not-found":
       return "Nothing at this address";
     case "job": {
@@ -77,6 +76,7 @@ export function SignedIn({
   session,
   devices,
   devicesState,
+  theme,
   titleRef,
   title,
 }: SignedInProps) {
@@ -108,6 +108,28 @@ export function SignedIn({
   const shownModel = starting
     ? (choices.model ?? state.settings?.default_model)
     : state.jobs.find((each) => each.id === openID)?.model;
+
+  const address = addressOf(screen);
+  const [chatsAt, setChatsAt] = useState(address ?? "/");
+  if (address !== undefined && address !== chatsAt) {
+    setChatsAt(address);
+  }
+
+  if (screen.name === "settings") {
+    return (
+      <SettingsScreen
+        section={screen.section}
+        chatsAt={chatsAt}
+        state={state}
+        jobs={jobs}
+        session={session}
+        devices={devices}
+        devicesState={devicesState}
+        theme={theme}
+        titleRef={titleRef}
+      />
+    );
+  }
 
   const body = () => {
     switch (screen.name) {
@@ -147,48 +169,6 @@ export function SignedIn({
               <Owner atSettings={false} />
             </div>
           </main>
-        );
-      case "devices":
-        return (
-          <DevicesScreen
-            state={devicesState}
-            devices={devices}
-            session={session}
-            titleRef={titleRef}
-          />
-        );
-      case "settings":
-        if (state.settings) {
-          return (
-            <SettingsScreen
-              settings={state.settings}
-              providers={state.providers}
-              providersSaved={state.providersSaved}
-              jobs={jobs}
-              session={session}
-              devices={devices}
-              deviceCount={devicesState.devices.length}
-              titleRef={titleRef}
-            />
-          );
-        }
-        return (
-          <Plain title={title} titleRef={titleRef}>
-            {state.reading === "failed" ? (
-              <>
-                <Banner headline="JamJar could not read your settings.">
-                  Check that it is running, then try again.
-                </Banner>
-                <Button type="button" onPress={() => void jobs.load()}>
-                  Try again
-                </Button>
-              </>
-            ) : (
-              <output className="text-body text-ink-muted">
-                Reading your settings.
-              </output>
-            )}
-          </Plain>
         );
       case "job": {
         const job = state.jobs.find((each) => each.id === screen.id);

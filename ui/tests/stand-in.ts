@@ -26,6 +26,7 @@ export interface StandIn {
   commands: Ran[];
   asked: unknown[];
   verdicts: string[];
+  judged: unknown[];
   webAnswers: string[];
   webCalls: unknown[];
   files: { name: string; text: string }[];
@@ -149,6 +150,7 @@ export async function startStandIn(): Promise<StandIn> {
   const commands: Ran[] = [];
   const asked: unknown[] = [];
   const verdicts: string[] = [];
+  const judged: unknown[] = [];
   const webAnswers: string[] = [];
   const webCalls: unknown[] = [];
   const files: StandIn["files"] = [];
@@ -185,6 +187,7 @@ export async function startStandIn(): Promise<StandIn> {
         return;
       }
       if ((body as { model?: string }).model === checkerModel) {
+        judged.push(body);
         await answerAsModel(response, {
           pieces: [verdicts.shift() ?? "No verdict"],
         });
@@ -216,6 +219,7 @@ export async function startStandIn(): Promise<StandIn> {
     commands,
     asked,
     verdicts,
+    judged,
     webAnswers,
     webCalls,
     files,

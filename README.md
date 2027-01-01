@@ -22,7 +22,7 @@ Until a password is set, whoever reaches JamJar first sets it, so open <http://l
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
-A passkey signs you in with your fingerprint, face or a security key. Add one in Settings, under Signed-in devices, where you can also end another device's session. An open page on that device can take up to 30 seconds to notice. A passkey signs in by itself, so JamJar asks for your password before it adds one. The password keeps working beside it.
+A passkey signs you in with your fingerprint, face or a security key. Add one in Settings, under Sign-in, where you can also change your password and end another device's session. An open page on that device can take up to 30 seconds to notice. A passkey signs in by itself, so JamJar asks for your password before it adds one. The password keeps working beside it.
 
 ## Reaching it from other devices
 
@@ -44,7 +44,7 @@ Sign-in works only at the address in `JAMJAR_PUBLIC_URL`. Passkeys need that add
 
 ## Models
 
-JamJar reaches model providers through Bifrost. Turn one on in the page: on the first start, then in Settings under Model providers. Changes take effect at once, from the next model call.
+JamJar reaches model providers through Bifrost. Turn one on in the page: on the first start, then in Settings, under Models. Changes take effect at once, from the next model call.
 
 - With a key: Anthropic, OpenAI, Google Gemini, OpenCode Go, OpenRouter, DeepSeek, Mistral, Groq, xAI, Cohere, Cerebras, Fireworks, Perplexity, Nebius, Parasail, Hugging Face, Baseten, BytePlus, MiniMax, Kimchi, Sarvam and Wafer.
 - With the address of a model server on your own machines: Ollama, vLLM and SGLang. The address starts with `http://` or `https://`.
@@ -55,13 +55,13 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
-Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
+Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings, under Models. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
 
 The model at the top right of a chat changes the model of that chat alone, from its next step on. The new model reads the whole chat again, along with the thinking saved from the old one. On the start page the same button sets the model for the chat you are about to start.
 
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the chat's later calls. The addresses below do not return it.
 
-Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.
+Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings, under Chats: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.
 
 A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
@@ -81,14 +81,15 @@ Files you add with the paperclip go into a folder named `uploads` inside the cha
 
 A chat has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the chat, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
 
-To switch web access on, choose the model for the safety check in Settings, under Outside access. Without one, chats run without the web.
+To switch web access on, choose the model for the safety check in Settings, under Models. Without one, only chats with the safety check off can use the web.
 
 - A refused call is not sent. The agent is told in one sentence what would fit and may try again.
 - If its next web call is refused too, or the classifier gives no usable answer twice, the chat waits for you to allow or deny that one call.
 - The shield at the top of a chat holds its switches for the web, the safety check and commands. A chat is never given a tool that is switched off for it, and only you can switch it back on.
 - A chat with commands off may browse any topic, and the classifier then only looks for private details leaving, and for anything you told it to be strict about. Such a chat takes no files.
 - With the safety check off in a chat, every web call in it waits for you to allow or deny it, and no classifier is needed.
-- The settings hold an off switch for web access and how strict the classifier is: lenient, balanced or strict.
+- Settings has an off switch for web access under Chats. Under Safety check you choose how strict the classifier is (lenient, balanced or strict), tell it in your own words what to be relaxed or strict about, and try that wording on an example before you save it. Strict wins over relaxed, and the rule against sending out private details always stays.
+- Commands are not checked unless you switch on "Check commands too" there. Each command then costs one more model call.
 
 Three containers do the work:
 

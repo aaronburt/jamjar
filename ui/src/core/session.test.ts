@@ -249,3 +249,27 @@ test("signing out asks the core and then shows who is signed in", async () => {
   expect(calls[0]).toEqual(["DELETE", "/api/session"]);
   expect(store.get()).toMatchObject({ signedIn: false, passkeySet: true });
 });
+
+test("changing the password sends both and keeps this device signed in", async () => {
+  const { session, store, calls } = sessionAnswering([
+    () => ({ password_set: true, signed_in: true, passkey_set: false }),
+  ]);
+
+  expect(await session.changePassword("old one", "a few new words")).toEqual({
+    ok: true,
+  });
+
+  expect(calls).toEqual([
+    [
+      "PUT",
+      "/api/password",
+      { current_password: "old one", new_password: "a few new words" },
+    ],
+  ]);
+  expect(store.get()).toEqual({
+    known: true,
+    passwordSet: true,
+    signedIn: true,
+    passkeySet: false,
+  });
+});

@@ -126,36 +126,6 @@ signedInTest(
   },
 );
 
-signedInTest(
-  "settings are saved as they are changed",
-  async ({ page, complaints }) => {
-    await page.goto("/chats");
-    await page
-      .getByRole("link", { name: "Settings" })
-      .filter({ visible: true })
-      .click();
-    await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
-    await expect(page).toHaveTitle("Settings · JamJar");
-    const web = page.getByRole("switch", { name: /Web search/ });
-    await expect(page.getByRole("radio", { name: /Balanced/ })).toBeChecked();
-    await expect(web).toBeChecked();
-    await expectAccessible(page);
-    await expectNoSidewaysScroll(page);
-
-    await page.getByText("Strict", { exact: true }).click();
-    await expect(page.getByRole("radio", { name: /Strict/ })).toBeChecked();
-    await web.press("Space");
-    await expect(web).not.toBeChecked();
-    await expect(page.getByText("Saved.")).toBeAttached();
-    await expectAccessible(page);
-
-    await page.reload();
-    await expect(page.getByRole("radio", { name: /Strict/ })).toBeChecked();
-    await expect(web).not.toBeChecked();
-    expect(complaints).toEqual([]);
-  },
-);
-
 signedInTest.describe("with no model for the safety check", () => {
   signedInTest.use({ checked: false });
 
@@ -164,15 +134,5 @@ signedInTest.describe("with no model for the safety check", () => {
     await expect(page.getByRole("main")).toContainText(
       "JamJar cannot use the web, because the safety check has no model.",
     );
-
-    await page.goto("/settings");
-
-    const web = page.getByRole("switch", { name: /Web search/ });
-    await expect(web).not.toBeChecked();
-    await expect(web).toHaveAttribute("aria-disabled", "true");
-    await expect(page.getByRole("main")).toContainText(
-      "This is off because the safety check has no model. Choose one above.",
-    );
-    await expectAccessible(page);
   });
 });
