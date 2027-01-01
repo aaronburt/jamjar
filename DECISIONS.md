@@ -202,15 +202,15 @@ Ask level: Strict
 - Revisit when: Merging record updates becomes a chore.
 - Check: none
 
-### D19 Test Go code with the built-in runner only
+### D20 Test Go code with the built-in runner plus testify
 - Date: 2027-01-01
 - Decided by: user
 - Area: shared techniques
-- Context: The first Go code is written test-first, and the repository had no test setup. Jammy uses only Go's built-in test runner.
-- Decision: Go code is tested with Go's built-in test runner and no added test library.
+- Context: The first Go code is written test-first, and the repository had no test setup. The owner first picked the built-in runner alone (D19) and changed the answer within a minute.
+- Decision: Go code is tested with Go's built-in test runner and the testify library for comparisons.
 - Options considered: Built-in runner only (no dependency; comparisons written by hand; easy to undo). Built-in plus testify (shorter tests, clearer failures; one more dependency in tests; easy to undo).
-- Consequences: Nothing extra to keep updated. Test code is a little longer.
-- Revisit when: The longer tests become hard to read.
+- Consequences: Shorter tests with clearer failure messages. One more library to track, built into tests only.
+- Revisit when: testify stops being maintained or its upkeep outweighs the shorter tests.
 - Check: none
 
 ## Proposed
@@ -221,3 +221,4 @@ Ask level: Strict
 ## Claude's calls
 
 ## Superseded
+- D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
