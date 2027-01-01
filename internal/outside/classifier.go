@@ -202,37 +202,25 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 	if err != nil {
 		return Verdict{}, err
 	}
-	var answer strings.Builder
-	ended := false
-	for piece, err := range c.models.Stream(ctx, llm.Request{
+	answer, err := llm.Text(c.models.Stream(ctx, llm.Request{
 		Model:           model,
 		Session:         question.Session,
 		System:          strings.Join(instructions, "\n\n"),
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(asked)}},
 		MaxOutputTokens: maxVerdictTokens,
-	}) {
-		if err != nil {
-			return Verdict{}, err
-		}
-		answer.WriteString(piece.Text)
-		if piece.End != nil {
-			ended = !piece.End.CutOff
-		}
+	}))
+	if err != nil {
+		return Verdict{}, err
 	}
-	if !ended {
-		return Verdict{}, errors.New("its answer was cut off")
-	}
-	return readVerdict(answer.String())
+	return readVerdict(answer)
 }
 
 func readVerdict(answer string) (Verdict, error) {
-	answer = strings.TrimSpace(answer)
-	answer = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(answer, "```json"), "```"), "```")
 	var given struct {
 		Verdict  string `json:"verdict"`
 		Guidance string `json:"guidance"`
 	}
-	if err := json.Unmarshal([]byte(answer), &given); err != nil {
+	if err := llm.ReadJSON(answer, &given); err != nil {
 		return Verdict{}, errors.New("its answer was not a verdict")
 	}
 	guidance := strings.TrimSpace(given.Guidance)

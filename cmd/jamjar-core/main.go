@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/secrets"
 	"github.com/aaronburt/jamjar/internal/server"
 	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/titles"
 	"github.com/aaronburt/jamjar/internal/uploads"
 )
 
@@ -166,14 +168,13 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	jobsContext, stopJobs := context.WithCancel(ctx)
 	jobsStopped := make(chan error, 1)
 	go func() { jobsStopped <- jobs.Run(jobsContext) }()
-	sweeping := make(chan struct{})
-	go func() {
-		defer close(sweeping)
-		files.Run(jobsContext)
-	}()
+	titleKeeper := titles.New(titles.Config{Store: database, Model: models, Live: pages, Logger: logger})
+	var chores sync.WaitGroup
+	chores.Go(func() { files.Run(jobsContext) })
+	chores.Go(func() { titleKeeper.Run(jobsContext) })
 	defer func() {
 		stopJobs()
-		<-sweeping
+		chores.Wait()
 		if jobsErr := <-jobsStopped; jobsErr != nil {
 			err = errors.Join(err, fmt.Errorf("agent loop: %w", jobsErr))
 		}

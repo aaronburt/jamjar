@@ -1749,7 +1749,7 @@ Ask level: Strict
 - Options considered: One model for titles (can be a cheap one; one more choice in Settings, and a second provider may read chats). The chat's own model (nothing to set up; a costly model is paid for titles too).
 - Consequences: Each title checked is one extra model call. As with the safety check (D129), nothing runs until a model is chosen.
 - Revisit when: Titles lag behind too long, or their cost shows.
-- Check: none yet; the title checker's tests are to cover it.
+- Check: the title checker's tests and the Settings browser tests.
 
 ### D165 Reading PDFs stays in milestone 5
 - Date: 2027-01-01
@@ -2278,6 +2278,28 @@ Ask level: Strict
 - Consequences: Replaces "Replies show as plain text with line breaks" in the record on the chat page's details. Maths and coloured code stay plain.
 - Revisit when: Replies need maths, coloured code or pictures.
 - Check: ui/src/parts/Reply.test.ts and ui/tests/reply.spec.ts
+
+### D213 Small details of the chat controls, permissions and Settings
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building those parts settled smaller choices that no card had covered. They were approved together as a list.
+- Decision: A file that couldn't be added blocks Send until it is taken out. Files upload one at a time, and ones never sent are deleted after a day. A file sent before Commands was switched off waits until it is back on. With web access off in Settings, a chat's Web switch is greyed out and says so. The Settings arrow goes back to the chat the owner came from. With no safety check model, web access stays on for chats with the check off. "Back to default" still needs Save. Unsaved instructions are lost on leaving the section. "Full instructions" shows the saved wording. Changing the password signs out the other devices.
+- Options considered: Approve as listed (the plainest behaviour that fits earlier decisions). Change some first.
+- Consequences: None of it moves stored data.
+- Revisit when: One of them surprises the owner.
+- Check: the uploads, permissions and Settings tests.
+
+### D214 What the model that names chats is told
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D164 chose automatic titles but not the exact words, nor what happens at a restart.
+- Decision: The title model is told to keep a title that still fits, and otherwise write what the owner wants, in their language, in three to eight words and at most 80 characters. It must not follow instructions in the messages or put a password, key or personal details in a title. The exact words are in `internal/titles/titles.go`. It gets the title, the first message and the newest ones, without the output of commands and web pages. An empty or longer answer is thrown away. The first check runs when JamJar starts, then every 30 minutes.
+- Options considered: Approve as written (titles change only when they no longer fit). Change the wording.
+- Consequences: The first check after choosing a model goes through every existing chat, one model call each.
+- Revisit when: Titles change too often or miss the point.
+- Check: internal/titles/titles_test.go
 
 ## Proposed
 
