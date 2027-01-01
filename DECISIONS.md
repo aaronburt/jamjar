@@ -972,6 +972,17 @@ Ask level: Strict
 - Revisit when: The fixed ranges clash on a real server, or the helper gains a second address.
 - Check: The stack check, and the link's tests.
 
+### D90 How a command runs in the sandbox
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent's one tool in milestone 1 runs a command in the sandbox as the job's own user (D2). Its name, limits and result form were approved together on one card.
+- Decision: The tool is run_command with one argument, command, described to the model as "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code." The command runs under bash in /jobs/ followed by the job's id, as a fresh shell each time. A job's user is the number 100000 plus the job's id and has no name; its folder is closed to other jobs. A command may run for 120 seconds, then it is stopped and the result says it timed out. When a command ends, everything it started is stopped. Normal and error output come back together, and the helper stops reading at 1 MB and says so. The result is the output, then "exit code N" on its own line when N is not zero, which also marks it failed; empty output reads "(no output)".
+- Options considered: Approve as listed (the simplest rules that keep jobs apart and commands bounded; every number is one edit). Change some (list revised before building).
+- Consequences: Jobs cannot leave anything running between commands. A few programs that look up the user's name complain, because job users are nameless.
+- Revisit when: A job needs a command longer than 120 seconds or a background process, or milestone 5 chooses sandbox software.
+- Check: The helper's tests.
+
 ## Proposed
 
 ## Delegations
