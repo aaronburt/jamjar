@@ -1005,6 +1005,17 @@ Ask level: Strict
 - Revisit when: The project goes public, or the check fails often for reasons that are not JamJar's.
 - Check: none
 
+### D93 The live channel carries saved rows plus live text
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D7 fixes a WebSocket for live updates but not what travels over it. The hard part is a connection that drops mid-reply, such as a phone going to sleep.
+- Decision: Each open page holds one WebSocket at /api/live that carries every job. It sends jobs and messages in the same JSON as the job addresses, plus the text of a reply while it is being written. The core keeps the unfinished text in memory and sends it in one piece on a reconnect, and the page reads the job again after a drop. The channel needs a session, checks the page's address as sign-in does, closes when the session ends, and only sends.
+- Options considered: Saved rows plus live text (one shape for the page, nothing extra stored; pieces seen only on screen are not replayed; easy to change until outsiders use it). Numbered events, stored (nothing missed; many small writes and a second history to keep or migrate). Only a nudge (smallest; replies appear whole, against D72).
+- Consequences: The sandbox link must pass command output on as it arrives. A restart of the core loses unfinished text, and D79 runs that job again.
+- Revisit when: Someone needs to replay exactly how a job unfolded.
+- Check: none yet; the live channel's tests will cover it.
+
 ## Proposed
 
 ## Delegations
