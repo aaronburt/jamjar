@@ -93,12 +93,15 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, Lid, JobListItem, Message, Step, RequestBlock, Banner, EmptyState.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, Lid, JobListItem, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - A lid always has its status word beside it or as its accessible name.
+- A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
+- EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
+- Inside a RequestBlock, the exact call and the job's own reason sit on `jam-shade`, the reason in quotation marks.
 
 ## Icons
 
