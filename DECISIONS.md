@@ -1159,6 +1159,17 @@ Ask level: Strict
 - Revisit when: An icon the page needs is missing, or the bold weight reads too heavy at the sizes used.
 - Check: none yet; a lint rule restricting icon imports to the bold weight is to be considered with the lint tools.
 
+### D109 A job takes the next jam colour in turn
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The chosen look gives every job one of five jam colours so that jobs can be told apart. Nothing said which job gets which, and a job must keep its colour for life. The colour carries no meaning; status is shown by the lid's shape and a word.
+- Decision: When a job is created it takes the next of the five jam colours in the fixed order raspberry, apricot, greengage, blackcurrant, blueberry, and that colour is saved with the job and never changes.
+- Options considered: Next colour in turn (jobs started one after another always differ; one small saved field). Worked out from the job's id (nothing to save; neighbouring jobs can match). The owner picks when starting (colours can carry the owner's meaning; one more choice on every new job, a picker and a saved field). Changing later is easy for new jobs; old jobs keep their colour.
+- Consequences: The job record gains one field holding the colour's name, and the page reads it with the job. With five colours a sixth open job repeats one.
+- Revisit when: The owner wants colours to mean something, or runs enough jobs at once that repeats confuse.
+- Check: none yet; a test that consecutive jobs get different colours belongs with the job code.
+
 ## Proposed
 
 ## Delegations
