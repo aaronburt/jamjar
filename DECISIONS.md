@@ -708,6 +708,17 @@ Ask level: Strict
 - Revisit when: Tool activity needs to be searched or counted across jobs.
 - Check: none yet; the jobs tests will cover it.
 
+### D66 Jobs are numbered by counting
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A job's id appears in its web address and will name its sandbox user and folder (D2). Everything sits behind sign-in, so an id need not be secret. Jammy uses 16 random hexadecimal characters.
+- Decision: A job's id is a counting number: 1, 2, 3 and so on.
+- Options considered: Counting numbers (readable in addresses, logs and folder names; ids would clash if two databases were merged). Random ids, as Jammy (cannot be guessed or clash; unreadable, no order). Time-ordered ids, UUID version 7 (never clash, sort by time; too long for a Linux user name). Changing the form later rewrites every stored job and message and renames sandbox folders.
+- Consequences: A job's sandbox user can be named after its number. Ids show how many jobs exist and cannot be merged across installs.
+- Revisit when: Jobs ever need to move between installs.
+- Check: none yet; the jobs tests will cover it.
+
 ## Proposed
 
 ## Delegations
