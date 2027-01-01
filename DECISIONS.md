@@ -631,6 +631,17 @@ Ask level: Strict
 - Revisit when: JamJar is set up somewhere the page is reachable by others before the owner's first visit.
 - Check: none yet; the sign-in tests will cover it.
 
+### D59 Refuse requests from other websites with Go's built-in check and a same-site cookie
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Once the owner is signed in, a hostile page in the same browser could try to send JamJar commands using the owner's cookie.
+- Decision: Every state-changing request passes Go's built-in cross-origin check (net/http CrossOriginProtection), and the session cookie is one the browser only sends from JamJar's own pages. No tokens in the page.
+- Options considered: Go's built-in check plus same-site cookie, as Jammy (two barriers, no new library; relies on browser headers present since 2023). A hidden token per page (works in very old browsers; more of our own code). Same-site cookie only (least code; one barrier). Switching touches one piece of shared code.
+- Consequences: The page needs no extra code. Very old browsers that send neither header are treated as non-browser callers.
+- Revisit when: A supported browser is found not to send the headers.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
