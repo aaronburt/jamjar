@@ -9,7 +9,7 @@ run_chat_permissions() {
   same "a chat with commands off finishes" done "$(jq --raw-output "$how_it_ended" <<<"$job")"
   same "it opened a web page" true \
     "$(jq '[.messages[] | select(.role == "tool" and (.text | contains("Title: Example Domain")))] | length > 0' <<<"$job")"
-  same "it ran no command" 0 "$(jq '[.messages[].steps[]? | select(.command != "")] | length' <<<"$job")"
+  same "it ran no command" "" "$(jq --raw-output "$commands_run" <<<"$job")"
   file=$(printf 'jam\n' | api POST '/uploads?name=note.txt' --data-binary @- | jq --raw-output '.file.id // .error.message')
   same "it refuses an added file" commands_off \
     "$(jq --null-input --arg file "$file" '{message: "Read this.", files: [$file]}' |
@@ -19,7 +19,7 @@ run_chat_permissions() {
     api POST /jobs --data @- | jq --raw-output '.job.id // .error.message')
   wait_for_job "$id"
   same "a chat with the web off finishes" done "$(jq --raw-output "$how_it_ended" <<<"$job")"
-  same "it made no web call" 0 "$(jq '.checks // [] | length' <<<"$job")"
+  same "it made no web call" "" "$(jq --raw-output "$web_calls" <<<"$job")"
 
   same "commands can be checked, with the owner's own rule" "true $rule" \
     "$(jq --null-input --arg rule "$rule" '{check_commands: true, classifier_strict_about: $rule}' |
