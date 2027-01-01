@@ -20,6 +20,7 @@ const (
 	maxRunningJobs  = 3
 	maxModelCalls   = 50
 	maxOutputTokens = 8192
+	sessionName     = "jamjar-job-%d"
 
 	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, or you need something from the owner, answer in plain text without calling a tool. Say plainly what you did and anything you could not do."
 
@@ -230,7 +231,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) 
 
 		if status == "" {
 			asked := parseToolCalls(reply.ToolCalls)
-			content, err := agentContent(text, asked)
+			content, err := agentContent(text, reply.Thinking, asked)
 			if err != nil {
 				return err
 			}
@@ -267,6 +268,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) 
 func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
 	request := llm.Request{
 		Model:           job.Model,
+		Session:         fmt.Sprintf(sessionName, job.ID),
 		System:          standingInstructions,
 		Messages:        conversation,
 		MaxOutputTokens: maxOutputTokens,

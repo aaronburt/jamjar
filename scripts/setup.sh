@@ -35,6 +35,7 @@ add JAMJAR_SANDBOX_KEY "$key"
 add ANTHROPIC_API_KEY ""
 add OPENAI_API_KEY ""
 add GEMINI_API_KEY ""
+add OPENCODE_API_KEY ""
 
 echo
 echo "Settings are in $(pwd)/$settings. Add a key for at least one model provider, then run: docker compose up --build --detach"

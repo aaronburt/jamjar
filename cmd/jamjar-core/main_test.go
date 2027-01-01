@@ -97,7 +97,7 @@ func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
 	}
 }
 
-func TestRunFailsWhenAModelProviderIsNotOneOfTheAgreedThree(t *testing.T) {
+func TestRunFailsWhenAModelProviderIsNotOneJamJarSupports(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

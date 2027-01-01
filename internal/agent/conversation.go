@@ -26,6 +26,7 @@ type toolCall struct {
 
 type agentMessage struct {
 	Text      string     `json:"text"`
+	Thinking  string     `json:"thinking,omitempty"`
 	ToolCalls []toolCall `json:"tool_calls"`
 }
 
@@ -54,8 +55,8 @@ func parseToolCalls(asked []llm.ToolCall) []toolCall {
 	return calls
 }
 
-func agentContent(text string, calls []toolCall) (string, error) {
-	content, err := json.Marshal(agentMessage{Text: text, ToolCalls: calls})
+func agentContent(text, thinking string, calls []toolCall) (string, error) {
+	content, err := json.Marshal(agentMessage{Text: text, Thinking: thinking, ToolCalls: calls})
 	if err != nil {
 		return "", fmt.Errorf("encode agent message: %w", err)
 	}
@@ -109,7 +110,7 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 			if err := json.Unmarshal([]byte(row.Content), &agent); err != nil {
 				return nil, fmt.Errorf("message %d: %w", row.ID, err)
 			}
-			message := llm.Message{Role: llm.RoleAssistant, Text: agent.Text}
+			message := llm.Message{Role: llm.RoleAssistant, Text: agent.Text, Thinking: agent.Thinking}
 			for _, call := range agent.ToolCalls {
 				message.ToolCalls = append(message.ToolCalls, llm.ToolCall{ID: call.ID, Name: call.Name, Arguments: string(call.Arguments)})
 			}

@@ -34,15 +34,18 @@ JamJar must know the address you reach it at. It starts as `http://localhost:808
 
 ## Models
 
-JamJar reaches Anthropic, OpenAI and Gemini. A provider is on once its key is in `.env`; restart after changing it:
+JamJar reaches Anthropic, OpenAI, Gemini and OpenCode Go. A provider is on once its key is in `.env`; restart after changing it:
 
 ```
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
 GEMINI_API_KEY=
+OPENCODE_API_KEY=
 ```
 
-Jobs run on one default model, named as provider/model and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash`, and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+
+When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
 
 Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
 

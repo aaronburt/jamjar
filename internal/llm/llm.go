@@ -21,6 +21,10 @@ const (
 	RoleTool      = "tool"
 
 	toolTypeFunction = "function"
+
+	openCodeGo        = string(schemas.OpencodeGo)
+	openCodeGoAddress = "https://opencode.ai/inference/go/openai"
+	clientName        = "jamjar"
 )
 
 var (
@@ -31,6 +35,7 @@ var (
 		string(schemas.Anthropic): "ANTHROPIC_API_KEY",
 		string(schemas.OpenAI):    "OPENAI_API_KEY",
 		string(schemas.Gemini):    "GEMINI_API_KEY",
+		openCodeGo:                "OPENCODE_API_KEY",
 	}
 )
 
@@ -48,6 +53,7 @@ type ToolCall struct {
 type Message struct {
 	Role       string
 	Text       string
+	Thinking   string
 	ToolCalls  []ToolCall
 	ToolCallID string
 	IsError    bool
@@ -61,6 +67,7 @@ type Tool struct {
 
 type Request struct {
 	Model           string
+	Session         string
 	System          string
 	Messages        []Message
 	Tools           []Tool
@@ -75,6 +82,7 @@ type Piece struct {
 type End struct {
 	InputTokens  int
 	OutputTokens int
+	Thinking     string
 	ToolCalls    []ToolCall
 	CutOff       bool
 }
@@ -162,7 +170,11 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 
 		streamContext, cancel := context.WithCancel(ctx)
 		defer cancel()
-		stream, failure := c.bifrost.ChatCompletionStreamRequest(schemas.NewBifrostContext(streamContext, schemas.NoDeadline), chatRequest)
+		callContext := schemas.NewBifrostContext(streamContext, schemas.NoDeadline)
+		if request.Session != "" {
+			callContext.SetValue(schemas.BifrostContextKeySessionID, request.Session)
+		}
+		stream, failure := c.bifrost.ChatCompletionStreamRequest(callContext, chatRequest)
 		if failure != nil {
 			yield(Piece{}, providerError(ctx, failure))
 			return
@@ -175,6 +187,7 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 
 		var end End
 		var calls toolCalls
+		var thinking strings.Builder
 		for chunk := range stream {
 			if chunk.BifrostError != nil {
 				yield(Piece{}, providerError(ctx, chunk.BifrostError))
@@ -185,7 +198,8 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 				continue
 			}
 			if response.Usage != nil {
-				end = End{InputTokens: response.Usage.PromptTokens, OutputTokens: response.Usage.CompletionTokens}
+				end.InputTokens = response.Usage.PromptTokens
+				end.OutputTokens = response.Usage.CompletionTokens
 			}
 			for _, choice := range response.Choices {
 				if choice.FinishReason != nil && *choice.FinishReason == string(schemas.BifrostFinishReasonLength) {
@@ -195,6 +209,9 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 					continue
 				}
 				calls.add(choice.Delta.ToolCalls)
+				if choice.Delta.Reasoning != nil {
+					thinking.WriteString(*choice.Delta.Reasoning)
+				}
 				if choice.Delta.Content == nil || *choice.Delta.Content == "" {
 					continue
 				}
@@ -208,6 +225,7 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			return
 		}
 		end.ToolCalls = calls.inOrder()
+		end.Thinking = thinking.String()
 		yield(Piece{End: &end}, nil)
 	}
 }
@@ -264,8 +282,11 @@ func chatRequest(provider, model string, request Request) (*schemas.BifrostChatR
 		}
 		switch message.Role {
 		case RoleAssistant:
-			if len(message.ToolCalls) > 0 {
+			if len(message.ToolCalls) > 0 || message.Thinking != "" {
 				converted.ChatAssistantMessage = &schemas.ChatAssistantMessage{ToolCalls: chatToolCalls(message.ToolCalls)}
+			}
+			if message.Thinking != "" {
+				converted.ChatAssistantMessage.Reasoning = &message.Thinking
 			}
 		case RoleTool:
 			converted.ChatToolMessage = &schemas.ChatToolMessage{ToolCallID: &message.ToolCallID}
@@ -363,6 +384,12 @@ func (a *account) GetConfigForProvider(name schemas.ModelProvider) (*schemas.Pro
 	}
 	network := schemas.DefaultNetworkConfig
 	network.BaseURL = provider.BaseURL
+	if string(name) == openCodeGo {
+		if network.BaseURL == "" {
+			network.BaseURL = openCodeGoAddress
+		}
+		network.ExtraHeaders = map[string]schemas.SecretVar{"User-Agent": *schemas.NewSecretVar(clientName)}
+	}
 	return &schemas.ProviderConfig{
 		NetworkConfig:            network,
 		ConcurrencyAndBufferSize: schemas.DefaultConcurrencyAndBufferSize,

@@ -27,10 +27,11 @@ const testModel = "openai/test-model"
 var noon = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 
 type reply struct {
-	text   string
-	calls  []llm.ToolCall
-	cutOff bool
-	err    error
+	text     string
+	thinking string
+	calls    []llm.ToolCall
+	cutOff   bool
+	err      error
 }
 
 type fakeModel struct {
@@ -56,7 +57,7 @@ func (m *fakeModel) Stream(ctx context.Context, request llm.Request) iter.Seq2[l
 				return
 			}
 		}
-		yield(llm.Piece{End: &llm.End{InputTokens: 100 + call, OutputTokens: call, ToolCalls: answer.calls, CutOff: answer.cutOff}}, nil)
+		yield(llm.Piece{End: &llm.End{InputTokens: 100 + call, OutputTokens: call, ToolCalls: answer.calls, CutOff: answer.cutOff, Thinking: answer.thinking}}, nil)
 	}
 }
 
@@ -789,4 +790,65 @@ func (m *streamingModel) Stream(context.Context, llm.Request) iter.Seq2[llm.Piec
 		}
 		yield(llm.Piece{End: &llm.End{}}, nil)
 	}
+}
+
+func TestAReplysThinkingIsStoredWithItAndSentBackOnEveryLaterCall(t *testing.T) {
+	w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+		switch call {
+		case 1:
+			return reply{text: "Checking.", thinking: "I should list the folder.", calls: []llm.ToolCall{command("c1", "ls")}}
+		case 2:
+			return reply{text: "One file.", thinking: "Only a.txt came back."}
+		default:
+			return reply{text: "Nothing more."}
+		}
+	}, echoTool())
+	w.start()
+	job := w.newJob("What is here?")
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	_, _, _, err := w.store.AddOwnerMessage(context.Background(), job.ID, "Anything else?", noon)
+	require.NoError(t, err)
+	w.runner.Wake()
+	require.Eventually(t, func() bool { return len(w.messages(job.ID)) == 6 }, 5*time.Second, 5*time.Millisecond)
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	messages := w.messages(job.ID)
+	assert.Equal(t, "Checking.", messages[1].Text)
+	assert.JSONEq(t, `{"text":"Checking.","thinking":"I should list the folder.","tool_calls":[{"id":"c1","name":"run_command","arguments":{"command":"ls"}}]}`, messages[1].Content)
+	assert.Equal(t, "One file.", messages[3].Text)
+	assert.JSONEq(t, `{"text":"One file.","thinking":"Only a.txt came back.","tool_calls":[]}`, messages[3].Content)
+	assert.JSONEq(t, `{"text":"Nothing more.","tool_calls":[]}`, messages[5].Content)
+
+	requests := w.model.seen()
+	require.Len(t, requests, 3)
+	assert.Equal(t, "I should list the folder.", requests[1].Messages[1].Thinking)
+	require.Len(t, requests[2].Messages, 5)
+	assert.Equal(t, "I should list the folder.", requests[2].Messages[1].Thinking)
+	assert.Equal(t, "Only a.txt came back.", requests[2].Messages[3].Thinking)
+	assert.Empty(t, requests[2].Messages[0].Thinking)
+}
+
+func TestEveryModelCallOfAJobCarriesThatJobsSessionName(t *testing.T) {
+	w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+		if call%2 == 1 {
+			return reply{calls: []llm.ToolCall{command("c", "ls")}}
+		}
+		return reply{text: "Done."}
+	}, echoTool())
+	w.start()
+
+	first := w.newJob("One")
+	w.waitForStatus(first.ID, store.StatusDone)
+	second := w.newJob("Two")
+	w.waitForStatus(second.ID, store.StatusDone)
+
+	requests := w.model.seen()
+	require.Len(t, requests, 4)
+	assert.Equal(t, "jamjar-job-1", requests[0].Session)
+	assert.Equal(t, "jamjar-job-1", requests[1].Session)
+	assert.Equal(t, "jamjar-job-2", requests[2].Session)
+	assert.Equal(t, "jamjar-job-2", requests[3].Session)
+	assert.EqualValues(t, 1, first.ID)
+	assert.EqualValues(t, 2, second.ID)
 }
