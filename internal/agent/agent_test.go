@@ -668,3 +668,10 @@ func TestAJobRestartedWhileItsStoppedRunWindsDownCanStillBeStopped(t *testing.T)
 		t.Fatal("the second run was not cancelled")
 	}
 }
+
+func TestStoppingWhileStillStartingUpIsNotAnError(t *testing.T) {
+	w := newWorld(t, func(context.Context, int, llm.Request) reply { return reply{text: "unused"} })
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	assert.NoError(t, w.runner.Run(ctx))
+}
