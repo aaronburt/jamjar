@@ -741,6 +741,17 @@ Ask level: Strict
 - Revisit when: The page needs a different answer form, or passkeys change sign-in (D60).
 - Check: the sign-in tests in internal/server
 
+### D69 Small details inside the jobs code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: No detail is to be implied. Seven details in the jobs pull request had not been on a card and were approved as a list.
+- Decision: Answers are wrapped by name: job for a started (201) or stopped (200) job, job with messages when reading one, job with message for an added message (201), and jobs for the list. A message is stored exactly as sent; spaces around it are ignored only for the title and for judging emptiness. An owner message's content_json is an object with one field, text; agent and tool forms come with the agent loop. A job id that is not a positive number answers job_not_found, and a before value that is not a job id answers invalid_request. The database refuses an unknown status or role, and messages are indexed by job. Times are stored to the whole second. The database code can set a job's status directly, for the agent loop.
+- Options considered: Approve as listed (the plainest reading of D64 to D67). Change some first.
+- Consequences: Later addresses copy the named-wrapper answer form. Sub-second ordering of messages relies on their ids, not their times.
+- Revisit when: The agent loop defines the content of agent and tool messages.
+- Check: the jobs tests in internal/store and internal/server
+
 ## Proposed
 
 ## Delegations
