@@ -213,6 +213,17 @@ Ask level: Strict
 - Revisit when: testify stops being maintained, or its upkeep outweighs the shorter tests.
 - Check: none
 
+### D21 One Go module at the repository root
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The repository holds a Go core, a Go sandbox helper and a React page, and every file written fits its layout. Jammy keeps everything in one Go module.
+- Decision: One Go module at the root, laid out as go.mod, cmd/jamjar-core/, cmd/jamjar-sandboxd/, internal/, ui/, docker/ and docker-compose.yml.
+- Options considered: One Go module (one set of commands, shared link code; core and helper share a dependency list; moving most files to undo). A module per program (helper's dependencies separate and tiny; third module for link code, more build setup; moving most files to undo).
+- Consequences: A change to the core-to-sandbox link is checked against both programs at once. The helper's dependencies are not listed separately from the core's.
+- Revisit when: The helper's dependencies need auditing apart from the core's.
+- Check: none
+
 ## Proposed
 
 ## Delegations
