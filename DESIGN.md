@@ -6,7 +6,7 @@ The values behind the names used here (every colour, size and duration) live in 
 
 ## Principles
 
-1. **The chat is the unit.** One chat on screen at a time. Its lid, its colour and its title stay together wherever it appears.
+1. **The chat is the unit.** One chat on screen at a time. Its colour and its title stay together wherever it appears.
 2. **Waiting for you is the loudest thing on the page.** The only solid block of colour is a request that needs the owner's answer. Nothing else competes with it.
 3. **Show the work.** Every step the agent took is listed in plain words, with its output one tap away.
 4. **Never colour alone.** A status is always a shape and a word as well as a colour.
@@ -19,7 +19,7 @@ The values behind the names used here (every colour, size and duration) live in 
 - Text contrast is at least 4.5:1. Control edges, focus rings, icons and lids are at least 3:1 against what they sit on. This holds in both themes.
 - A new colour pair is added to the contrast check before it is used. A pair the check does not know is not allowed.
 - Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence. From `wide:` up, the bubbles in a chat's heading may be 36 pixels and a step's line 32.
-- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it.
+- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The page heading, which is given focus only so that screen readers start there, shows none.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
 - Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block.
 - Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
@@ -76,7 +76,7 @@ Colours are roles. Use the role, never a value.
 - Lids are `size-lid-sm` in the chat list, `size-lid-md` on a phone and `size-lid-lg` in a heading from `wide:` up.
 - Buttons, fields and switches are `rounded-pill`. Blocks use `rounded-sm` to `rounded-xl`.
 - Boundaries are colour fills and 2 px outlines. `shadow-float` is the only shadow and is only for things that float over the page: menus, popovers, dialogs, toasts.
-- There is one breakpoint, `wide:`. Below it the page is one column with a top bar holding the way back to all chats, up to two other chats as lids and the model. From it up the chat list sits beside the conversation.
+- There is one breakpoint, `wide:`. Below it the page is one column with a top bar holding the way back to all chats, lids for up to two other chats that need the owner, and the model. From it up the chat list sits beside the conversation.
 - On a chat's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
 - The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-xs` from `wide:` up, `size-lid-md` with bold `text-ui` below it. It shows the lid and the title, and the status word is for screen readers and on hover.
 - A conversation is at most `max-w-conversation` wide, the Start screen `max-w-start` and every other page `max-w-measure`.
@@ -99,20 +99,23 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ModelName, JobList, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, RadioGroup, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, SafetyCheck, JobList, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label, except the message box, whose label is for screen readers only. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
-- The message box holds one round button. It is Stop while the chat works and the box is empty, otherwise Send.
+- The message box holds one filled round button, which is Stop while the chat works and the box is empty, otherwise Send, and a quiet paperclip. Files to send sit at the top of the box, each with its size or its progress and a cross to take it out. One that could not be added is outlined in `danger` with the reason.
+- The safety check is a shield, struck through when it is off. On a phone it is a switch in the chat's menu, and the struck-through shield shows beside that menu.
+- A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
+- In the chat list only a chat that waits for the owner or has failed shows its lid, at the right in place of the time. Those chats come first, waiting before failed, and a rule divides them from the rest. The two parts are lists named for screen readers.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
-- Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks.
+- Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks. With the safety check off the block is compact: the question, the call with a globe, Deny and Allow.
 
 ## Icons
 

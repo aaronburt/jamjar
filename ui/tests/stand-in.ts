@@ -28,6 +28,7 @@ export interface StandIn {
   verdicts: string[];
   webAnswers: string[];
   webCalls: unknown[];
+  files: { name: string; text: string }[];
   models: { names: string[] | undefined };
   stop: () => Promise<void>;
 }
@@ -37,12 +38,12 @@ export function gate() {
   return { closed, open };
 }
 
-async function bodyOf(request: IncomingMessage): Promise<unknown> {
+async function textOf(request: IncomingMessage): Promise<string> {
   const pieces: Buffer[] = [];
   for await (const piece of request) {
     pieces.push(piece as Buffer);
   }
-  return JSON.parse(Buffer.concat(pieces).toString());
+  return Buffer.concat(pieces).toString();
 }
 
 async function answerAsModel(response: ServerResponse, reply: Reply) {
@@ -150,6 +151,7 @@ export async function startStandIn(): Promise<StandIn> {
   const verdicts: string[] = [];
   const webAnswers: string[] = [];
   const webCalls: unknown[] = [];
+  const files: StandIn["files"] = [];
   const models: StandIn["models"] = { names: ["other", "test-model"] };
   const server = createServer((request, response) => {
     void (async () => {
@@ -169,7 +171,15 @@ export async function startStandIn(): Promise<StandIn> {
         response.writeHead(405).end();
         return;
       }
-      const body = await bodyOf(request);
+      const text = await textOf(request);
+      if (request.url?.startsWith("/files?")) {
+        const name = new URLSearchParams(request.url.split("?")[1]).get("name");
+        files.push({ name: name ?? "", text });
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ name }));
+        return;
+      }
+      const body: unknown = JSON.parse(text);
       if (request.url === "/") {
         answerAsWeb(response, body as WebRequest, webCalls, webAnswers);
         return;
@@ -208,6 +218,7 @@ export async function startStandIn(): Promise<StandIn> {
     verdicts,
     webAnswers,
     webCalls,
+    files,
     models,
     async stop() {
       server.closeAllConnections();

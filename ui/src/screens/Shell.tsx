@@ -2,13 +2,12 @@ import type { ReactNode } from "react";
 import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
 import { JobBar, JobList, Owner, StartLink } from "../parts/JobList";
-import { ModelName } from "../parts/ModelName";
 
 interface ShellProps {
   jobs: Job[];
   currentID?: string;
   at: Screen["name"];
-  model?: string;
+  control?: ReactNode;
   onOlder?: () => Promise<string | undefined>;
   children: ReactNode;
 }
@@ -17,7 +16,7 @@ export function Shell({
   jobs,
   currentID,
   at,
-  model,
+  control,
   onOlder,
   children,
 }: ShellProps) {
@@ -26,7 +25,7 @@ export function Shell({
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
       {at === "jobs" ? null : (
         <JobBar jobs={jobs} currentID={currentID}>
-          {model ? <ModelName model={model} onBar /> : null}
+          {control}
         </JobBar>
       )}
       <nav

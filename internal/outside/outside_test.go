@@ -46,7 +46,7 @@ func newGate(address string, changed fakeSettings) *Gate {
 func TestEveryToolAsksForAReason(t *testing.T) {
 	address, _ := webServer(t)
 
-	tools, err := newGate(address, nil).Tools(context.Background())
+	tools, err := newGate(address, nil).Tools(context.Background(), true)
 
 	require.NoError(t, err)
 	require.Len(t, tools, 1)
@@ -82,10 +82,10 @@ func TestWebAccessNeedsAClassifierAndItsSwitchOn(t *testing.T) {
 		"switched off":  newGate(address, fakeSettings{SwitchSetting: SwitchOff}),
 		"no classifier": New(Config{Address: address, Settings: fakeSettings{}, Logger: quiet}),
 	} {
-		open, err := gate.Open(context.Background())
+		open, err := gate.Open(context.Background(), true)
 		require.NoError(t, err)
 		assert.False(t, open, name)
-		tools, err := gate.Tools(context.Background())
+		tools, err := gate.Tools(context.Background(), true)
 		require.NoError(t, err)
 		assert.Empty(t, tools, name)
 	}
@@ -96,14 +96,14 @@ func TestAWebServerThatIsDownLeavesItsToolsOutUntilItIsBack(t *testing.T) {
 	address, _ := webServer(t)
 	gate := newGate("http://127.0.0.1:1", nil)
 
-	tools, err := gate.Tools(context.Background())
+	tools, err := gate.Tools(context.Background(), true)
 	require.NoError(t, err)
 	assert.Empty(t, tools)
 	_, failed := gate.Call(context.Background(), "web_search", json.RawMessage(`{"words":"rain"}`))
 	assert.True(t, failed)
 
 	gate.address = address
-	tools, err = gate.Tools(context.Background())
+	tools, err = gate.Tools(context.Background(), true)
 	require.NoError(t, err)
 	assert.Len(t, tools, 1)
 }
@@ -118,4 +118,19 @@ func TestTheReasonIsTakenOutOfTheArguments(t *testing.T) {
 		_, _, err := SplitReason(json.RawMessage(bad))
 		assert.Error(t, err, bad)
 	}
+}
+
+func TestAChatWithItsSafetyCheckOffNeedsNoModelForIt(t *testing.T) {
+	settings := fakeSettings{}
+	gate := New(Config{Address: "http://127.0.0.1:1", Settings: settings, Logger: quiet})
+	open, err := gate.Open(context.Background(), false)
+	require.NoError(t, err)
+	assert.True(t, open)
+	open, err = gate.Open(context.Background(), true)
+	require.NoError(t, err)
+	assert.False(t, open)
+	settings[SwitchSetting] = SwitchOff
+	open, err = gate.Open(context.Background(), false)
+	require.NoError(t, err)
+	assert.False(t, open)
 }

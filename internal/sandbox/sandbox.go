@@ -10,6 +10,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +21,7 @@ const (
 	Port           = "8081"
 	CommandTimeout = 120 * time.Second
 	MaxOutput      = 1 << 20
+	MaxFileSize    = 100_000_000
 
 	keyLength         = 64
 	connectTimeout    = 5 * time.Second
@@ -29,6 +32,16 @@ const (
 type Command struct {
 	JobID   int64  `json:"job_id"`
 	Command string `json:"command"`
+}
+
+type File struct {
+	JobID int64
+	Name  string
+	Size  int64
+}
+
+type AddedFile struct {
+	Name string `json:"name"`
 }
 
 type Line struct {
@@ -84,21 +97,52 @@ func (c *Client) Run(ctx context.Context, command Command, output func(text stri
 	if err != nil {
 		return Result{}, fmt.Errorf("address the sandbox: %w", err)
 	}
-	request.Header.Set("Authorization", Authorization(c.key))
 	request.Header.Set("Content-Type", "application/json")
+	answer, err := c.send(request, "command")
+	if err != nil {
+		return Result{}, err
+	}
+	defer answer.Close()
+	return readResult(answer, output)
+}
+
+func (c *Client) AddFile(ctx context.Context, file File, content io.Reader) (string, error) {
+	where := url.Values{"job_id": {strconv.FormatInt(file.JobID, 10)}, "name": {file.Name}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.address+"/files?"+where.Encode(), io.NopCloser(content))
+	if err != nil {
+		return "", fmt.Errorf("address the sandbox: %w", err)
+	}
+	request.ContentLength = file.Size
+	if file.Size == 0 {
+		request.Body = http.NoBody
+	}
+	answer, err := c.send(request, "file")
+	if err != nil {
+		return "", err
+	}
+	defer answer.Close()
+	var added AddedFile
+	if err := json.NewDecoder(answer).Decode(&added); err != nil {
+		return "", fmt.Errorf("the sandbox stopped answering before the file was added: %w", err)
+	}
+	return added.Name, nil
+}
+
+func (c *Client) send(request *http.Request, what string) (io.ReadCloser, error) {
+	request.Header.Set("Authorization", Authorization(c.key))
 	response, err := c.http.Do(request)
 	if err != nil {
-		return Result{}, fmt.Errorf("the sandbox could not be reached: %w", err)
+		return nil, fmt.Errorf("the sandbox could not be reached: %w", err)
+	}
+	if response.StatusCode == http.StatusOK {
+		return response.Body, nil
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		reason, err := io.ReadAll(io.LimitReader(response.Body, maxReasonLength))
-		if err != nil {
-			return Result{}, fmt.Errorf("the sandbox refused the command with status %d: %w", response.StatusCode, err)
-		}
-		return Result{}, fmt.Errorf("the sandbox refused the command: %s", strings.TrimSpace(string(reason)))
+	reason, err := io.ReadAll(io.LimitReader(response.Body, maxReasonLength))
+	if err != nil {
+		return nil, fmt.Errorf("the sandbox refused the %s with status %d: %w", what, response.StatusCode, err)
 	}
-	return readResult(response.Body, output)
+	return nil, fmt.Errorf("the sandbox refused the %s: %s", what, strings.TrimSpace(string(reason)))
 }
 
 func readResult(answer io.Reader, output func(text string)) (Result, error) {

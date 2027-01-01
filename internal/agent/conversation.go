@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -14,6 +15,7 @@ const (
 	maxMessageID = math.MaxInt64
 
 	interruptedResult = "This command was interrupted by a restart. It may or may not have finished."
+	addedFilesLine    = "Files the owner added, in this job's own folder:"
 	unfinishedResult  = "This tool call did not finish. It may or may not have run."
 )
 
@@ -115,7 +117,7 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 			if err := json.Unmarshal([]byte(row.Content), &owner); err != nil {
 				return nil, fmt.Errorf("message %d: %w", row.ID, err)
 			}
-			messages = append(messages, llm.Message{Role: llm.RoleUser, Text: owner.Text})
+			messages = append(messages, llm.Message{Role: llm.RoleUser, Text: withFiles(owner.Text, row.Files)})
 		case store.RoleAgent:
 			var agent agentMessage
 			if err := json.Unmarshal([]byte(row.Content), &agent); err != nil {
@@ -136,6 +138,21 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 		}
 	}
 	return messages, nil
+}
+
+func withFiles(text string, files []store.File) string {
+	if len(files) == 0 {
+		return text
+	}
+	var added strings.Builder
+	if text != "" {
+		added.WriteString(text + "\n\n")
+	}
+	added.WriteString(addedFilesLine)
+	for _, file := range files {
+		added.WriteString(fmt.Sprintf("\n- uploads/%s (%s bytes)", file.Name, withThousands(file.Size)))
+	}
+	return added.String()
 }
 
 func (c storedConversation) unfinishedCalls() (message store.Message, unfinished []toolCall, ownerSpoke bool, err error) {

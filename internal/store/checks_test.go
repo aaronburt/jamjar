@@ -79,7 +79,7 @@ func TestWritingToAJobDeniesItsWaitingCheck(t *testing.T) {
 	askedCheck(t, s, job, "c1")
 	require.NoError(t, s.SetJobStatus(ctx, job.ID, StatusWaiting, noon))
 
-	_, _, _, err := s.AddOwnerMessage(ctx, job.ID, "Never mind the shoes", noon)
+	_, _, _, err := s.AddOwnerMessage(ctx, job.ID, NewMessage{Text: "Never mind the shoes"}, noon)
 
 	require.NoError(t, err)
 	checks, err := s.JobChecks(ctx, job.ID)

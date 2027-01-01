@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   expect,
   expectAccessible,
@@ -8,9 +9,23 @@ import {
 } from "./core";
 import { gate } from "./stand-in";
 
+async function expectCannotEnd(page: Page, isMobile: boolean) {
+  const more = page.getByRole("button", { name: "More for this chat" });
+  if (!isMobile) {
+    await expect(more).toBeHidden();
+    return;
+  }
+  await more.click();
+  await expect(
+    page.getByRole("switch", { name: "Safety check" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark as done" })).toBeHidden();
+  await page.keyboard.press("Escape");
+}
+
 signedInTest(
   "a job past the limit says it is queued, and starts when the limit is raised",
-  async ({ page, standIn }) => {
+  async ({ page, standIn, isMobile }) => {
     const never = gate();
     standIn.replies.push(
       { pieces: ["Busy."], beforeEnd: never.closed },
@@ -37,9 +52,7 @@ signedInTest(
     await expect(main).toContainText(
       "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
     );
-    await expect(
-      page.getByRole("button", { name: "More for this chat" }),
-    ).toBeHidden();
+    await expectCannotEnd(page, isMobile);
     await expectAccessible(page);
 
     await page.request.put("/api/settings", { data: { jobs_at_once: 2 } });
@@ -90,7 +103,7 @@ signedInTest(
 
 signedInTest(
   "a question waits for the owner, and the job can then be marked done",
-  async ({ page, standIn }) => {
+  async ({ page, standIn, isMobile }) => {
     standIn.replies.push(
       {
         pieces: ["I found two folders."],
@@ -122,9 +135,7 @@ signedInTest(
     await expect(
       page.getByRole("region", { name: "Conversation" }),
     ).toBeFocused();
-    await expect(
-      page.getByRole("button", { name: "More for this chat" }),
-    ).toBeHidden();
+    await expectCannotEnd(page, isMobile);
     await page.getByLabel("Add to this chat").fill("The second");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(main).toContainText("Thank you.");
@@ -153,8 +164,9 @@ signedInTest(
   },
 );
 
-signedInTest("older jobs are loaded on request", async ({ page }) => {
+signedInTest("older jobs are loaded on request", async ({ page, standIn }) => {
   for (let number = 1; number <= 51; number++) {
+    standIn.replies.push({ pieces: ["Hello."] });
     await page.request.post("/api/jobs", {
       data: { message: `Job ${number}` },
     });
@@ -167,7 +179,7 @@ signedInTest("older jobs are loaded on request", async ({ page }) => {
   await main.getByRole("button", { name: "Show older chats" }).click();
 
   await expect(main.getByRole("listitem")).toHaveCount(51);
-  await expect(main.getByRole("link", { name: /^Job 1 Failed/ })).toBeFocused();
+  await expect(main.getByRole("link", { name: /^Job 1 Done/ })).toBeFocused();
   await expect(
     main.getByRole("button", { name: "Show older chats" }),
   ).toBeHidden();

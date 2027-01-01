@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createApi } from "./core/api";
 import { browserPasskeys } from "./core/browser-passkeys";
+import { browserUploads } from "./core/browser-uploads";
 import { createDevices, noDevices, type DevicesState } from "./core/devices";
 import { createJobs, emptyJobs, type JobsState } from "./core/jobs";
 import { createLive } from "./core/live";
@@ -25,7 +26,12 @@ const sessionStore = createStore<SessionState>({ known: false });
 const api = createApi((address, init) => fetch(address, init));
 const session = createSession(api, sessionStore, browserPasskeys);
 const jobsStore = createStore<JobsState>(emptyJobs);
-const jobs = createJobs(api, jobsStore, () => void session.check());
+const jobs = createJobs(
+  api,
+  browserUploads,
+  jobsStore,
+  () => void session.check(),
+);
 
 const devicesStore = createStore<DevicesState>(noDevices);
 const devices = createDevices(

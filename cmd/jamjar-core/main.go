@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -22,11 +23,13 @@ import (
 	"github.com/aaronburt/jamjar/internal/secrets"
 	"github.com/aaronburt/jamjar/internal/server"
 	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/uploads"
 )
 
 const (
 	databasePath          = "/data/jamjar.db"
 	sandboxAddress        = "http://jamjar-sandbox:" + sandbox.Port
+	uploadsFolder         = "uploads"
 	webAddress            = "http://jamjar-web-tools:8082"
 	listenAddressVariable = "JAMJAR_LISTEN_ADDRESS"
 	publicURLVariable     = "JAMJAR_PUBLIC_URL"
@@ -111,14 +114,27 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	}
 	gate := outside.New(outside.Config{Address: settings.webAddress, Settings: database, Classifier: outside.NewClassifier(models, database, logger), Logger: logger})
 
+	machine := sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey)
+	files, err := uploads.New(uploads.Config{
+		Folder:  filepath.Join(filepath.Dir(settings.databasePath), uploadsFolder),
+		Store:   database,
+		Sandbox: machine,
+		Logger:  logger,
+		Now:     time.Now,
+	})
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
+
 	pages := live.NewHub(database, logger)
 	defer pages.Close()
 	jobs := agent.New(agent.Config{
 		Store:   database,
 		Model:   models,
 		Outside: gate,
+		Files:   files,
 		Live:    pages,
-		Tools:   []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey)), agent.AskOwnerTool()},
+		Tools:   []agent.Tool{agent.CommandTool(machine), agent.AskOwnerTool()},
 		Logger:  logger,
 		Now:     time.Now,
 	})
@@ -135,6 +151,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		PublicURL: publicURL,
 		Models:    models,
 		Providers: keeper,
+		Files:     files,
 		Jobs:      jobs,
 		Live:      pages,
 		Page:      pageFiles,
@@ -147,8 +164,14 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	jobsContext, stopJobs := context.WithCancel(ctx)
 	jobsStopped := make(chan error, 1)
 	go func() { jobsStopped <- jobs.Run(jobsContext) }()
+	sweeping := make(chan struct{})
+	go func() {
+		defer close(sweeping)
+		files.Run(jobsContext)
+	}()
 	defer func() {
 		stopJobs()
+		<-sweeping
 		if jobsErr := <-jobsStopped; jobsErr != nil {
 			err = errors.Join(err, fmt.Errorf("agent loop: %w", jobsErr))
 		}

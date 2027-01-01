@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import {
   conversation,
   waitingCheck,
+  type ChatChoices,
   type Check,
   type Job,
   type Jobs,
@@ -20,10 +21,10 @@ import { Banner } from "../parts/Banner";
 import { Conversation } from "../parts/Conversation";
 import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
-import { ModelName } from "../parts/ModelName";
 import { Panel, PanelRow } from "../parts/Panel";
 import { MessageBox } from "../parts/MessageBox";
 import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
+import { ChatModel, SafetyCheck, SafetySwitch } from "./ChatControls";
 import { problemWords } from "./StartScreen";
 
 interface JobScreenProps {
@@ -96,6 +97,23 @@ export function JobScreen({
       : undefined;
   const asked = asking ? requestWords(asking).question : pausedQuestion;
 
+  const change = async (choices: ChatChoices) => {
+    const outcome = await jobs.changeChat(job.id, choices);
+    return outcome.ok ? undefined : problemWords(outcome.problem);
+  };
+
+  const switchCheck = async (choices: ChatChoices) => {
+    const words = await change(choices);
+    setEndProblem(
+      words === undefined
+        ? undefined
+        : { headline: "JamJar could not change the safety check.", words },
+    );
+    return words;
+  };
+
+  const canEnd = job.status !== "done" && job.status !== "queued";
+
   const end = async (how: "stop" | "markDone") => {
     setEnding(how);
     const outcome = await jobs[how](job.id);
@@ -141,24 +159,59 @@ export function JobScreen({
             , {statusLine(job.status, job.updated_at, now)}
           </span>
         </h1>
-        <div className="hidden min-w-0 wide:flex">
-          <ModelName model={job.model} />
+        <div className="flex max-w-field min-w-0 items-center gap-2">
+          <div
+            className={`flex-none ${job.safety_check ? "max-wide:hidden" : ""}`}
+          >
+            <SafetyCheck on={job.safety_check} onChange={switchCheck} />
+          </div>
+          <div className="flex min-w-0 max-wide:hidden">
+            <ChatModel
+              jobs={jobs}
+              state={state}
+              model={job.model}
+              onChange={change}
+            />
+          </div>
+          <div className={`flex-none ${canEnd ? "" : "wide:hidden"}`}>
+            <Panel
+              name="More for this chat"
+              width="menu"
+              face={
+                <DotsThreeIcon
+                  weight="bold"
+                  className="size-5"
+                  aria-hidden="true"
+                />
+              }
+            >
+              {(close) => (
+                <>
+                  <div className="px-3 wide:hidden">
+                    <SafetySwitch
+                      on={job.safety_check}
+                      onChange={switchCheck}
+                    />
+                  </div>
+                  {canEnd ? (
+                    <>
+                      <hr className="my-1 border-t-2 border-hairline wide:hidden" />
+                      <PanelRow
+                        icon={CheckIcon}
+                        onPress={() => {
+                          close();
+                          void end("markDone");
+                        }}
+                      >
+                        Mark as done
+                      </PanelRow>
+                    </>
+                  ) : null}
+                </>
+              )}
+            </Panel>
+          </div>
         </div>
-        {job.status === "done" || job.status === "queued" ? null : (
-          <Panel name="More for this chat" icon={DotsThreeIcon}>
-            {(close) => (
-              <PanelRow
-                icon={CheckIcon}
-                onPress={() => {
-                  close();
-                  void end("markDone");
-                }}
-              >
-                Mark as done
-              </PanelRow>
-            )}
-          </Panel>
-        )}
       </header>
       {endProblem || answerProblem || state.connectionLost ? (
         <div className="flex flex-none flex-col items-center px-3 pt-3 wide:px-10">
@@ -244,8 +297,9 @@ export function JobScreen({
                 ? () => void end("stop")
                 : undefined
             }
-            onSend={async (message) => {
-              const outcome = await jobs.reply(job.id, message);
+            uploads={jobs}
+            onSend={async (message, files) => {
+              const outcome = await jobs.reply(job.id, message, files);
               return outcome.ok ? undefined : problemWords(outcome.problem);
             }}
           />

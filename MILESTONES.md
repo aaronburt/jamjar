@@ -94,6 +94,18 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - Track B: page. Owns the sign-in folder under `ui/`.
 - Join: merge A, then B. Run the exit check after each.
 
+## Chat permissions
+- Goal: A chat can be limited, such as a research chat that can use the web but not run code.
+- Depends on: M2. Built before M5 by the owner's choice (D191).
+- Exit check: not agreed yet.
+- Status: Not started
+- Placed by: user
+
+### Work
+- [ ] Web and commands switches on each chat, behind the shield (D184, D185, D186, D189, D190)
+- [ ] A chat that can't run commands browses any topic, checked for leaks, and takes no files (D187, D188)
+- [ ] The safety check menu in Settings: the owner's own instructions, a try-out, and the switch for judging commands (D192 to D197, D199). Settings split into sections comes first (D206, D207, D208).
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
 - Depends on: M1
@@ -106,6 +118,40 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 
 ### Tracks
 - Tracks: one track. A single piece, and the only work in this wave that changes the sandbox image.
+
+## M6 Scheduled wake-ups
+- Goal: A chat wakes at a time the owner approved, does its task with its whole conversation as context, and goes idle until the next time.
+- Depends on: M2, M3. Built after M5 by the owner's choice.
+- Exit check: `scripts/stack-check.sh` passes: a schedule proposed in a chat does nothing until approved, then wakes that chat; a blocked web call is skipped and reported; a schedule tighter than an hour is refused; and a chat past its compact target is summarised and still answers.
+- Status: Not started
+- Placed by: user
+
+### Work
+- [ ] Compacting: past a target set in Settings, starting at 300,000 tokens, the chat's own model summarises the oldest part (D175, D181, D182, D183)
+- [ ] Schedules stored in the database, and a scheduler in the core that wakes the chat, once an hour at most (D172, D178)
+- [ ] The agent proposes a schedule and the owner approves it; the page lists, adds, pauses and deletes schedules (D173)
+- [ ] Scheduled runs skip a web call that would wait for the owner, and say so (D176)
+- [ ] The smaller rules of wake-ups: time zone, missed and overlapping runs, pausing after three failures, marking new results (D180)
+- [ ] A schedules switch on each chat (D185, D189)
+- [ ] A chat history tool that gives a chat its own messages with their times, and today's date in every model call (D201 to D205)
+
+## M7 Memory
+- Goal: What the owner approves once is known in every chat.
+- Depends on: M3. Built after M6 by the owner's choice.
+- Exit check: `scripts/stack-check.sh` passes: a note proposed in one chat is absent from another until approved, present after, and gone once deleted.
+- Status: Not started
+- Placed by: user
+
+### Work
+- [ ] One shared memory in the database, given to the model in every chat (D177)
+- [ ] Notes proposed by the agent wait for the owner's yes while the chat carries on (D174)
+- [ ] A page to read, add, edit and delete notes (D179)
+- [ ] The smaller rules of memory: size limits, where a note came from, what happens when it is full (D179)
+- [ ] A memory switch on each chat (D185, D189)
+
+## Later: closing ways around JamJar's limits
+Asked for, not designed yet, and not given a milestone number. The owner placed it around milestone 8 or 9 on 2027-01-01, and chose to wait because other things worth blocking may turn up. They are added to this list.
+- [ ] Refuse JamJar's own public address in the agent's browser, so that the agent can't open its sign-in page and change its own permissions. Close this before JamJar goes on a public address, and before the browser can click or type. See "Asked for" in DECISIONS.md.
 
 ## Throughout
 - D18 Every change reaches main through a pull request the owner merges.

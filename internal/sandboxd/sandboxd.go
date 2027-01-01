@@ -21,6 +21,8 @@ const (
 	maxRequestBodySize = 1 << 20
 )
 
+var errNotAJob = errors.New("job_id must be a job's id")
+
 type Config struct {
 	Key            string
 	JobsFolder     string
@@ -40,6 +42,7 @@ func New(config Config) http.Handler {
 	h := &helper{config: config, turns: map[int64]chan struct{}{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /commands", h.postCommand)
+	mux.HandleFunc("POST /files", h.postFile)
 	return h.requireKey(mux)
 }
 
@@ -107,13 +110,17 @@ func readCommand(body io.Reader) (sandbox.Command, error) {
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return sandbox.Command{}, errors.New("the request holds more than one command")
 	}
-	if command.JobID < 1 || command.JobID > math.MaxInt32-firstJobUser {
-		return sandbox.Command{}, errors.New("job_id must be a job's id")
+	if !isJob(command.JobID) {
+		return sandbox.Command{}, errNotAJob
 	}
 	if strings.TrimSpace(command.Command) == "" {
 		return sandbox.Command{}, errors.New("command must not be empty")
 	}
 	return command, nil
+}
+
+func isJob(id int64) bool {
+	return id >= 1 && id <= math.MaxInt32-firstJobUser
 }
 
 func (h *helper) takeTurn(ctx context.Context, jobID int64) (endTurn func(), err error) {

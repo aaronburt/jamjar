@@ -1,4 +1,4 @@
-import { ApiError, type Api } from "./api";
+import { ApiError, readAnswer, type Api } from "./api";
 import type { Store } from "./store";
 
 export type JobStatus =
@@ -14,9 +14,19 @@ export interface Job {
   status: JobStatus;
   status_note: string;
   model: string;
+  safety_check: boolean;
   jam: string;
   created_at: string;
   updated_at: string;
+}
+
+export function needsOwner({ status }: Job): boolean {
+  return status === "waiting" || status === "failed";
+}
+
+export function needingOwner(jobs: Job[]): Job[] {
+  const waiting = ({ status }: Job) => Number(status === "waiting");
+  return jobs.filter(needsOwner).toSorted((a, b) => waiting(b) - waiting(a));
 }
 
 export interface Step {
@@ -25,11 +35,19 @@ export interface Step {
   command: string;
 }
 
+export interface AddedFile {
+  id: string;
+  name: string;
+  size: number;
+  added: boolean;
+}
+
 export interface Message {
   id: number;
   role: "owner" | "agent" | "tool";
   text: string;
   created_at: string;
+  files?: AddedFile[];
   steps?: Step[];
   step_id?: string;
   failed?: boolean;
@@ -43,7 +61,7 @@ export interface Check {
   tool: string;
   call: string;
   reason: string;
-  verdict: "allowed" | "refused" | "unclear";
+  verdict: "allowed" | "refused" | "unclear" | "unchecked";
   note: string;
   waiting: boolean;
   answer: "" | "allowed" | "denied";
@@ -119,12 +137,29 @@ export type JobProblem =
   | "invalid_request"
   | "job_already_ended"
   | "check_not_waiting"
+  | "file_too_large"
+  | "file_not_found"
   | "failed"
   | "unreachable";
 
 export type JobOutcome = { ok: true } | { ok: false; problem: JobProblem };
 export type StartOutcome =
   { ok: true; id: string } | { ok: false; problem: JobProblem };
+
+export type UploadOutcome =
+  { ok: true; file: AddedFile } | { ok: false; problem: JobProblem };
+
+export type Uploader = (
+  address: string,
+  file: File,
+  onProgress: (sent: number) => void,
+  signal: AbortSignal,
+) => Promise<Response>;
+
+export interface ChatChoices {
+  model?: string;
+  safety_check?: boolean;
+}
 
 export interface Jobs {
   load(): Promise<void>;
@@ -133,8 +168,19 @@ export interface Jobs {
   leave(): void;
   hear(event: LiveEvent): void;
   connection(lost: boolean): void;
-  start(message: string): Promise<StartOutcome>;
-  reply(id: string, message: string): Promise<JobOutcome>;
+  start(
+    message: string,
+    files: string[],
+    choices: ChatChoices,
+  ): Promise<StartOutcome>;
+  reply(id: string, message: string, files: string[]): Promise<JobOutcome>;
+  changeChat(id: string, choices: ChatChoices): Promise<JobOutcome>;
+  upload(
+    file: File,
+    onProgress: (sent: number) => void,
+    signal: AbortSignal,
+  ): Promise<UploadOutcome>;
+  removeUpload(id: string): Promise<JobOutcome>;
   stop(id: string): Promise<JobOutcome>;
   markDone(id: string): Promise<JobOutcome>;
   answer(
@@ -168,12 +214,16 @@ function problemOf(error: unknown): JobProblem {
   if (!(error instanceof ApiError)) {
     return "unreachable";
   }
+  if (error.status === 413) {
+    return "file_too_large";
+  }
   switch (error.code) {
     case "no_default_model":
     case "provider_not_configured":
     case "invalid_request":
     case "job_already_ended":
     case "check_not_waiting":
+    case "file_not_found":
       return error.code;
   }
   return "failed";
@@ -200,6 +250,7 @@ async function unlessItFails<Answer>(
 
 export function createJobs(
   api: Api,
+  uploader: Uploader,
   store: Store<JobsState>,
   onSignedOut: () => void,
 ): Jobs {
@@ -210,11 +261,11 @@ export function createJobs(
   const change = (part: Partial<JobsState>) =>
     store.set({ ...store.get(), ...part });
 
-  const call = async <Answer>(
-    ...request: Parameters<Api["call"]>
+  const signedIn = async <Answer>(
+    ask: () => Promise<Answer>,
   ): Promise<Answer> => {
     try {
-      return await api.call<Answer>(...request);
+      return await ask();
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_signed_in") {
         onSignedOut();
@@ -222,6 +273,9 @@ export function createJobs(
       throw error;
     }
   };
+
+  const call = <Answer>(...request: Parameters<Api["call"]>) =>
+    signedIn(() => api.call<Answer>(...request));
 
   const reading = async (read: () => Promise<void>) => {
     readings++;
@@ -252,12 +306,16 @@ export function createJobs(
   };
 
   const readPage = async (before?: string) => {
-    const page = await call<{ jobs: Job[]; more: boolean }>(
+    const page = await call<{ jobs: Job[]; more: boolean; needs_you?: Job[] }>(
       "GET",
       before === undefined ? "/api/jobs" : `/api/jobs?before=${before}`,
     );
     const last = page.jobs.at(-1)?.id;
-    return { jobs: page.jobs, next: page.more ? last : undefined, last };
+    return {
+      jobs: [...page.jobs, ...(page.needs_you ?? [])],
+      next: page.more ? last : undefined,
+      last,
+    };
   };
 
   const readBack = async () => {
@@ -271,14 +329,14 @@ export function createJobs(
     return { jobs, next: page.next };
   };
 
-  const changeJob = (...request: [address: string, body?: unknown]) =>
+  const changeJob = (...request: Parameters<Api["call"]>) =>
     reading(async () => {
-      const { job } = await call<{ job: Job }>("POST", ...request);
+      const { job } = await call<{ job: Job }>(...request);
       keepJob(heardWhileReading.get(job.id) ?? job);
     });
 
   const end = (id: string, how: "stop" | "done") =>
-    attempt(() => changeJob(`/api/jobs/${id}/${how}`));
+    attempt(() => changeJob("POST", `/api/jobs/${id}/${how}`));
 
   const changeProvider = (
     method: "PUT" | "DELETE",
@@ -416,10 +474,12 @@ export function createJobs(
       }
     },
     connection: (connectionLost) => change({ connectionLost }),
-    async start(message) {
+    async start(message, files, choices) {
       try {
         const { job } = await call<{ job: Job }>("POST", "/api/jobs", {
           message,
+          files,
+          ...choices,
         });
         if (!store.get().jobs.some((each) => each.id === job.id)) {
           keepJob(job);
@@ -429,15 +489,38 @@ export function createJobs(
         return { ok: false, problem: problemOf(error) };
       }
     },
-    reply: (id, message) =>
+    reply: (id, message, files) =>
       attempt(async () => {
-        await call("POST", `/api/jobs/${id}/messages`, { message });
+        await call("POST", `/api/jobs/${id}/messages`, { message, files });
       }),
+    changeChat: (id, choices) =>
+      attempt(() => changeJob("PUT", `/api/jobs/${id}`, choices)),
+    async upload(file, onProgress, signal) {
+      try {
+        const answer = await signedIn(async () =>
+          readAnswer<{ file: AddedFile }>(
+            await uploader(
+              `/api/uploads?name=${encodeURIComponent(file.name)}`,
+              file,
+              onProgress,
+              signal,
+            ),
+          ),
+        );
+        return { ok: true, file: answer.file };
+      } catch (error) {
+        return { ok: false, problem: problemOf(error) };
+      }
+    },
+    removeUpload: (id) =>
+      attempt(() => call<void>("DELETE", `/api/uploads/${id}`)),
     stop: (id) => end(id, "stop"),
     markDone: (id) => end(id, "done"),
     answer: (check, jobID, answer) =>
       attempt(() =>
-        changeJob(`/api/jobs/${jobID}/checks/${check.id}`, { answer }),
+        changeJob("POST", `/api/jobs/${jobID}/checks/${check.id}`, {
+          answer,
+        }),
       ),
     saveSettings: (settings) =>
       attempt(async () => {
@@ -485,7 +568,7 @@ export interface AgentPart {
 }
 
 export type Turn =
-  | { key: number; who: "owner"; text: string }
+  | { key: number; who: "owner"; text: string; files: AddedFile[] }
   | {
       key: number | "writing";
       who: "agent";
@@ -537,7 +620,12 @@ export function conversation(
         if (turns.at(-1)?.who !== "owner") {
           askedAt = at;
         }
-        turns.push({ key: message.id, who: "owner", text: message.text });
+        turns.push({
+          key: message.id,
+          who: "owner",
+          text: message.text,
+          files: message.files ?? [],
+        });
         break;
       case "agent": {
         const steps = (message.steps ?? []).map((step): ShownStep => ({

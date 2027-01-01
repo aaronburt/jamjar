@@ -14,7 +14,7 @@ import (
 )
 
 func (w *world) ownerSays(ctx context.Context, jobID int64, text string) {
-	_, _, _, err := w.store.AddOwnerMessage(ctx, jobID, text, noon)
+	_, _, _, err := w.store.AddOwnerMessage(ctx, jobID, store.NewMessage{Text: text}, noon)
 	assert.NoError(w.t, err)
 	w.runner.Wake()
 }

@@ -25,6 +25,7 @@ const (
 
 	pausedNote = "Paused after %d model calls. Reply to continue."
 	cutOffNote = "The model's reply was cut off at 8,192 tokens."
+	fileNote   = "%s could not be added to this chat: %s"
 	faultNote  = "JamJar hit an unexpected fault while running this chat."
 	askingNote = "Waiting for you to allow or deny a web call."
 )
@@ -34,6 +35,7 @@ var retryWaits = []time.Duration{2 * time.Second, 8 * time.Second, 30 * time.Sec
 type Store interface {
 	RequeueRunningJobs(ctx context.Context, at time.Time) (int64, error)
 	ClaimQueuedJob(ctx context.Context, at time.Time) (store.Job, bool, error)
+	FindJob(ctx context.Context, id int64) (store.Job, bool, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddAgentMessage(ctx context.Context, jobID int64, text, content string, inputTokens, outputTokens int, at time.Time) (store.Message, error)
 	AddToolMessage(ctx context.Context, jobID int64, text, content string, at time.Time) (store.Message, error)
@@ -51,10 +53,14 @@ type Model interface {
 }
 
 type Outside interface {
-	Open(ctx context.Context) (bool, error)
-	Tools(ctx context.Context) ([]outside.Tool, error)
+	Open(ctx context.Context, checked bool) (bool, error)
+	Tools(ctx context.Context, checked bool) ([]outside.Tool, error)
 	Check(ctx context.Context, question outside.Question) outside.Verdict
 	Call(ctx context.Context, tool string, arguments json.RawMessage) (output string, failed bool)
+}
+
+type Files interface {
+	Deliver(ctx context.Context, jobID int64, file store.File) error
 }
 
 type Config struct {
@@ -62,6 +68,7 @@ type Config struct {
 	Model   Model
 	Tools   []Tool
 	Outside Outside
+	Files   Files
 	Live    *live.Hub
 	Logger  *slog.Logger
 	Now     func() time.Time
@@ -73,6 +80,7 @@ type Runner struct {
 	model  Model
 	tools  []Tool
 	gate   Outside
+	files  Files
 	live   *live.Hub
 	logger *slog.Logger
 	now    func() time.Time
@@ -93,6 +101,7 @@ func New(config Config) *Runner {
 		model:   config.Model,
 		tools:   config.Tools,
 		gate:    config.Outside,
+		files:   config.Files,
 		live:    config.Live,
 		logger:  config.Logger,
 		now:     config.Now,
@@ -232,7 +241,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) 
 			if calls >= pauseAfter {
 				stopped, err = r.pause(ctx, job.ID, calls)
 			} else {
-				stopped, err = r.step(ctx, job, progress)
+				stopped, err = r.step(ctx, job.ID, progress)
 				calls++
 			}
 			if ctx.Err() != nil {
@@ -280,10 +289,68 @@ func (r *Runner) pause(ctx context.Context, jobID int64, calls int) (stop, error
 	return stop{status: store.StatusWaiting, note: fmt.Sprintf(pausedNote, calls), seen: lastMessageID(rows)}, nil
 }
 
-func (r *Runner) step(ctx context.Context, job store.Job, progress *live.Run) (stop, error) {
+func (r *Runner) deliverFiles(ctx context.Context, jobID int64) (note string, err error) {
+	rows, err := r.store.JobMessages(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	delivered := map[int64]bool{}
+	for _, row := range rows {
+		for _, file := range row.Files {
+			if file.Delivered {
+				continue
+			}
+			if err := r.files.Deliver(ctx, jobID, file); err != nil {
+				r.logger.Error("an added file could not be delivered", "job", jobID, "file", file.ID, "error", err)
+				note = fmt.Sprintf(fileNote, file.Name, err)
+				break
+			}
+			delivered[row.ID] = true
+		}
+		if note != "" {
+			break
+		}
+	}
+	if len(delivered) == 0 {
+		return note, nil
+	}
+	if rows, err = r.store.JobMessages(ctx, jobID); err != nil {
+		return "", err
+	}
+	for _, row := range rows {
+		if delivered[row.ID] {
+			r.live.MessageSaved(row)
+		}
+	}
+	return note, nil
+}
+
+func (r *Runner) findJob(ctx context.Context, jobID int64) (store.Job, error) {
+	job, found, err := r.store.FindJob(ctx, jobID)
+	if err != nil {
+		return store.Job{}, err
+	}
+	if !found {
+		return store.Job{}, store.ErrJobNotRunning
+	}
+	return job, nil
+}
+
+func (r *Runner) step(ctx context.Context, jobID int64, progress *live.Run) (stop, error) {
+	note, err := r.deliverFiles(ctx, jobID)
+	if err != nil {
+		return stop{}, err
+	}
+	job, err := r.findJob(ctx, jobID)
+	if err != nil {
+		return stop{}, err
+	}
 	rows, err := r.store.JobMessages(ctx, job.ID)
 	if err != nil {
 		return stop{}, err
+	}
+	if note != "" {
+		return stop{status: store.StatusFailed, note: note, seen: lastMessageID(rows)}, nil
 	}
 	conversation, err := toConversation(rows)
 	if err != nil {
@@ -334,7 +401,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 	for _, tool := range r.tools {
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}
-	webTools, err := r.webTools(ctx)
+	webTools, err := r.webTools(ctx, job.SafetyCheck)
 	if err != nil {
 		return "", nil, err
 	}

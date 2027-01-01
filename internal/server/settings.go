@@ -88,13 +88,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if chosen.model == nil {
 			continue
 		}
-		provider, _, ok := llm.SplitModel(*chosen.model)
-		if !ok {
-			s.writeError(w, r, http.StatusBadRequest, "invalid_request", chosen.setting+" must be named provider/model.")
-			return
-		}
-		if !slices.Contains(s.models.Providers(), provider) {
-			s.writeError(w, r, http.StatusBadRequest, "provider_not_configured", providerOff)
+		if !s.modelIsUsable(w, r, chosen.setting, *chosen.model) {
 			return
 		}
 		changes[chosen.setting] = *chosen.model
@@ -146,4 +140,17 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		s.jobs.Wake()
 	}
 	s.writeSettings(w, r)
+}
+
+func (s *server) modelIsUsable(w http.ResponseWriter, r *http.Request, field, name string) bool {
+	provider, _, ok := llm.SplitModel(name)
+	if !ok {
+		s.writeError(w, r, http.StatusBadRequest, "invalid_request", field+" must be named provider/model.")
+		return false
+	}
+	if !slices.Contains(s.models.Providers(), provider) {
+		s.writeError(w, r, http.StatusBadRequest, "provider_not_configured", providerOff)
+		return false
+	}
+	return true
 }
