@@ -752,6 +752,17 @@ Ask level: Strict
 - Revisit when: The agent loop defines the content of agent and tool messages.
 - Check: the jobs tests in internal/store and internal/server
 
+### D70 Anthropic, OpenAI and Gemini are the first model providers
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Bifrost (D8) can reach about forty providers in its core release 1.22.0 (Apache 2.0, read 2027-01-01). Each one switched on needs a key line in the settings file (D24) and a test of ours. Jammy lists keys for Anthropic, OpenAI, Gemini and OpenCode.
+- Decision: The first version supports Anthropic, OpenAI and Gemini. Each works once its key is in the settings file.
+- Options considered: Anthropic, OpenAI and Gemini (the three main model families; three to test). Those three plus OpenRouter and Ollama (one key for many models, and local models with no bill; Ollama needs an address setting and a route from the core). One provider only (smallest; problems that need a second provider surface later). Adding a provider later is one settings line and one test.
+- Consequences: The model layer is proven against three providers from the start. Each provider bills the owner for what jobs use; no prices were checked.
+- Revisit when: The owner wants a provider outside these three, such as local models.
+- Check: none yet; the model access tests will cover it.
+
 ## Proposed
 
 ## Delegations
