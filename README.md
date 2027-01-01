@@ -83,6 +83,16 @@ The agent has one tool, `run_command`. Each command runs in the sandbox containe
 
 All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. Job folders have no size limit of their own.
 
+## Web access
+
+Three containers are ready for web access, but jobs cannot use them yet: the check on every web call is still being built.
+
+- `jamjar-web` is JamJar's own MCP server with two tools, `web_search` and `read_page`. Only the core can reach it.
+- `jamjar-browser` is Chrome without a window. It has no internet connection of its own: everything a page loads goes through a guard in `jamjar-web`, which refuses any address that is not on the public internet. Each page opens in a fresh session.
+- `jamjar-searxng` is [SearXNG](https://docs.searxng.org), which passes searches on to public search engines. Those engines see the search words and your server's address. SearXNG is licensed under the AGPL and runs unchanged.
+
+A page has 30 seconds to load, and one page opens at a time. PDFs, downloads and pages behind a sign-in cannot be read.
+
 ## Test
 
 ```sh
@@ -91,6 +101,8 @@ go vet ./...
 go test -race -count=1 ./...
 go test -race -count=1 -exec sudo ./internal/sandboxd
 ```
+
+Page reading is tested in a real browser when `JAMJAR_CHROMIUM` names a Chromium program, and skipped otherwise.
 
 The last line runs the sandbox helper's tests as root, because they switch between job users; without root they are skipped.
 

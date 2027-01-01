@@ -54,6 +54,7 @@ services:
         aliases:
           - jamjar-front
       jamjar_sandbox: {}
+      jamjar_web: {}
     volumes:
       - jamjar_data:/data
 
@@ -90,6 +91,72 @@ services:
     volumes:
       - jamjar_jobs:/jobs
 
+  jamjar-web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    container_name: jamjar-web
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    networks:
+      jamjar_web:
+        aliases:
+          - jamjar-web-tools
+      jamjar_browser:
+        aliases:
+          - jamjar-web-guard
+      jamjar_search: {}
+
+  jamjar-browser:
+    image: chromedp/headless-shell:160.0.8195.45@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0
+    container_name: jamjar-browser
+    restart: unless-stopped
+    init: true
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    shm_size: 256m
+    tmpfs:
+      - /tmp:size=256m,mode=1777,nosuid,nodev
+    environment:
+      HOME: /tmp
+    networks:
+      jamjar_browser: {}
+
+  jamjar-searxng:
+    image: searxng/searxng:2026.12.29-66aa12c6f@sha256:98cd9865379b7e9140baffe5f2f6682a707ace5360c1f8dc4b47ae94f3790fa8
+    container_name: jamjar-searxng
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /var/cache/searxng:size=64m,mode=1777,noexec,nosuid,nodev
+    environment:
+      SEARXNG_SECRET: ${JAMJAR_SEARXNG_SECRET:?run ./scripts/setup.sh first}
+    networks:
+      jamjar_search: {}
+    volumes:
+      - ./docker/searxng:/etc/searxng:ro
+
 networks:
   jamjar_front:
     name: jamjar_front
@@ -106,6 +173,30 @@ networks:
     ipam:
       config:
         - subnet: 172.29.0.0/24
+  jamjar_web:
+    name: jamjar_web
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 172.29.1.0/24
+  jamjar_browser:
+    name: jamjar_browser
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 172.29.2.0/24
+  jamjar_search:
+    name: jamjar_search
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.1.0/24
 
 volumes:
   jamjar_data:
