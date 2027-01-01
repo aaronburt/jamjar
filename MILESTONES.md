@@ -1,12 +1,13 @@
 # Milestones
 
-Source: DECISIONS.md, D1 to D57
+Source: DECISIONS.md, D1 to D62
 Status: Draft, not confirmed
 
 ## Order
 - Wave 1: M1
 - Wave 2: M2, M3, M4, M5
 - Joins: M2 and M3 meet in the agent loop and the settings screen. Merge M2 first, then M3, and run both exit checks. M4 and M5 touch neither.
+- Shared files in wave 2: M2, M3 and M4 each add screens, M2, M3 and M5 each add to the stack check, and M2, M3 and M4 each add numbered SQL files. M1 gives every screen its own folder and arranges the stack check so each milestone adds its checks in a file of its own. Numbered SQL file names are handed out when a milestone starts.
 
 A milestone can start once every milestone it depends on is done. Milestones in the same wave do not depend on each other.
 
@@ -19,7 +20,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 
 ### Work
 - [ ] Setup command that writes the .env settings file with fresh keys and the public address (D49, D24, D55) [blocked: the form of the setup command]
-- [ ] Sign-in on the server: the owner's password, session records, the guess counter and a guard on every address except health (D1, D6, D10, D29, D33, D56)
+- [ ] Sign-in on the server: the first visitor sets the owner's password, 24-hour session records, the guess counter, the cross-site check and a guard on every address except health and sign-in (D1, D6, D10, D29, D33, D56, D58, D59, D61, D62)
 - [ ] Page shell built into the server program, with a password screen and the page checks on GitHub (D4, D12, D45) [blocked: the page's build, test and lint tools]
 - [ ] Live channel: a WebSocket from the core to the page, behind sign-in, with origin checks (D7, D38) [blocked: the shape of live messages]
 - [ ] Sandbox container: Ubuntu image with the helper listening on a private network with no internet, a user and folder per job, locked down (D2, D9, D15, D16, D22, D42, D50) [blocked: the sandbox's limits and the rights the helper keeps]
@@ -31,7 +32,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - [ ] End-to-end check added to the stack check (D45, D53) [blocked: how the check reaches a model on GitHub]
 
 ### Tracks
-- First, alone: merge the skeleton (pull request 2). Then the setup command, the sandbox service and private network in `docker-compose.yml`, and the agreed contracts: the core-to-helper message format, the job and sign-in addresses, and the shape of live messages. Each track is given its numbered SQL file names here so they cannot collide.
+- First, alone: merge the skeleton (pull request 2). Then the setup command, the sandbox service and private network in `docker-compose.yml`, and the agreed contracts: the core-to-helper message format, the job addresses beside the sign-in ones of D62, and the shape of live messages. Each track is given its numbered SQL file names here so they cannot collide. The page gets one folder per screen and the stack check one file per milestone, so wave 2 shares neither.
 - Track A: the core. Sign-in, jobs, model access and the agent loop, in that order. Owns `cmd/jamjar-core/` and the core's packages under `internal/`.
 - Track B: the sandbox. Image, helper and job users. Owns `cmd/jamjar-sandboxd/`, the sandbox's file under `docker/` and the helper's package under `internal/`.
 - Track C: the page. Shell, password screen, job screen and the live channel's page side. Owns `ui/`.
@@ -76,16 +77,17 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 ## M4 Sign-in in full
 - Goal: The owner signs in with a passkey and ends another device's session from the page.
 - Depends on: M1
-- Exit check: `go test -race -count=1 ./...` passes a passkey registration and sign-in against a software authenticator, and ends a second session whose next request is then refused; the page tests cover both screens.
+- Exit check: `go test -race -count=1 ./...` and the page checks pass, and a browser test registers a passkey in a real browser, signs in with it, and ends a second session whose next request is then refused.
 - Status: Not started
+- Placed by: user
 
 ### Work
-- [ ] Passkey registration and sign-in on the server with go-webauthn, tied to the public address (D10, D39, D55)
-- [ ] Passkey and signed-in devices screens in the page (D10, D29)
+- [ ] Passkey registration and sign-in: the server addresses with go-webauthn and the page's screens, built together and tried in a real browser (D10, D39, D55, D60) [blocked: whether a passkey alone signs the owner in, and the tool that drives a real browser in checks]
+- [ ] Signed-in devices screen in the page, with a way to end each one (D29, D61)
 - [ ] Notes in the README on putting a proxy or VPN in front, which passkeys away from localhost need (D28)
 
 ### Tracks
-- First, alone: the passkey and device addresses.
+- First, alone: the passkey and device addresses, in the form of D57 and D62.
 - Track A: server. Owns the sign-in package under `internal/`.
 - Track B: page. Owns the sign-in folder under `ui/`.
 - Join: merge A, then B. Run the exit check after each.
@@ -95,6 +97,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: it runs one command per tool on the agreed list inside the sandbox as a job's user, and each answers.
 - Status: Not started
+- Placed by: user
 
 ### Work
 - [ ] The everyday set baked into the sandbox image, with no compilers (D43, D16, D42) [blocked: the exact package list]
@@ -124,7 +127,7 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 - D17 The repository aaronburt/jamjar.
 
 ## Waiting on you
-- The picks for every milestone: this plan is a draft until they are confirmed.
+- D60 says passkeys are built in the piece that adds the page, and the page shell is in M1. Passkeys sit in M4, after the page exists. Confirm that reading, or move them into M1.
 - Pull requests 1 (the record, D18 onward) and 2 (the skeleton) are open and unmerged.
 - Gap: the form of the setup command (D49). Blocks the setup command in M1.
 - Gap: the page's build, test and lint tools. Blocks the page shell in M1.
@@ -134,4 +137,5 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 - Gap: which model provider and model come first, and where the job's model is named. Blocks model access in M1.
 - Gap: how the end-to-end check reaches a model on GitHub. Blocks the end-to-end check in M1.
 - Gap: which MCP servers ship first. Blocks the first built-in MCP server in M2.
+- Gap: whether a passkey alone signs the owner in (D60), and the tool that drives a real browser in checks. Blocks passkeys in M4.
 - Gap: the exact sandbox package list (D43). Blocks M5.
