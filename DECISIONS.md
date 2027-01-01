@@ -1500,6 +1500,17 @@ Ask level: Strict
 - Revisit when: The owner needs to choose a model per job.
 - Check: ui/tests/model.spec.ts.
 
+### D140 Small details inside the model picker
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D139 left open where the lists come from, what is left out, and what happens when there is no list.
+- Decision: Only providers with a key or address in the settings file are offered, and a lone one is already chosen. Models are fetched live when a provider is chosen and nothing is stored. The page asks the core, so keys never reach it. Models are listed A to Z under the provider's own names, without those the provider marks as unable to chat or use tools. If a list fails or doesn't exist, the page says so and the owner types the name; an unlisted name can always be typed. In Settings nothing changes until a model is picked, then it saves at once; the first start keeps its save button. The classifier's model stays in the settings file.
+- Options considered: Approve as listed (keys stay in the core; never stuck without a list). Change some.
+- Consequences: Most lists don't say which models can use tools, so a listed model may still fail. Fireworks and BytePlus have no list.
+- Revisit when: Waiting for a list becomes a nuisance.
+- Check: internal/llm/models_test.go, internal/server/providers_test.go and ui/tests/model.spec.ts.
+
 ## Proposed
 
 ## Delegations
