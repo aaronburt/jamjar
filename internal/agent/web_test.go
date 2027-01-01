@@ -349,3 +349,24 @@ func TestSwitchingWebAccessOffAlsoStopsACallTheOwnerThenAllows(t *testing.T) {
 	assert.Empty(t, gate.called())
 	assert.Equal(t, []string{webOffResult}, w.results(job.ID))
 }
+
+func TestCallNumbersUsedAgainInALaterReplyKeepTheirOwnResults(t *testing.T) {
+	gate := &fakeGate{verdicts: []outside.Verdict{unclear}}
+	w := newWebWorld(t, gate, turn(command("call_0", "ls")), turn(search("call_0", "rain")))
+	w.start()
+
+	job := w.newJob("What is the weather?")
+	w.waitForStatus(job.ID, store.StatusWaiting)
+	w.answer(job, store.AnswerAllowed)
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Equal(t, []string{"ran ls", "found it"}, w.results(job.ID))
+	var told []string
+	requests := w.model.seen()
+	for _, message := range requests[len(requests)-1].Messages {
+		if message.Role == llm.RoleTool {
+			told = append(told, message.Text)
+		}
+	}
+	assert.Equal(t, []string{"ran ls", "found it"}, told)
+}

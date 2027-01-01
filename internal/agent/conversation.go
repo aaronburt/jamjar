@@ -72,14 +72,23 @@ func toolContent(call toolCall, output string, failed bool) (string, error) {
 	return string(content), nil
 }
 
+type callKey struct {
+	messageID int64
+	callID    string
+}
+
 type storedConversation struct {
 	rows    []store.Message
-	results map[string]toolMessage
+	results map[callKey]toolMessage
 }
 
 func readConversation(rows []store.Message) (storedConversation, error) {
-	conversation := storedConversation{rows: rows, results: map[string]toolMessage{}}
+	conversation := storedConversation{rows: rows, results: map[callKey]toolMessage{}}
+	var askedBy int64
 	for _, row := range rows {
+		if row.Role == store.RoleAgent {
+			askedBy = row.ID
+		}
 		if row.Role != store.RoleTool {
 			continue
 		}
@@ -87,7 +96,7 @@ func readConversation(rows []store.Message) (storedConversation, error) {
 		if err := json.Unmarshal([]byte(row.Content), &result); err != nil {
 			return storedConversation{}, fmt.Errorf("message %d: %w", row.ID, err)
 		}
-		conversation.results[result.ToolCallID] = result
+		conversation.results[callKey{askedBy, result.ToolCallID}] = result
 	}
 	return conversation, nil
 }
@@ -117,7 +126,7 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 			}
 			messages = append(messages, message)
 			for _, call := range agent.ToolCalls {
-				result, finished := stored.results[call.ID]
+				result, finished := stored.results[callKey{row.ID, call.ID}]
 				if !finished {
 					result = toolMessage{Output: unfinishedResult, IsError: true}
 				}
@@ -139,7 +148,7 @@ func (c storedConversation) unfinishedCalls() (message store.Message, unfinished
 				return store.Message{}, nil, false, fmt.Errorf("message %d: %w", row.ID, err)
 			}
 			for _, call := range agent.ToolCalls {
-				if _, finished := c.results[call.ID]; !finished {
+				if _, finished := c.results[callKey{row.ID, call.ID}]; !finished {
 					unfinished = append(unfinished, call)
 				}
 			}
