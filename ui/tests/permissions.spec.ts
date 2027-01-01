@@ -16,6 +16,11 @@ const can = (page: Page, what: string) =>
 const flip = (page: Page, name: string) =>
   page.getByRole("switch", { name }).press("Space");
 
+const remove = (file: string) => ({
+  pieces: [],
+  steps: [{ command: `rm ${file}`, description: "Tidy up" }],
+});
+
 signedInTest(
   "a chat started without commands is not given them and takes no files",
   async ({ page, standIn, complaints }) => {
@@ -82,10 +87,6 @@ signedInTest(
   async ({ page, standIn }) => {
     await page.request.put("/api/settings", { data: { check_commands: true } });
     const refuse = '{"verdict":"refuse","guidance":"Keep the originals."}';
-    const remove = (file: string) => ({
-      pieces: [],
-      steps: [{ command: `rm ${file}`, description: "Tidy up" }],
-    });
     standIn.replies.push(remove("one"), remove("two"));
     standIn.verdicts.push(refuse, refuse);
     await page.goto(await startChat(page, "Rename my photos"));
