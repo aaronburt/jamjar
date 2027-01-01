@@ -1,123 +1,240 @@
-import { CheckIcon, MinusIcon, XIcon } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
-import type { ShownStep, Turn } from "../core/jobs";
-import { verdictLine } from "../core/words";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  CheckIcon,
+  GlobeIcon,
+  MinusIcon,
+  ShieldCheckIcon,
+  ShieldSlashIcon,
+  UserIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import { useState } from "react";
+import type { AgentPart, Check, ShownStep, Turn } from "../core/jobs";
+import { countWords, foldedWords, verdictLine } from "../core/words";
 import { Spinner } from "./Spinner";
 
-const marks: Record<ShownStep["state"], { word: string; icon: ReactNode }> = {
-  done: {
-    word: "Done:",
-    icon: (
-      <CheckIcon
-        weight="bold"
-        className="size-5 text-ink-muted"
-        aria-hidden="true"
-      />
-    ),
-  },
-  failed: {
-    word: "Failed:",
-    icon: (
-      <XIcon weight="bold" className="size-5 text-danger" aria-hidden="true" />
-    ),
-  },
-  skipped: {
-    word: "Not run:",
-    icon: (
-      <MinusIcon
-        weight="bold"
-        className="size-5 text-ink-muted"
-        aria-hidden="true"
-      />
-    ),
-  },
-  working: { word: "Working:", icon: <Spinner /> },
-  waiting: {
-    word: "Waiting for you:",
-    icon: (
-      <MinusIcon
-        weight="bold"
-        className="size-5 text-ink-muted"
-        aria-hidden="true"
-      />
-    ),
-  },
-  next: {
-    word: "Next:",
-    icon: (
-      <MinusIcon
-        weight="bold"
-        className="size-5 text-ink-muted"
-        aria-hidden="true"
-      />
-    ),
-  },
-  unfinished: {
-    word: "Did not finish:",
-    icon: (
-      <MinusIcon
-        weight="bold"
-        className="size-5 text-ink-muted"
-        aria-hidden="true"
-      />
-    ),
-  },
+type AgentTurn = Extract<Turn, { who: "agent" }>;
+
+const words: Record<ShownStep["state"], string> = {
+  done: "Done:",
+  failed: "Failed:",
+  skipped: "Not run:",
+  working: "Working:",
+  waiting: "Waiting for you:",
+  next: "Next:",
+  unfinished: "Did not finish:",
 };
 
-function outputSummary(output: string | undefined, web: boolean): string {
-  if (output === undefined) {
-    return web ? "The call" : "Command";
+function StateMark({ state }: { state: ShownStep["state"] }) {
+  switch (state) {
+    case "working":
+      return <Spinner />;
+    case "done":
+      return (
+        <CheckIcon
+          weight="bold"
+          className="size-5 flex-none"
+          aria-hidden="true"
+        />
+      );
+    case "failed":
+      return (
+        <XIcon
+          weight="bold"
+          className="size-5 flex-none text-danger"
+          aria-hidden="true"
+        />
+      );
   }
-  const lines = output.replace(/\n$/, "").split("\n").length;
-  return `Output, ${lines} ${lines === 1 ? "line" : "lines"}`;
+  return (
+    <MinusIcon weight="bold" className="size-5 flex-none" aria-hidden="true" />
+  );
 }
 
-function StepLine({ step }: { step: ShownStep }) {
-  const { word, icon } = marks[step.state];
-  const spoken = step.state === "done" || step.state === "working";
-  const name = step.description.trim() || step.command;
-  const verdict = step.check && verdictLine(step.check);
+function WebMark({ check }: { check: Check }) {
+  const verdict = verdictLine(check);
+  const Decider =
+    check.answer !== ""
+      ? UserIcon
+      : check.verdict === "allowed"
+        ? ShieldCheckIcon
+        : ShieldSlashIcon;
+  const name = `Web call.${verdict ? ` ${verdict}` : ""}`;
   return (
-    <li className="flex gap-3">
-      <span className="mt-1 flex-none">{icon}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span
-          className={`wrap-anywhere ${step.state === "skipped" ? "text-ink-muted" : ""}`}
-        >
-          <strong className={spoken ? "sr-only" : "font-bold"}>{word}</strong>{" "}
-          {name}
+    <span title={name} className="flex flex-none items-center gap-1">
+      <GlobeIcon weight="bold" className="size-5" aria-hidden="true" />
+      {verdict ? (
+        <Decider weight="bold" className="size-5" aria-hidden="true" />
+      ) : null}
+      <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+
+function Caret({ open }: { open: boolean }) {
+  const Drawing = open ? CaretDownIcon : CaretRightIcon;
+  return (
+    <Drawing weight="bold" className="size-4 flex-none" aria-hidden="true" />
+  );
+}
+
+const line =
+  "flex min-h-control cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-left text-small text-ink-muted hover:bg-surface-hover wide:min-h-8";
+
+function StepLine({ step, early }: { step: ShownStep; early: boolean }) {
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? step.state === "working";
+  const plain = step.state === "done" || step.state === "working";
+  const name = step.description.trim() || step.command;
+  return (
+    <li className={early ? "max-wide:hidden" : ""}>
+      <button
+        type="button"
+        aria-expanded={open}
+        className={`${line} w-full ${step.state === "working" ? "font-semibold text-ink" : ""}`}
+        onClick={() => setChosen(!open)}
+      >
+        <StateMark state={step.state} />
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <span className={plain ? "sr-only" : "font-bold"}>
+            {words[step.state]}
+          </span>{" "}
+          {name}{" "}
         </span>
-        {verdict ? (
-          <span className="text-small text-ink-muted">{verdict}</span>
-        ) : null}
-        <details>
-          <summary className="inline-flex min-h-control cursor-pointer items-center rounded-sm text-small text-ink-muted underline underline-offset-4">
-            {outputSummary(step.output, step.check !== undefined)}
-          </summary>
-          <section
-            tabIndex={0}
-            aria-label={`Command and output: ${name}`}
-            className="mt-2 overflow-x-auto rounded-md bg-surface px-5 py-4"
-          >
-            <pre className="font-mono text-output text-ink">
-              <span className="text-ink-muted">
-                {step.check ? `${step.command}\n` : `$ ${step.command}\n`}
-              </span>
-              {step.output}
-            </pre>
-          </section>
-        </details>
-      </div>
+        {step.check ? <WebMark check={step.check} /> : null}
+        <Caret open={open} />
+      </button>
+      {open ? (
+        <section
+          tabIndex={0}
+          aria-label={`Command and output: ${name}`}
+          className="mx-2 mt-1 mb-2 overflow-x-auto rounded-sm bg-surface px-4 py-3 wide:ml-8"
+        >
+          <pre className="font-mono text-output text-ink">
+            <span className="text-ink-muted">
+              {step.check ? `${step.command}\n` : `$ ${step.command}\n`}
+            </span>
+            {step.output}
+          </pre>
+        </section>
+      ) : null}
     </li>
   );
 }
 
-export function Conversation({ turns }: { turns: Turn[] }) {
+function Parts({
+  parts,
+  early = [],
+}: {
+  parts: AgentPart[];
+  early?: ShownStep[];
+}) {
+  return parts.map((part) => (
+    <div key={part.key} className="flex flex-col gap-2">
+      {part.text ? (
+        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
+          {part.text}
+        </p>
+      ) : null}
+      {part.steps.length > 0 ? (
+        <ul aria-label="Steps" className="-mx-2 flex flex-col">
+          {part.steps.map((step, place) => (
+            <StepLine
+              key={`${place}-${step.id}`}
+              step={step}
+              early={early.includes(step)}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  ));
+}
+
+function Folded({ took, parts }: { took: number; parts: AgentPart[] }) {
+  const [open, setOpen] = useState(false);
+  const steps = parts.flatMap((part) => part.steps);
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        className={`${line} -ml-2 self-start font-semibold`}
+        onClick={() => setOpen(!open)}
+      >
+        <Caret open={open} />
+        {foldedWords(took, steps)}
+      </button>
+      {open ? (
+        <div className="ml-1 flex flex-col gap-2 border-l-2 border-hairline pl-5">
+          <Parts parts={parts} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const shownOnPhone = 4;
+
+function AtWork({ parts }: { parts: AgentPart[] }) {
+  const [all, setAll] = useState(false);
+  const steps = parts.flatMap((part) => part.steps);
+  const early = steps.slice(0, -shownOnPhone);
+  return (
+    <>
+      {early.length > 0 ? (
+        <button
+          type="button"
+          aria-expanded={all}
+          className={`${line} -ml-2 self-start font-semibold wide:hidden`}
+          onClick={() => setAll(!all)}
+        >
+          <Caret open={all} />
+          {countWords(early.length)}
+        </button>
+      ) : null}
+      <Parts parts={parts} early={all ? [] : early} />
+    </>
+  );
+}
+
+function AgentSaid({ turn, folds }: { turn: AgentTurn; folds: boolean }) {
+  const { parts, took } = turn;
+  const lastAtWork = parts.findLastIndex((part) => part.steps.length > 0);
+  if (!folds || took === undefined || lastAtWork < 0) {
+    return took === undefined ? (
+      <AtWork parts={parts} />
+    ) : (
+      <Parts parts={parts} />
+    );
+  }
+  const answer = parts.slice(lastAtWork + 1);
+  const lastWords = parts[lastAtWork]?.text;
+  return (
+    <>
+      <Folded took={took} parts={parts.slice(0, lastAtWork + 1)} />
+      {answer.length === 0 && lastWords ? (
+        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
+          {lastWords}
+        </p>
+      ) : null}
+      <Parts parts={answer} />
+    </>
+  );
+}
+
+interface ConversationProps {
+  turns: Turn[];
+  folds: boolean;
+}
+
+export function Conversation({ turns, folds }: ConversationProps) {
   return turns.map((turn) =>
     turn.who === "owner" ? (
       <article
         key={turn.key}
-        className="max-w-bubble self-end rounded-lg bg-jam-tint px-5 py-4 text-body wrap-anywhere whitespace-pre-wrap text-ink"
+        className="max-w-bubble self-end rounded-lg bg-jam-tint px-5 py-3 text-body wrap-anywhere whitespace-pre-wrap text-ink"
       >
         <h2 className="sr-only">You said</h2>
         {turn.text}
@@ -125,27 +242,12 @@ export function Conversation({ turns }: { turns: Turn[] }) {
     ) : (
       <article
         key={turn.key}
-        className="flex w-full flex-col gap-4 text-body text-ink"
+        className="flex w-full flex-col gap-2 text-body text-ink"
       >
         <h2 className="sr-only">
           {turn.writing === undefined ? "JamJar said" : "JamJar is writing"}
         </h2>
-        {turn.parts.map((part) => (
-          <div key={part.key} className="flex flex-col gap-4">
-            {part.text ? (
-              <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
-                {part.text}
-              </p>
-            ) : null}
-            {part.steps.length > 0 ? (
-              <ul aria-label="Steps" className="flex flex-col gap-4 text-ui">
-                {part.steps.map((step, place) => (
-                  <StepLine key={`${place}-${step.id}`} step={step} />
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ))}
+        <AgentSaid turn={turn} folds={folds} />
         {turn.writing === undefined ? null : (
           <p className="max-w-prose wrap-anywhere whitespace-pre-wrap">
             {turn.writing}

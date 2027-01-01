@@ -19,6 +19,9 @@
   --text-body--line-height: 1.5;
   --text-output: 1rem;
   --text-output--line-height: 1.6;
+  --text-title-xs: 1.25rem;
+  --text-title-xs--line-height: 1.25;
+  --text-title-xs--font-weight: 700;
   --text-title-sm: 1.625rem;
   --text-title-sm--line-height: 1.15;
   --text-title-sm--font-weight: 700;
@@ -46,18 +49,22 @@
   --spacing-16: 4rem;
   --spacing-target: 1.5rem;
   --spacing-control: 2.75rem;
+  --spacing-control-sm: 2.25rem;
   --spacing-control-lg: 3.5rem;
-  --spacing-lid-sm: 1.875rem;
-  --spacing-lid-md: 3rem;
-  --spacing-lid-lg: 4.5rem;
+  --spacing-lid-sm: 1.625rem;
+  --spacing-lid-md: 1.75rem;
+  --spacing-lid-lg: 2rem;
   --spacing-lid-xl: 7rem;
 
   --container-number: 7rem;
   --container-field: 26rem;
-  --container-sidebar: 21.75rem;
-  --container-bubble: 35rem;
-  --container-prose: 38.75rem;
+  --container-sidebar: 18rem;
+  --container-entry: 35rem;
+  --container-bubble: 40rem;
+  --container-prose: 43.75rem;
   --container-measure: 47.5rem;
+  --container-start: 50rem;
+  --container-conversation: 65rem;
 
   --radius-sm: 0.5rem;
   --radius-md: 1rem;

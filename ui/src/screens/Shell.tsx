@@ -1,54 +1,57 @@
 import type { ReactNode } from "react";
 import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
-import { JobBar, JobList, settingsLink } from "../parts/JobList";
-import { Link } from "../parts/Link";
+import { JobBar, JobList, Owner, StartLink } from "../parts/JobList";
+import { ModelName } from "../parts/ModelName";
 
 interface ShellProps {
   jobs: Job[];
   currentID?: string;
   at: Screen["name"];
+  model?: string;
   onOlder?: () => Promise<string | undefined>;
   children: ReactNode;
 }
 
-export const startLink =
-  "flex min-h-control flex-none items-center justify-center rounded-pill border-2 border-ink px-5 text-ui font-bold text-ink no-underline hover:bg-surface-hover";
-
-export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
+export function Shell({
+  jobs,
+  currentID,
+  at,
+  model,
+  onOlder,
+  children,
+}: ShellProps) {
   const atSettings = at === "settings" || at === "devices";
   return (
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
-      <JobBar
-        jobs={jobs}
-        currentID={currentID}
-        showSettings={at !== "job"}
-        atSettings={atSettings}
-      />
+      {at === "jobs" ? null : (
+        <JobBar jobs={jobs} currentID={currentID}>
+          {model ? <ModelName model={model} onBar /> : null}
+        </JobBar>
+      )}
       <nav
         aria-label="Chats"
-        className="relative hidden w-full max-w-sidebar flex-none flex-col gap-5 overflow-y-auto bg-surface px-5 py-6 wide:flex"
+        className="hidden w-full max-w-sidebar flex-none flex-col bg-surface wide:flex"
       >
-        <div className="flex items-center justify-between gap-3 px-3">
-          <span className="font-display text-title-sm">JamJar</span>
-          <Link
-            to="/settings"
-            current={atSettings}
-            className={`${settingsLink} ${atSettings ? "font-bold" : ""}`}
-          >
-            Settings
-          </Link>
+        <Wordmark />
+        <div className="flex flex-none items-center justify-between py-2 pr-2 pl-5">
+          <h2 className="text-small font-bold text-ink-muted">Chats</h2>
+          <StartLink current={at === "start"} />
         </div>
-        <Link
-          to="/"
-          current={at === "start"}
-          className={`${startLink} ${at === "start" ? "bg-page" : ""}`}
-        >
-          Start a chat
-        </Link>
-        <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+          <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
+        </div>
+        <Owner atSettings={atSettings} />
       </nav>
       {children}
+    </div>
+  );
+}
+
+export function Wordmark() {
+  return (
+    <div className="flex h-16 flex-none items-center border-b-2 border-hairline px-5 font-display text-title-sm">
+      JamJar
     </div>
   );
 }

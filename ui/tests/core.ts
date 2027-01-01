@@ -135,6 +135,12 @@ export async function startChat(page: Page, message: string): Promise<string> {
   return `/chats/${job.id}`;
 }
 
+export async function openSteps(page: Page) {
+  await page
+    .getByRole("button", { name: /\d steps?/, expanded: false })
+    .click();
+}
+
 export async function expectAccessible(
   page: Page,
   { searching = false }: { searching?: boolean } = {},

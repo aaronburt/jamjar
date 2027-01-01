@@ -1,11 +1,43 @@
-import { useRef, useState } from "react";
-import type { Job } from "../core/jobs";
-import { statusLine, statusWord, isEnded } from "../core/words";
+import {
+  CaretLeftIcon,
+  GearSixIcon,
+  PlusIcon,
+  UserIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import { useRef, useState, type ReactNode } from "react";
+import type { Job, JobStatus } from "../core/jobs";
+import { statusLine, statusWord, timeBeside } from "../core/words";
 import { Button } from "./Button";
 import { FieldError } from "./Field";
 import { Lid } from "./Lid";
 import { Link } from "./Link";
 import { useNow } from "./useNow";
+
+interface IconLinkProps {
+  to: string;
+  name: string;
+  icon: Icon;
+  current?: boolean;
+}
+
+export function IconLink({
+  to,
+  name,
+  icon: Drawing,
+  current = false,
+}: IconLinkProps) {
+  return (
+    <Link
+      to={to}
+      name={name}
+      current={current}
+      className={`inline-flex size-control flex-none items-center justify-center rounded-md text-ink no-underline hover:bg-surface-hover ${current ? "bg-page" : ""}`}
+    >
+      <Drawing weight="bold" className="size-5" aria-hidden="true" />
+    </Link>
+  );
+}
 
 interface JobListProps {
   jobs: Job[];
@@ -40,28 +72,31 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   return (
     <div className="flex flex-col gap-3">
       <ul ref={list} className="flex flex-col gap-1">
-        {jobs.map((job) => (
-          <li key={job.id}>
-            <Link
-              to={`/chats/${job.id}`}
-              jam={job.jam}
-              current={job.id === currentID}
-              className={`flex items-center gap-3 rounded-xl p-2 pr-5 text-ink no-underline hover:bg-surface-hover ${job.id === currentID ? "bg-page" : ""}`}
-            >
-              <Lid status={job.status} size="medium" />
-              <span className="flex min-w-0 flex-col">
+        {jobs.map((job) => {
+          const current = job.id === currentID;
+          return (
+            <li key={job.id}>
+              <Link
+                to={`/chats/${job.id}`}
+                jam={job.jam}
+                current={current}
+                hover={`${job.title}, ${statusLine(job.status, job.updated_at, now)}`}
+                className={`flex h-12 items-center gap-3 rounded-md px-2 text-small text-ink no-underline -outline-offset-2 wide:h-control ${current ? "bg-page" : "hover:bg-surface-hover"}`}
+              >
+                <Lid status={job.status} size="small" />
                 <span
-                  className={`text-ui wrap-anywhere ${job.id === currentID ? "font-bold" : "font-semibold"}`}
+                  className={`min-w-0 flex-1 truncate ${current || job.status === "waiting" ? "font-bold" : ""}`}
                 >
                   {job.title}
                 </span>
-                <span className="text-small text-ink-muted">
-                  {statusLine(job.status, job.updated_at, now)}
+                <span className="sr-only">{statusWord(job.status)}</span>
+                <span className="flex-none text-ink-muted tabular-nums">
+                  {timeBeside(job.status, job.updated_at, now)}
                 </span>
-              </span>
-            </Link>
-          </li>
-        ))}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {onOlder ? (
         <Button
@@ -78,66 +113,83 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   );
 }
 
-export const settingsLink =
-  "inline-flex min-h-control flex-none items-center rounded-sm text-ui underline underline-offset-4";
+export function Owner({ atSettings }: { atSettings: boolean }) {
+  return (
+    <div className="flex flex-none items-center gap-3 border-t-2 border-hairline py-2 pr-2 pl-4">
+      <span className="flex size-8 flex-none items-center justify-center rounded-pill bg-ink text-on-ink">
+        <UserIcon weight="bold" className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 text-small font-bold">You</span>
+      <IconLink
+        to="/settings"
+        name="Settings"
+        icon={GearSixIcon}
+        current={atSettings}
+      />
+    </div>
+  );
+}
+
+export function StartLink({ current = false }: { current?: boolean }) {
+  return (
+    <IconLink to="/" name="Start a chat" icon={PlusIcon} current={current} />
+  );
+}
+
+const urgency: Partial<Record<JobStatus, number>> = {
+  waiting: 0,
+  running: 1,
+  queued: 2,
+};
+const lidsInBar = 2;
 
 interface JobBarProps {
   jobs: Job[];
   currentID?: string;
-  showSettings: boolean;
-  atSettings: boolean;
+  children?: ReactNode;
 }
 
-export function JobBar({
-  jobs,
-  currentID,
-  showSettings,
-  atSettings,
-}: JobBarProps) {
-  const active = jobs.filter(
-    (job) => !isEnded(job.status) && job.id !== currentID,
-  );
+export function JobBar({ jobs, currentID, children }: JobBarProps) {
+  const active = jobs
+    .filter((job) => job.status in urgency && job.id !== currentID)
+    .toSorted((a, b) => (urgency[a.status] ?? 0) - (urgency[b.status] ?? 0));
+  const more = active.length - lidsInBar;
   return (
-    <nav
-      aria-label="Chats"
-      className="flex flex-none items-center justify-between gap-3 bg-surface px-5 py-2 wide:hidden"
-    >
-      <Link
-        to="/chats"
-        className="inline-flex min-h-control flex-none items-center rounded-sm text-ui font-semibold no-underline"
-      >
-        All chats
-      </Link>
-      {active.length > 0 ? (
-        <ul
-          aria-label="Other chats in progress"
-          className="flex overflow-x-auto"
-        >
-          {active.map((job) => (
-            <li key={job.id}>
-              <Link
-                to={`/chats/${job.id}`}
-                jam={job.jam}
-                className="inline-flex size-control items-center justify-center rounded-pill"
-              >
-                <Lid status={job.status} size="small" />
-                <span className="sr-only">
-                  {job.title}, {statusWord(job.status)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {showSettings ? (
-        <Link
-          to="/settings"
-          current={atSettings}
-          className={`${settingsLink} ${atSettings ? "font-bold" : ""}`}
-        >
-          Settings
-        </Link>
-      ) : null}
-    </nav>
+    <div className="flex flex-none items-center gap-1 bg-surface py-1 pr-2 pl-1 wide:hidden">
+      <nav aria-label="Chats" className="flex flex-none items-center">
+        <IconLink to="/chats" name="All chats" icon={CaretLeftIcon} />
+        {active.length > 0 ? (
+          <ul
+            aria-label="Other chats in progress"
+            className="flex items-center"
+          >
+            {active.slice(0, lidsInBar).map((job) => (
+              <li key={job.id}>
+                <Link
+                  to={`/chats/${job.id}`}
+                  jam={job.jam}
+                  name={`${job.title}, ${statusWord(job.status)}`}
+                  className="inline-flex size-control items-center justify-center rounded-pill"
+                >
+                  <Lid status={job.status} size="medium" />
+                </Link>
+              </li>
+            ))}
+            {more > 0 ? (
+              <li>
+                <Link
+                  to="/chats"
+                  name={`${more} more in progress`}
+                  className="inline-flex size-control items-center justify-center rounded-sm text-small font-semibold text-ink no-underline"
+                >
+                  +{more}
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+      </nav>
+      <div className="flex min-w-0 flex-1 justify-end">{children}</div>
+    </div>
   );
 }

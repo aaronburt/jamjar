@@ -1,6 +1,6 @@
 interface SwitchProps {
   label: string;
-  hint: string;
+  hint?: string;
   on: boolean;
   unavailable?: boolean;
   onChange: (on: boolean) => void;
@@ -17,7 +17,9 @@ export function Switch({
     <label className="relative flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-ui text-ink has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50">
       <span className="flex min-w-0 flex-col">
         <span className="font-semibold">{label}</span>
-        <span className="text-small text-ink-muted">{hint}</span>
+        {hint ? (
+          <span className="text-small text-ink-muted">{hint}</span>
+        ) : null}
       </span>
       <input
         type="checkbox"

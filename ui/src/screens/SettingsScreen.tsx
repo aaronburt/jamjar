@@ -130,6 +130,11 @@ export function SettingsScreen({
           hint="The chat waits for your reply, then carries on with a fresh count."
           onSave={(pause_after) => saveInPlace({ pause_after })}
         />
+        <Switch
+          label="Fold steps away when a chat finishes"
+          on={settings.fold_steps}
+          onChange={(on) => void save({ fold_steps: on })}
+        />
       </Section>
       <Section title="Outside access">
         <ModelPicker

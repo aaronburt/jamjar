@@ -4,6 +4,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
+import { ModelName } from "../parts/ModelName";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderForm } from "./Providers";
 import { Page } from "./Shell";
@@ -34,13 +35,13 @@ interface StartScreenProps {
   onStarted: (id: string) => void;
 }
 
-function webAccess(settings: Settings): string {
+function webMissing(settings: Settings): string | undefined {
   if (settings.classifier_model === "") {
-    return "It cannot use the web, because the safety check has no model.";
+    return "JamJar cannot use the web, because the safety check has no model.";
   }
   return settings.web_access
-    ? "It can search the web and read pages, and each time the safety check looks first."
-    : "It cannot use the web, because you switched that off.";
+    ? undefined
+    : "JamJar cannot use the web, because you switched that off.";
 }
 
 export function StartScreen({
@@ -52,6 +53,49 @@ export function StartScreen({
   const { settings } = state;
   const model = settings?.default_model;
   const hasProvider = state.providers.some((each) => each.state === "on");
+  if (settings && model) {
+    const missing = webMissing(settings);
+    return (
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto px-3 py-6 wide:px-10 wide:pt-3">
+        <div className="hidden w-full flex-none justify-end wide:flex">
+          <ModelName model={model} />
+        </div>
+        <div className="flex-1 max-wide:hidden" />
+        <div className="flex w-full max-w-start flex-col gap-4">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-display text-title-md wide:text-title-lg"
+          >
+            What should JamJar do?
+          </h1>
+          <MessageBox
+            tall
+            label="Say what you want done"
+            prompt="Say what you want done"
+            action="Start this chat"
+            onSend={async (message) => {
+              const outcome = await jobs.start(message);
+              if (!outcome.ok) {
+                return problemWords(outcome.problem);
+              }
+              onStarted(outcome.id);
+              return undefined;
+            }}
+          />
+          {missing ? (
+            <p className="max-w-prose text-small text-ink-muted">
+              {missing}{" "}
+              <Link to="/settings" className={textLink}>
+                Change this in Settings
+              </Link>
+            </p>
+          ) : null}
+        </div>
+        <div className="flex-2" />
+      </main>
+    );
+  }
   return (
     <Page>
       <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
@@ -99,31 +143,6 @@ export function StartScreen({
                 default_model: chosen,
               });
               return outcome.ok ? undefined : problemWords(outcome.problem);
-            }}
-          />
-        </>
-      ) : null}
-      {settings && model ? (
-        <>
-          <p className="max-w-prose text-body text-ink-muted">
-            Say what you want done. JamJar works in its own sandbox.{" "}
-            {webAccess(settings)}{" "}
-            <Link to="/settings" className={textLink}>
-              Change this in Settings
-            </Link>
-          </p>
-          <MessageBox
-            tall
-            label="What should JamJar do?"
-            action="Start this chat"
-            hint={`Runs on ${model}, the default model.`}
-            onSend={async (message) => {
-              const outcome = await jobs.start(message);
-              if (!outcome.ok) {
-                return problemWords(outcome.problem);
-              }
-              onStarted(outcome.id);
-              return undefined;
             }}
           />
         </>

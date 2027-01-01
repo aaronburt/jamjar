@@ -1,4 +1,10 @@
-import type { Check, Job, JobStatus } from "./jobs";
+import {
+  isEnded,
+  type Check,
+  type Job,
+  type JobStatus,
+  type ShownStep,
+} from "./jobs";
 
 const words: Record<JobStatus, string> = {
   queued: "Queued",
@@ -8,10 +14,6 @@ const words: Record<JobStatus, string> = {
   failed: "Failed",
   stopped: "Stopped",
 };
-
-export function isEnded(status: JobStatus): boolean {
-  return status === "done" || status === "failed" || status === "stopped";
-}
 
 export const pausedQuestion = "Keep going with this chat?";
 
@@ -48,6 +50,52 @@ export function statusLine(
   return ended.toDateString() === now.toDateString()
     ? `${word} at ${clockTime(ended)}`
     : `${word} on ${dayOf(ended, now)}`;
+}
+
+export function timeBeside(
+  status: JobStatus,
+  updatedAt: string,
+  now: Date,
+): string | undefined {
+  const moment = new Date(updatedAt);
+  if (status === "running") {
+    const minutes = Math.floor((now.getTime() - moment.getTime()) / 60_000);
+    return minutes < 1 ? undefined : durationWords(minutes * 60_000);
+  }
+  if (!isEnded(status)) {
+    return undefined;
+  }
+  return moment.toDateString() === now.toDateString()
+    ? clockTime(moment)
+    : moment.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+export function durationWords(milliseconds: number): string {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000));
+  if (seconds < 60) {
+    return `${seconds} sec`;
+  }
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours} hr` : `${hours} hr ${minutes % 60} min`;
+}
+
+export function countWords(count: number): string {
+  return count === 1 ? "1 step" : `${count} steps`;
+}
+
+export function foldedWords(took: number, steps: ShownStep[]): string {
+  const failed = steps.filter((step) => step.state === "failed").length;
+  return [
+    durationWords(took),
+    countWords(steps.length),
+    failed > 0 ? `${failed} failed` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function clockTime(moment: Date): string {

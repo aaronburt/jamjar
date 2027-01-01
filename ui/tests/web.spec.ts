@@ -3,6 +3,7 @@ import {
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
+  openSteps,
   signedInTest,
   startChat,
 } from "./core";
@@ -55,10 +56,11 @@ signedInTest(
 
     await expect(page.getByRole("article").last()).toContainText("Hats it is.");
     await expect(request).toBeHidden();
-    await expect(page.getByRole("main")).toContainText("You allowed this.");
     await expect(
       page.getByRole("region", { name: "Conversation" }),
     ).toBeFocused();
+    await openSteps(page);
+    await expect(page.getByRole("main")).toContainText("You allowed this.");
     expect(standIn.webCalls).toEqual([
       expect.objectContaining({
         name: "web_search",
@@ -81,6 +83,7 @@ signedInTest(
     await expect(page.getByRole("article").last()).toContainText(
       "Without hats, then.",
     );
+    await openSteps(page);
     await expect(page.getByRole("main")).toContainText("You denied this.");
     expect(standIn.webCalls).toEqual([]);
   },
@@ -111,12 +114,13 @@ signedInTest(
     await expect(page.getByRole("article").last()).toContainText(
       "It will rain.",
     );
+    await openSteps(page);
     const step = page
       .getByRole("list", { name: "Steps" })
       .getByRole("listitem");
     await expect(step).toContainText("Find rain");
     await expect(step).toContainText("Allowed by the safety check.");
-    await step.getByText("Output, 1 line").click();
+    await step.getByRole("button", { name: /Find rain/ }).click();
     await expect(step).toContainText("web_search rain");
     await expect(step).toContainText("Rain at noon");
   },
@@ -125,8 +129,11 @@ signedInTest(
 signedInTest(
   "settings are saved as they are changed",
   async ({ page, complaints }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Change this in Settings" }).click();
+    await page.goto("/chats");
+    await page
+      .getByRole("link", { name: "Settings" })
+      .filter({ visible: true })
+      .click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
     await expect(page).toHaveTitle("Settings · JamJar");
     const web = page.getByRole("switch", { name: /Web search/ });
@@ -155,7 +162,7 @@ signedInTest.describe("with no model for the safety check", () => {
   signedInTest("the page says what is missing", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("main")).toContainText(
-      "It cannot use the web, because the safety check has no model.",
+      "JamJar cannot use the web, because the safety check has no model.",
     );
 
     await page.goto("/settings");

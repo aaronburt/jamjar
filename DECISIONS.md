@@ -1729,10 +1729,116 @@ Ask level: Strict
 - Revisit when: The disk fills, or bigger files are needed.
 - Check: none yet; the server's tests are to cover it.
 
+### D163 The chat screen is redrawn with its controls inside it, in icons
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner found the chat screen wordy, with Send apart from its box, large buttons, every step unfolded and a narrow column. Drawings: https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN
+- Decision: One outlined message box holds the paperclip, added files, the text and one round button, which is Stop while a chat works and the box is empty, otherwise Send. It has no label above and no line below. Top right, in matching grey bubbles: the safety check as a shield (struck through when off), the model's name, and a menu with Mark as done; on a phone the model is in the top bar and the check in the menu. The heading shows the lid and title only. Steps take one line each, with a globe for a web call and a shield, struck-through shield or person for who decided it, and fold into one line when the chat finishes; a Settings switch, on from the start, controls that. Every icon has a name for screen readers and on hover. Buttons are 36 px on a computer and 44 px on a phone. The column is up to 1040 px and text up to 700 px. The sidebar has the name on top, one line a chat, and the owner and Settings at the bottom left.
+- Options considered: Approve as drawn (covers each point raised). Change some (drawings revised first).
+- Consequences: Replaces D117 on the heading and on where Mark as done sits, and changes how a web step shows who decided it. DESIGN.md's rules on field labels and target sizes change with it. A second tap right after sending could land on Stop, which acts at once.
+- Revisit when: People miss the box's purpose, or small buttons are hard to hit.
+- Check: the chat screens' browser tests.
+
+### D164 Automatic summaries keep chat titles in step with the conversation
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: A title is the first line of the first message, cut at 80 characters, so it soon stops fitting. The owner asked for a switch that looks at the chats now and then.
+- Decision: Settings has a switch that says only "Automatic summaries", on from the start, and one model for titles. Every 30 minutes JamJar takes the chats that have something new and are not working. The model reads the first message and the newest ones, about 2,000 tokens at most, and keeps the title or writes a new one. Until its first check a chat shows the first line of its message. When a check fails the old title stays and the next round tries again.
+- Options considered: One model for titles (can be a cheap one; one more choice in Settings, and a second provider may read chats). The chat's own model (nothing to set up; a costly model is paid for titles too).
+- Consequences: Each title checked is one extra model call. As with the safety check (D129), nothing runs until a model is chosen.
+- Revisit when: Titles lag behind too long, or their cost shows.
+- Check: none yet; the title checker's tests are to cover it.
+
+### D165 Reading PDFs stays in milestone 5
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Files can soon be added to a chat, but the sandbox has no PDF tools until milestone 5. The owner was asked whether to bring them forward.
+- Decision: A chat can read PDFs from milestone 5 on, not before.
+- Options considered: Milestone 5 (keeps the build order; a PDF added earlier can't be read by the chat). Bring it forward (useful sooner; milestone 5 is split).
+- Consequences: Until then a PDF can be added to a chat but the chat cannot read it.
+- Revisit when: PDFs are added often before milestone 5 is built.
+- Check: none.
+
+### D166 A PDF preview opens beside the chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner wants to preview a PDF added to a chat. Drawing: https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN#page-pdf
+- Decision: Clicking a PDF's name opens its preview, before or after sending. On a computer it opens beside the chat, which narrows; on a phone, and in a window too small for both, it fills the screen. It has the file's name, download, close, previous and next page, the page count, zoom out and zoom in, all as named icons. Before sending, a cross removes the file; after sending, an arrow downloads it.
+- Options considered: Beside the chat (read and type at once; the chat gets narrower). Over the chat (more room; close it to type).
+- Consequences: The preview is for the owner only; chats read PDFs from milestone 5 (D165). The width at which it fills the screen is still to be decided. D169 is how a PDF is drawn.
+- Revisit when: The narrowed chat is hard to read.
+- Check: none yet; the screens' browser tests are to cover it.
+
+### D167 Added files wait in JamJar until the message is sent
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A new chat has no folder until its first message is sent, and files are sent one at a time because Cloudflare refuses more than 100 MB in one go.
+- Decision: JamJar holds each added file until Send, then moves it into the chat's uploads folder. A file never sent is cleaned up a day after it was added.
+- Options considered: JamJar holds them (can be taken out again; each file is written twice). Straight into the chat (written once; chats never sent would show in the list).
+- Consequences: The core needs disk space for files that wait.
+- Revisit when: Waiting files fill the disk.
+- Check: none yet; the server's tests are to cover it.
+
+### D168 Small details of the chat controls
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Changing a chat's model (D160), switching off its safety check (D159) and adding files (D161) left details open. They were approved together on one card.
+- Decision: Changing a chat's model leaves the default model as it is. The new model also gets the old one's saved thinking; where a message has none, a DeepSeek model is sent the word "none" in its place. A new chat starts with its safety check on, and switching it counts from the next web call. Switching off web access in Settings still blocks the web in every chat. A file whose name is taken gets a number, such as report-2.pdf. The agent is told the names and sizes of added files with the message. A message can be only files.
+- Options considered: Approve as listed (no file is lost and no chat starts unguarded). Change some.
+- Consequences: One company's saved thinking is shown to another company's model. DeepSeek refuses a chat with tools when thinking is missing (https://api-docs.deepseek.com/guides/thinking_mode.md); that it accepts "none" is unproven until tried for real.
+- Revisit when: A provider refuses a chat after its model changes.
+- Check: none yet; the agent's and server's tests are to cover it.
+
+### D169 PDFs are shown with PDF.js, through react-pdf
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The owner asked whether an iframe is still the right way to preview a PDF. Most Android browsers show nothing in one, and iPhones show only the first page (https://caniuse.com/pdf-viewer).
+- Decision: The preview uses react-pdf (11.1.0, MIT), which brings Mozilla's PDF.js (pdfjs-dist 6.5.438, Apache-2.0). It loads only when someone first opens a PDF. Its text layer and structure tree are turned on, so text can be selected and read by screen readers.
+- Options considered: PDF.js through react-pdf (works on phones with little code; PDF.js updates wait for react-pdf). PDF.js on its own (one library, fixes at once; more code of our own). Browser's viewer in an iframe (no download, and the browser isolates the PDF; fails on phones and needs the rule against being framed loosened).
+- Consequences: About 514 KB compressed on first use. The PDF is parsed inside JamJar's own page, so the security policy must stay without unsafe-eval. PDF.js had a hole that let a PDF run code, fixed in 4.2.67 (https://github.com/advisories/GHSA-wgrm-67xf-hhpq), so keep it updated. Untested in Safari, Firefox and on phones; some scanned PDFs may need WebAssembly allowed or a slower fallback.
+- Revisit when: react-pdf falls behind on a PDF.js security fix.
+- Check: none yet; to be covered when it is built.
+
+### D170 Files a chat makes can be downloaded
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: A file that a chat makes in its sandbox can't be got out. Suggested by Claude, not asked for by the owner. Drawn at https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN#artboard-Extra-files
+- Decision: Files that a chat makes show under its reply with a download button. A files button at the top of the chat shows how many there are and opens a list of every file, with its size and whether JamJar made it or the owner added it.
+- Options considered: Files back and formatting (fills the two biggest gaps). All five extras (most to build and learn). Only files back (replies stay plain text). None for now (made files stay out of reach).
+- Consequences: The sandbox helper needs a route that hands files out. A downloaded file comes from the sandbox, so it must never open as a page on JamJar's own address. Not decided: how JamJar tells a finished file from a working file.
+- Revisit when: The list fills up with working files.
+- Check: none yet; to be covered when it is built.
+
+### D171 Replies show tables and bold text
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Replies are plain text, so comparisons are hard to read. Suggested by Claude, not asked for by the owner. Drawn at https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN#artboard-Extra-format
+- Decision: JamJar's replies are shown with formatting, including tables and bold text.
+- Options considered: Files back and formatting (fills the two biggest gaps). All five extras (most to build and learn). Only files back (replies stay plain text). None for now (comparisons stay hard to read).
+- Consequences: A reply can carry text from web pages, so formatting must not allow raw HTML or load pictures from other sites. Not decided: which formatting beyond tables and bold, and which library does it. Left out for now, from the same card: rename, download or delete a chat and see its usage; web on or off for one chat; how hard the model thinks.
+- Revisit when: Replies need something formatting can't show.
+- Check: none yet; to be covered when it is built.
+
 ## Proposed
+
+## Asked for
+The owner asked for these. Nothing about how they work is decided until an entry above says so.
+- 2027-01-01: A memory for JamJar. Being designed.
+- 2027-01-01: Chats that wake themselves up on a schedule. Being designed.
+- 2027-01-01: Speech to text and text to speech. Asked about and looked into only.
 
 ## Delegations
 - 2027-01-01: Always ask. No implied defaults: every architectural or implementation decision goes to the owner on a card, whether or not it seems important.
+- 2027-01-01: Everything the owner asks to add is written in this file, under Asked for until its details are decided.
 
 ## Claude's calls
 

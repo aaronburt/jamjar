@@ -5,6 +5,7 @@ import {
   expectNoSidewaysScroll,
   expectPageStaysPut,
   signedInTest,
+  openSteps,
   startChat,
   test,
 } from "./core";
@@ -39,10 +40,13 @@ test("the first start asks for a provider, then a model, then a job", async ({
   await page.getByRole("option", { name: "test-model" }).click();
   await page.getByRole("button", { name: "Save this model" }).click();
 
-  const box = page.getByLabel("What should JamJar do?");
-  await expect(box).toHaveAccessibleDescription(
-    "Runs on vllm/test-model, the default model.",
-  );
+  const box = page.getByLabel("Say what you want done");
+  await expect(
+    page.getByRole("heading", { name: "What should JamJar do?" }),
+  ).toBeVisible();
+  await expect(
+    page.getByTitle("Model: vllm/test-model").filter({ visible: true }),
+  ).toHaveCount(1);
   await expectAccessible(page);
   await box.fill("Say hello");
   await box.press("Enter");
@@ -76,7 +80,7 @@ signedInTest(
       { pieces: ["no such file\n"], exitCode: 1 },
     );
     await page.goto("/");
-    await page.getByLabel("What should JamJar do?").fill("Sort the photos");
+    await page.getByLabel("Say what you want done").fill("Sort the photos");
     await page.getByRole("button", { name: "Start this chat" }).click();
 
     const main = page.getByRole("main");
@@ -93,23 +97,27 @@ signedInTest(
       .getByRole("listitem");
     await expect(steps.nth(0)).toContainText("Working: List the photos");
     await expect(steps.nth(1)).toContainText("Next: cat missing");
-    await steps.nth(0).getByText("Output, 1 line").click();
     await expect(steps.nth(0)).toContainText("$ ls photos");
     await expect(steps.nth(0)).toContainText("a.jpg");
     await expectAccessible(page);
     running.open();
 
-    await expect(steps.nth(0)).toContainText("Done: List the photos");
-    await expect(steps.nth(1)).toContainText("Failed: cat missing");
     await expect(main).toContainText("There is **one** photo.");
     await expect(main).toContainText(/Done at/);
+    await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
+    await expect(steps).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Stop this chat" }),
-    ).toBeHidden();
+      page.getByRole("button", { name: /sec · 2 steps · 1 failed/ }),
+    ).toBeVisible();
+    await expectAccessible(page);
+    await openSteps(page);
     await expectAccessible(page);
     await expectNoSidewaysScroll(page);
 
+    await expect(steps.nth(0)).toContainText("Done: List the photos");
+
     await page.reload();
+    await openSteps(page);
     await expect(steps.nth(1)).toContainText("Failed: cat missing");
   },
 );
@@ -120,17 +128,16 @@ signedInTest(
     const never = gate();
     standIn.replies.push({ pieces: ["Thinking"], beforeEnd: never.closed });
     await page.goto("/");
-    await page.getByLabel("What should JamJar do?").fill("Count to a million");
+    await page.getByLabel("Say what you want done").fill("Count to a million");
     await page.getByRole("button", { name: "Start this chat" }).click();
     await expect(page.getByRole("main")).toContainText("Thinking");
 
-    await page.getByRole("button", { name: "Stop this chat" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
 
     await expect(page.getByRole("main")).toContainText(/Stopped at/);
     standIn.replies.push({ pieces: ["One is enough."] });
     const box = page.getByLabel("Add to this chat");
     await expect(box).toHaveAccessibleDescription("");
-    await expect(page.getByText("Add to this chat")).toHaveCSS("width", "1px");
     await box.fill("Just one, then");
     await box.press("Enter");
 
@@ -145,7 +152,7 @@ signedInTest(
 
 signedInTest("a job that fails says why", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("What should JamJar do?").fill("Do anything");
+  await page.getByLabel("Say what you want done").fill("Do anything");
   await page.getByRole("button", { name: "Start this chat" }).click();
 
   await expect(page.getByRole("alert")).toContainText("This chat failed.");
@@ -174,7 +181,7 @@ signedInTest(
     ).toBeFocused();
     await page.goBack();
     await expect(
-      page.getByRole("heading", { name: "Chats", exact: true }),
+      page.getByRole("heading", { name: "Chats", level: 1 }),
     ).toBeFocused();
   },
 );
@@ -258,7 +265,7 @@ signedInTest(
       { pieces: ["Every step worked."] },
     );
     await page.goto("/");
-    await page.getByLabel("What should JamJar do?").fill("Try every tool");
+    await page.getByLabel("Say what you want done").fill("Try every tool");
     await page.getByRole("button", { name: "Start this chat" }).click();
     await expect(page.getByText("Every step worked.").first()).toBeVisible();
 
