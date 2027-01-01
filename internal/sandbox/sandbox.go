@@ -75,7 +75,7 @@ func NewClient(address, key string) *Client {
 	}
 }
 
-func (c *Client) Run(ctx context.Context, command Command) (Result, error) {
+func (c *Client) Run(ctx context.Context, command Command, output func(text string)) (Result, error) {
 	body, err := json.Marshal(command)
 	if err != nil {
 		return Result{}, fmt.Errorf("encode command: %w", err)
@@ -98,11 +98,11 @@ func (c *Client) Run(ctx context.Context, command Command) (Result, error) {
 		}
 		return Result{}, fmt.Errorf("the sandbox refused the command: %s", strings.TrimSpace(string(reason)))
 	}
-	return readResult(response.Body)
+	return readResult(response.Body, output)
 }
 
-func readResult(answer io.Reader) (Result, error) {
-	var output strings.Builder
+func readResult(answer io.Reader, output func(text string)) (Result, error) {
+	var printed strings.Builder
 	lines := json.NewDecoder(answer)
 	for {
 		var line Line
@@ -112,11 +112,14 @@ func readResult(answer io.Reader) (Result, error) {
 			}
 			return Result{}, fmt.Errorf("the sandbox stopped answering before the command ended: %w", err)
 		}
-		output.WriteString(line.Output)
+		if line.Output != "" {
+			printed.WriteString(line.Output)
+			output(line.Output)
+		}
 		if !line.Closes() {
 			continue
 		}
-		result := Result{Output: output.String(), TimedOut: line.TimedOut, OutputCut: line.OutputCut}
+		result := Result{Output: printed.String(), TimedOut: line.TimedOut, OutputCut: line.OutputCut}
 		if line.ExitCode != nil {
 			result.ExitCode = *line.ExitCode
 		}

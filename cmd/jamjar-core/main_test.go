@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -194,8 +196,35 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 	require.Equal(t, http.StatusOK, status, answer)
 	status, answer = send(http.MethodPut, "/api/settings", `{"default_model":"openai/test-model"}`)
 	require.Equal(t, http.StatusOK, status, answer)
+	watching, cancelWatching := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelWatching()
+	page, _, err := websocket.Dial(watching, "ws://"+listener.Addr().String()+"/api/live", &websocket.DialOptions{HTTPClient: client})
+	require.NoError(t, err)
+	defer func() { _ = page.CloseNow() }()
+
 	status, answer = send(http.MethodPost, "/api/jobs", `{"message":"What is here?"}`)
 	require.Equal(t, http.StatusCreated, status, answer)
+
+	var watched []string
+	for len(watched) == 0 || watched[len(watched)-1] != "job done" {
+		var event struct {
+			Type string `json:"type"`
+			Job  struct {
+				Status string `json:"status"`
+			} `json:"job"`
+			Message struct {
+				Role string `json:"role"`
+			} `json:"message"`
+			Source string `json:"source"`
+			Text   string `json:"text"`
+		}
+		require.NoError(t, wsjson.Read(watching, page, &event), "after %q", watched)
+		watched = append(watched, strings.TrimSpace(event.Type+" "+event.Job.Status+event.Message.Role+event.Source+" "+event.Text))
+	}
+	assert.Contains(t, watched, "live command a.txt")
+	assert.Contains(t, watched, "live reply There is one file.")
+	assert.Contains(t, watched, "message tool")
+	require.NoError(t, page.Close(websocket.StatusNormalClosure, ""))
 
 	var read struct {
 		Job struct {

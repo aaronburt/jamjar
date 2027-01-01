@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -128,17 +129,23 @@ func (s *server) putPassword(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) requireSession(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, signedIn, err := s.currentSession(r)
-		if err != nil {
-			s.writeInternalError(w, r, err)
-			return
+		if _, signedIn := s.sessionOrRefusal(w, r); signedIn {
+			next(w, r)
 		}
-		if !signedIn {
-			s.writeError(w, r, http.StatusUnauthorized, "not_signed_in", notSignedInMessage)
-			return
-		}
-		next(w, r)
 	}
+}
+
+func (s *server) sessionOrRefusal(w http.ResponseWriter, r *http.Request) (store.Session, bool) {
+	session, signedIn, err := s.currentSession(r)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return store.Session{}, false
+	}
+	if !signedIn {
+		s.writeError(w, r, http.StatusUnauthorized, "not_signed_in", notSignedInMessage)
+		return store.Session{}, false
+	}
+	return session, true
 }
 
 func (s *server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -261,19 +268,26 @@ func (s *server) currentSession(r *http.Request) (store.Session, bool, error) {
 	if !ok {
 		return store.Session{}, false, nil
 	}
-	session, found, err := s.store.FindSession(r.Context(), idHash)
-	if err != nil || !found {
+	session, holds, err := s.findSession(r.Context(), idHash)
+	if err != nil || !holds {
 		return store.Session{}, false, err
 	}
-	now := s.now()
-	if !now.Before(session.ExpiresAt) {
-		return store.Session{}, false, s.store.DeleteSession(r.Context(), idHash)
-	}
-	if now.Sub(session.LastUsedAt) >= lastUsedResolution {
+	if now := s.now(); now.Sub(session.LastUsedAt) >= lastUsedResolution {
 		if err := s.store.TouchSession(r.Context(), idHash, now); err != nil {
 			return store.Session{}, false, err
 		}
 		session.LastUsedAt = now
+	}
+	return session, true, nil
+}
+
+func (s *server) findSession(ctx context.Context, idHash string) (store.Session, bool, error) {
+	session, found, err := s.store.FindSession(ctx, idHash)
+	if err != nil || !found {
+		return store.Session{}, false, err
+	}
+	if !s.now().Before(session.ExpiresAt) {
+		return store.Session{}, false, s.store.DeleteSession(ctx, idHash)
 	}
 	return session, true, nil
 }

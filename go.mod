@@ -3,6 +3,7 @@ module github.com/aaronburt/jamjar
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/maximhq/bifrost/core v1.22.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.62.0

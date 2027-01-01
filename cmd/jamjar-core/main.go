@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aaronburt/jamjar/internal/agent"
+	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 	"github.com/aaronburt/jamjar/internal/server"
@@ -88,9 +89,12 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	}
 	defer models.Close()
 
+	pages := live.NewHub(database, logger)
+	defer pages.Close()
 	jobs := agent.New(agent.Config{
 		Store:  database,
 		Model:  models,
+		Live:   pages,
 		Tools:  []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey))},
 		Logger: logger,
 		Now:    time.Now,
@@ -101,6 +105,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		PublicURL: publicURL,
 		Providers: models.Providers(),
 		Jobs:      jobs,
+		Live:      pages,
 		Now:       time.Now,
 	})
 	if err != nil {

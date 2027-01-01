@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/store"
 )
@@ -46,6 +47,7 @@ type Config struct {
 	Store  Store
 	Model  Model
 	Tools  []Tool
+	Live   *live.Hub
 	Logger *slog.Logger
 	Now    func() time.Time
 	Wait   func(ctx context.Context, wait time.Duration) error
@@ -55,6 +57,7 @@ type Runner struct {
 	store  Store
 	model  Model
 	tools  []Tool
+	live   *live.Hub
 	logger *slog.Logger
 	now    func() time.Time
 	wait   func(ctx context.Context, wait time.Duration) error
@@ -73,6 +76,7 @@ func New(config Config) *Runner {
 		store:   config.Store,
 		model:   config.Model,
 		tools:   config.Tools,
+		live:    config.Live,
 		logger:  config.Logger,
 		now:     config.Now,
 		wait:    wait,
@@ -128,6 +132,7 @@ func (r *Runner) Run(ctx context.Context) error {
 				break
 			}
 			running++
+			r.live.JobChanged(ctx, job.ID)
 			jobContext, cancel := context.WithCancel(ctx)
 			r.mu.Lock()
 			r.cancels[job.ID] = &cancel
@@ -155,26 +160,36 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 }
 
+func (r *Runner) endRun(ctx context.Context, jobID int64, status, note string, seenMessageID int64) (store.RunOutcome, error) {
+	outcome, err := r.store.EndRun(ctx, jobID, status, note, seenMessageID, r.now())
+	if err == nil && outcome == store.RunEnded {
+		r.live.JobChanged(ctx, jobID)
+	}
+	return outcome, err
+}
+
 func (r *Runner) runGuarded(ctx context.Context, job store.Job) {
+	progress := r.live.Follow(job.ID)
+	defer progress.End()
 	defer func() {
 		fault := recover()
 		if fault == nil {
 			return
 		}
 		r.logger.Error("job run hit an unexpected fault", "job", job.ID, "fault", fmt.Sprint(fault), "stack", string(debug.Stack()))
-		if _, err := r.store.EndRun(context.WithoutCancel(ctx), job.ID, store.StatusFailed, faultNote, maxMessageID, r.now()); err != nil {
+		if _, err := r.endRun(context.WithoutCancel(ctx), job.ID, store.StatusFailed, faultNote, maxMessageID); err != nil {
 			r.logger.Error("job could not be marked failed", "job", job.ID, "error", err)
 		}
 	}()
-	if err := r.runJob(ctx, job); err != nil && ctx.Err() == nil {
+	if err := r.runJob(ctx, job, progress); err != nil && ctx.Err() == nil {
 		r.logger.Error("job run stopped on an error", "job", job.ID, "error", err)
-		if _, err := r.store.EndRun(ctx, job.ID, store.StatusFailed, faultNote, maxMessageID, r.now()); err != nil {
+		if _, err := r.endRun(ctx, job.ID, store.StatusFailed, faultNote, maxMessageID); err != nil {
 			r.logger.Error("job could not be marked failed", "job", job.ID, "error", err)
 		}
 	}
 }
 
-func (r *Runner) runJob(ctx context.Context, job store.Job) error {
+func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) error {
 	rows, err := r.store.JobMessages(ctx, job.ID)
 	if err != nil {
 		return err
@@ -201,7 +216,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job) error {
 		if calls >= maxModelCalls {
 			status, note = store.StatusWaiting, pausedNote
 		} else {
-			text, reply, err = r.ask(ctx, job, conversation)
+			text, reply, err = r.ask(ctx, job, conversation, progress)
 			calls++
 			switch {
 			case ctx.Err() != nil:
@@ -219,12 +234,14 @@ func (r *Runner) runJob(ctx context.Context, job store.Job) error {
 			if err != nil {
 				return err
 			}
-			if _, err := r.store.AddAgentMessage(ctx, job.ID, text, content, reply.InputTokens, reply.OutputTokens, r.now()); err != nil {
+			message, err := r.store.AddAgentMessage(ctx, job.ID, text, content, reply.InputTokens, reply.OutputTokens, r.now())
+			if err != nil {
 				return ignoreNotRunning(err)
 			}
+			r.live.MessageSaved(message)
 			if len(asked) == 0 {
 				status = store.StatusDone
-			} else if note, err = r.runTools(ctx, job.ID, asked); err != nil {
+			} else if note, err = r.runTools(ctx, job.ID, asked, progress); err != nil {
 				return ignoreNotRunning(err)
 			} else if note != "" {
 				status = store.StatusFailed
@@ -236,7 +253,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		outcome, err := r.store.EndRun(ctx, job.ID, status, note, seen, r.now())
+		outcome, err := r.endRun(ctx, job.ID, status, note, seen)
 		if err != nil {
 			return err
 		}
@@ -247,7 +264,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job) error {
 	}
 }
 
-func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message) (string, *llm.End, error) {
+func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
 	request := llm.Request{
 		Model:           job.Model,
 		System:          standingInstructions,
@@ -258,7 +275,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}
 	for attempt := 0; ; attempt++ {
-		text, end, err := r.askOnce(ctx, request)
+		text, end, err := r.askOnce(ctx, request, progress)
 		if err == nil {
 			return text, end, nil
 		}
@@ -273,7 +290,8 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 	}
 }
 
-func (r *Runner) askOnce(ctx context.Context, request llm.Request) (string, *llm.End, error) {
+func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {
+	progress.Begin(live.SourceReply)
 	var text strings.Builder
 	var end *llm.End
 	for piece, err := range r.model.Stream(ctx, request) {
@@ -281,6 +299,7 @@ func (r *Runner) askOnce(ctx context.Context, request llm.Request) (string, *llm
 			return "", nil, err
 		}
 		text.WriteString(piece.Text)
+		progress.Write(piece.Text)
 		if piece.End != nil {
 			end = piece.End
 		}

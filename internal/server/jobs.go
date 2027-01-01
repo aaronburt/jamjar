@@ -80,11 +80,13 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusConflict, "no_default_model", "Set a default model in the settings before starting a job.")
 		return
 	}
-	job, _, err := s.store.CreateJob(r.Context(), titleFrom(text), model, text, s.now())
+	job, first, err := s.store.CreateJob(r.Context(), titleFrom(text), model, text, s.now())
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	s.live.JobChanged(r.Context(), job.ID)
+	s.live.MessageSaved(first)
 	s.jobs.Wake()
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job)})
 }
@@ -157,6 +159,8 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 		s.writeJobNotFound(w, r)
 		return
 	}
+	s.live.MessageSaved(message)
+	s.live.JobChanged(r.Context(), job.ID)
 	s.jobs.Wake()
 	added := toMessageJSON(message)
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job), Message: &added})
@@ -180,6 +184,7 @@ func (s *server) postJobStop(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusConflict, "job_already_ended", "This job has already ended.")
 	default:
 		s.jobs.Cancel(job.ID)
+		s.live.JobChanged(r.Context(), job.ID)
 		s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
 	}
 }

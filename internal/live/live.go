@@ -1,0 +1,174 @@
+package live
+
+import (
+	"context"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/aaronburt/jamjar/internal/store"
+)
+
+const (
+	SourceReply   = "reply"
+	SourceCommand = "command"
+
+	backlog = 256
+)
+
+type Event struct {
+	Job     *store.Job
+	Message *store.Message
+	Text    *Text
+}
+
+type Text struct {
+	JobID  int64
+	Source string
+	Text   string
+	Start  bool
+}
+
+type JobFinder interface {
+	FindJob(ctx context.Context, id int64) (store.Job, bool, error)
+}
+
+type Hub struct {
+	jobs      JobFinder
+	logger    *slog.Logger
+	announces sync.Mutex
+
+	mu     sync.Mutex
+	pages  map[*Page]struct{}
+	runs   map[int64]*Run
+	closed bool
+}
+
+type Page struct {
+	Events <-chan Event
+	events chan Event
+	cut    func()
+}
+
+type Run struct {
+	hub    *Hub
+	jobID  int64
+	source string
+	text   strings.Builder
+}
+
+func NewHub(jobs JobFinder, logger *slog.Logger) *Hub {
+	return &Hub{jobs: jobs, logger: logger, pages: map[*Page]struct{}{}, runs: map[int64]*Run{}}
+}
+
+func (h *Hub) Join(cut func()) *Page {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	events := make(chan Event, backlog)
+	page := &Page{Events: events, events: events, cut: cut}
+	if h.closed {
+		cut()
+		return page
+	}
+	h.pages[page] = struct{}{}
+	for _, jobID := range slices.Sorted(maps.Keys(h.runs)) {
+		if run := h.runs[jobID]; run.text.Len() > 0 {
+			h.send(page, Event{Text: &Text{JobID: jobID, Source: run.source, Text: run.text.String(), Start: true}})
+		}
+	}
+	return page
+}
+
+func (h *Hub) Leave(page *Page) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.pages, page)
+}
+
+func (h *Hub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.closed = true
+	h.cutEveryPage()
+}
+
+func (h *Hub) JobChanged(ctx context.Context, jobID int64) {
+	h.announces.Lock()
+	defer h.announces.Unlock()
+	job, found, err := h.jobs.FindJob(context.WithoutCancel(ctx), jobID)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err != nil || !found {
+		h.logger.ErrorContext(ctx, "changed job could not be read for the live channel", "job", jobID, "found", found, "error", err)
+		h.cutEveryPage()
+		return
+	}
+	h.sendAll(Event{Job: &job})
+}
+
+func (h *Hub) MessageSaved(message store.Message) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if run := h.runs[message.JobID]; run != nil && message.Role != store.RoleOwner {
+		run.text.Reset()
+	}
+	h.sendAll(Event{Message: &message})
+}
+
+func (h *Hub) Follow(jobID int64) *Run {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	run := &Run{hub: h, jobID: jobID}
+	h.runs[jobID] = run
+	return run
+}
+
+func (r *Run) Begin(source string) {
+	r.hub.mu.Lock()
+	defer r.hub.mu.Unlock()
+	r.source = source
+	r.text.Reset()
+}
+
+func (r *Run) Write(text string) {
+	r.hub.mu.Lock()
+	defer r.hub.mu.Unlock()
+	if text == "" || r.hub.runs[r.jobID] != r {
+		return
+	}
+	start := r.text.Len() == 0
+	r.text.WriteString(text)
+	r.hub.sendAll(Event{Text: &Text{JobID: r.jobID, Source: r.source, Text: text, Start: start}})
+}
+
+func (r *Run) End() {
+	r.hub.mu.Lock()
+	defer r.hub.mu.Unlock()
+	if r.hub.runs[r.jobID] == r {
+		delete(r.hub.runs, r.jobID)
+	}
+}
+
+func (h *Hub) sendAll(event Event) {
+	for page := range h.pages {
+		h.send(page, event)
+	}
+}
+
+func (h *Hub) send(page *Page, event Event) {
+	select {
+	case page.events <- event:
+	default:
+		delete(h.pages, page)
+		page.cut()
+	}
+}
+
+func (h *Hub) cutEveryPage() {
+	for page := range h.pages {
+		delete(h.pages, page)
+		page.cut()
+	}
+}

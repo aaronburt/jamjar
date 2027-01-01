@@ -16,7 +16,7 @@ const (
 )
 
 type CommandRunner interface {
-	Run(ctx context.Context, command sandbox.Command) (sandbox.Result, error)
+	Run(ctx context.Context, command sandbox.Command, output func(text string)) (sandbox.Result, error)
 }
 
 func CommandTool(runner CommandRunner) Tool {
@@ -24,14 +24,14 @@ func CommandTool(runner CommandRunner) Tool {
 		Name:        "run_command",
 		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`),
-		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage) (Result, error) {
+		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error) {
 			var input struct {
 				Command string `json:"command"`
 			}
 			if err := json.Unmarshal(arguments, &input); err != nil || strings.TrimSpace(input.Command) == "" {
 				return Result{Output: missingCommandResult, Failed: true}, nil
 			}
-			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: input.Command})
+			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: input.Command}, output)
 			if err != nil {
 				return Result{}, err
 			}

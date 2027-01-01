@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/store"
 )
@@ -69,6 +70,7 @@ type world struct {
 	t      *testing.T
 	store  *store.Store
 	model  *fakeModel
+	live   *live.Hub
 	runner *Runner
 	mu     sync.Mutex
 	waits  []time.Duration
@@ -81,12 +83,14 @@ func newWorld(t *testing.T, answer func(ctx context.Context, call int, request l
 	database, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "jamjar.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = database.Close() })
-	w := &world{t: t, store: database, model: &fakeModel{answer: answer}}
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	w := &world{t: t, store: database, model: &fakeModel{answer: answer}, live: live.NewHub(database, logger)}
 	w.runner = New(Config{
 		Store:  database,
 		Model:  w.model,
 		Tools:  tools,
-		Logger: slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Live:   w.live,
+		Logger: logger,
 		Now:    func() time.Time { return noon },
 		Wait: func(ctx context.Context, wait time.Duration) error {
 			w.mu.Lock()
@@ -162,7 +166,9 @@ func commandTool(run func(ctx context.Context, jobID int64, arguments json.RawMe
 		Name:        "run_command",
 		Description: "Run a shell command.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`),
-		Run:         run,
+		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, _ func(text string)) (Result, error) {
+			return run(ctx, jobID, arguments)
+		},
 	}
 }
 
@@ -674,4 +680,113 @@ func TestStoppingWhileStillStartingUpIsNotAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	assert.NoError(t, w.runner.Run(ctx))
+}
+
+func describeEvent(event live.Event) string {
+	switch {
+	case event.Job != nil:
+		return "job " + event.Job.Status
+	case event.Message != nil:
+		return "message " + event.Message.Role + ": " + event.Message.Text
+	case event.Text.Start:
+		return event.Text.Source + " starts: " + event.Text.Text
+	default:
+		return event.Text.Source + ": " + event.Text.Text
+	}
+}
+
+func (w *world) watchUntil(page *live.Page, last string) []string {
+	w.t.Helper()
+	var seen []string
+	for {
+		select {
+		case event := <-page.Events:
+			seen = append(seen, describeEvent(event))
+			if seen[len(seen)-1] == last {
+				return seen
+			}
+		case <-time.After(5 * time.Second):
+			w.t.Fatalf("%q never arrived, only %q", last, seen)
+		}
+	}
+}
+
+func TestAPageWatchesRepliesCommandOutputAndStatusAsTheyHappen(t *testing.T) {
+	printing := commandTool(nil)
+	printing.Run = func(_ context.Context, _ int64, _ json.RawMessage, output func(text string)) (Result, error) {
+		output("a.txt\n")
+		output("b.txt\n")
+		return Result{Output: "a.txt\nb.txt\n"}, nil
+	}
+	w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+		if call == 1 {
+			return reply{text: "Look", calls: []llm.ToolCall{command("call_1", "ls")}}
+		}
+		return reply{text: "Done"}
+	}, printing)
+	page := w.live.Join(func() { t.Error("the page was cut off") })
+	w.start()
+
+	w.newJob("What is here?")
+
+	assert.Equal(t, []string{
+		"job running",
+		"reply starts: Lo", "reply: ok",
+		"message agent: Look",
+		"command starts: a.txt\n", "command: b.txt\n",
+		"message tool: a.txt\nb.txt\n",
+		"reply starts: Do", "reply: ne",
+		"message agent: Done",
+		"job done",
+	}, w.watchUntil(page, "job done"))
+}
+
+func TestARetriedModelCallStartsItsLiveTextAgain(t *testing.T) {
+	w := newWorld(t, plain("unused"))
+	w.runner.model = streams{
+		{pieces: []string{"Half an "}, err: &llm.Error{Message: "overloaded", Retryable: true}},
+		{pieces: []string{"A whole ", "answer"}},
+	}.model()
+	page := w.live.Join(func() { t.Error("the page was cut off") })
+	w.start()
+
+	w.newJob("Hello")
+
+	assert.Equal(t, []string{
+		"job running",
+		"reply starts: Half an ",
+		"reply starts: A whole ", "reply: answer",
+		"message agent: A whole answer",
+		"job done",
+	}, w.watchUntil(page, "job done"))
+}
+
+type stream struct {
+	pieces []string
+	err    error
+}
+
+type streams []stream
+
+type streamingModel struct {
+	next    atomic.Int64
+	streams streams
+}
+
+func (s streams) model() *streamingModel { return &streamingModel{streams: s} }
+
+func (m *streamingModel) Stream(context.Context, llm.Request) iter.Seq2[llm.Piece, error] {
+	answer := m.streams[m.next.Add(1)-1]
+	return func(yield func(llm.Piece, error) bool) {
+		for _, piece := range answer.pieces {
+			if !yield(llm.Piece{Text: piece}, nil) {
+				return
+			}
+		}
+		if answer.err != nil {
+			yield(llm.Piece{}, answer.err)
+			return
+		}
+		yield(llm.Piece{End: &llm.End{}}, nil)
+	}
 }

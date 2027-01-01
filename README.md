@@ -46,6 +46,10 @@ Jobs run on one default model, named as provider/model and changed without a res
 
 Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
 
+## Live updates
+
+A signed-in page follows every job over one WebSocket at `/api/live`. It carries each job and message in the same JSON as the job addresses, and the text of a reply or a command's output while it is still being written. The channel only sends; starting, answering and stopping a job stay ordinary requests.
+
 ## Sandbox
 
 The agent has one tool, `run_command`. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.

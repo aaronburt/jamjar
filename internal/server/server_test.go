@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -59,6 +60,8 @@ type harness struct {
 	handler http.Handler
 	store   *store.Store
 	jobs    *fakeJobs
+	live    *live.Hub
+	clock   sync.Mutex
 	now     time.Time
 }
 
@@ -69,14 +72,21 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	t.Cleanup(func() { _ = database.Close() })
 	parsed, err := ParsePublicURL(publicURL)
 	require.NoError(t, err)
-	h := &harness{t: t, store: database, jobs: &fakeJobs{}, now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	h := &harness{t: t, store: database, jobs: &fakeJobs{}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
 	h.handler, err = New(Config{
 		Store:     database,
-		Logger:    slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Logger:    logger,
 		PublicURL: parsed,
 		Providers: []string{"anthropic", "openai"},
 		Jobs:      h.jobs,
-		Now:       func() time.Time { return h.now },
+		Live:      h.live,
+		Now: func() time.Time {
+			h.clock.Lock()
+			defer h.clock.Unlock()
+			return h.now
+		},
+		LiveCheckEvery: liveCheckInTests,
 	})
 	require.NoError(t, err)
 	return h

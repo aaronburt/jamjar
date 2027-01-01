@@ -1,0 +1,114 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"github.com/aaronburt/jamjar/internal/live"
+)
+
+const (
+	liveCheckEvery   = 30 * time.Second
+	liveWriteTimeout = 10 * time.Second
+
+	liveTypeJob     = "job"
+	liveTypeMessage = "message"
+	liveTypeText    = "live"
+
+	closedNotSignedIn  = "not_signed_in"
+	closedConnectAgain = "connect_again"
+)
+
+var errCutOff = errors.New("cut off by the live hub")
+
+type liveJSON struct {
+	Type    string       `json:"type"`
+	Job     *jobJSON     `json:"job,omitempty"`
+	JobID   int64        `json:"job_id,omitempty"`
+	Message *messageJSON `json:"message,omitempty"`
+	Source  string       `json:"source,omitempty"`
+	Text    string       `json:"text,omitempty"`
+	Start   bool         `json:"start,omitempty"`
+}
+
+func toLiveJSON(event live.Event) liveJSON {
+	switch {
+	case event.Job != nil:
+		job := toJobJSON(*event.Job)
+		return liveJSON{Type: liveTypeJob, Job: &job}
+	case event.Message != nil:
+		message := toMessageJSON(*event.Message)
+		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobID, Message: &message}
+	default:
+		return liveJSON{Type: liveTypeText, JobID: event.Text.JobID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}
+	}
+}
+
+func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
+	if err := s.checkBrowserOrigin(r); err != nil {
+		s.refuseOtherWebsite(w, r, err)
+		return
+	}
+	session, signedIn := s.sessionOrRefusal(w, r)
+	if !signedIn {
+		return
+	}
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{s.publicHost}})
+	if err != nil {
+		s.logger.WarnContext(r.Context(), "live channel handshake failed", "error", err)
+		return
+	}
+	defer func() { _ = conn.CloseNow() }()
+
+	ctx, cancel := context.WithCancelCause(conn.CloseRead(r.Context()))
+	defer cancel(nil)
+	page := s.live.Join(func() { cancel(errCutOff) })
+	defer s.live.Leave(page)
+	check := time.NewTicker(s.liveCheck)
+	defer check.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			if errors.Is(context.Cause(ctx), errCutOff) {
+				s.closeLive(r, conn, websocket.StatusTryAgainLater, closedConnectAgain)
+			}
+			return
+		case event := <-page.Events:
+			if !s.withinWriteTimeout(ctx, func(ctx context.Context) error { return wsjson.Write(ctx, conn, toLiveJSON(event)) }) {
+				return
+			}
+		case <-check.C:
+			_, holds, err := s.findSession(ctx, session.IDHash)
+			if err != nil && ctx.Err() == nil {
+				s.logger.ErrorContext(ctx, "live channel could not check its session", "error", err)
+				s.closeLive(r, conn, websocket.StatusInternalError, "internal_error")
+				return
+			}
+			if !holds {
+				s.closeLive(r, conn, websocket.StatusPolicyViolation, closedNotSignedIn)
+				return
+			}
+			if !s.withinWriteTimeout(ctx, conn.Ping) {
+				return
+			}
+		}
+	}
+}
+
+func (s *server) withinWriteTimeout(ctx context.Context, send func(ctx context.Context) error) bool {
+	ctx, cancel := context.WithTimeout(ctx, liveWriteTimeout)
+	defer cancel()
+	return send(ctx) == nil
+}
+
+func (s *server) closeLive(r *http.Request, conn *websocket.Conn, code websocket.StatusCode, reason string) {
+	if err := conn.Close(code, reason); err != nil {
+		s.logger.DebugContext(r.Context(), "live channel closed before its closing message", "error", err)
+	}
+}

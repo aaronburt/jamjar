@@ -17,6 +17,8 @@ import (
 
 const testKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+func ignoreOutput(string) {}
+
 func helperAnswering(t *testing.T, answer http.HandlerFunc) *Client {
 	t.Helper()
 	server := httptest.NewServer(answer)
@@ -24,18 +26,20 @@ func helperAnswering(t *testing.T, answer http.HandlerFunc) *Client {
 	return NewClient(server.URL, testKey)
 }
 
-func TestRunSendsTheCommandWithTheKeyAndGathersItsOutput(t *testing.T) {
+func TestRunSendsTheCommandWithTheKeyAndPassesItsOutputOnAsItArrives(t *testing.T) {
 	var method, path, key, sent string
+	var printed []string
 	client := helperAnswering(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		method, path, key, sent = r.Method, r.URL.Path, r.Header.Get("Authorization"), string(body)
 		fmt.Fprint(w, `{"output":"one\n"}`+"\n"+`{"output":"two\n"}`+"\n"+`{"exit_code":3,"output_cut":true}`+"\n")
 	})
 
-	result, err := client.Run(context.Background(), Command{JobID: 7, Command: `echo "hi"`})
+	result, err := client.Run(context.Background(), Command{JobID: 7, Command: `echo "hi"`}, func(text string) { printed = append(printed, text) })
 
 	require.NoError(t, err)
 	assert.Equal(t, Result{Output: "one\ntwo\n", ExitCode: 3, OutputCut: true}, result)
+	assert.Equal(t, []string{"one\n", "two\n"}, printed)
 	assert.Equal(t, http.MethodPost, method)
 	assert.Equal(t, "/commands", path)
 	assert.Equal(t, "Bearer "+testKey, key)
@@ -47,7 +51,7 @@ func TestRunReportsACommandThatTimedOut(t *testing.T) {
 		fmt.Fprint(w, `{"output":"started\n"}`+"\n"+`{"timed_out":true}`+"\n")
 	})
 
-	result, err := client.Run(context.Background(), Command{JobID: 7, Command: "sleep 1000"})
+	result, err := client.Run(context.Background(), Command{JobID: 7, Command: "sleep 1000"}, ignoreOutput)
 
 	require.NoError(t, err)
 	assert.Equal(t, Result{Output: "started\n", TimedOut: true}, result)
@@ -60,7 +64,7 @@ func TestRunReadsAPieceOfOutputOfAnySize(t *testing.T) {
 		fmt.Fprint(w, `{"exit_code":0}`+"\n")
 	})
 
-	result, err := client.Run(context.Background(), Command{JobID: 7, Command: "cat big"})
+	result, err := client.Run(context.Background(), Command{JobID: 7, Command: "cat big"}, ignoreOutput)
 
 	require.NoError(t, err)
 	assert.Equal(t, long, result.Output)
@@ -71,7 +75,7 @@ func TestRunFailsWhenTheAnswerStopsBeforeItsClosingLine(t *testing.T) {
 		fmt.Fprint(w, `{"output":"one\n"}`+"\n")
 	})
 
-	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"})
+	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"}, ignoreOutput)
 
 	assert.ErrorContains(t, err, "the sandbox stopped answering before the command ended")
 }
@@ -81,7 +85,7 @@ func TestRunFailsWithTheHelpersReasonWhenItRefuses(t *testing.T) {
 		http.Error(w, "the key is missing or wrong", http.StatusUnauthorized)
 	})
 
-	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"})
+	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"}, ignoreOutput)
 
 	assert.EqualError(t, err, "the sandbox refused the command: the key is missing or wrong")
 }
@@ -91,7 +95,7 @@ func TestRunFailsPlainlyWhenTheHelperCannotBeReached(t *testing.T) {
 	client := NewClient(server.URL, testKey)
 	server.Close()
 
-	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"})
+	_, err := client.Run(context.Background(), Command{JobID: 7, Command: "ls"}, ignoreOutput)
 
 	assert.ErrorContains(t, err, "the sandbox could not be reached")
 }
@@ -108,7 +112,7 @@ func TestCancellingRunClosesTheRequest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	_, err := client.Run(ctx, Command{JobID: 7, Command: "sleep 1000"})
+	_, err := client.Run(ctx, Command{JobID: 7, Command: "sleep 1000"}, ignoreOutput)
 
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 	select {
