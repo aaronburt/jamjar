@@ -1082,6 +1082,17 @@ Ask level: Strict
 - Revisit when: Tailwind's class lists make components hard to read, or a major version changes how themes are written.
 - Check: none yet; a lint rule against hand-typed values is to be chosen with the page's lint tools.
 
+### D101 The live channel's messages and timings
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D93 fixes what the live channel carries. Its exact messages and the numbers behind it were approved as a list.
+- Decision: Each message has a type. A job message holds the job as the job addresses give it. A message message holds job_id and the message as the job addresses give it. A live message holds job_id, text and source, which is reply or command; the first piece is marked start, which clears what was shown before. A saved message replaces its job's live text, and a model call tried again starts its text over. On connecting, a page gets the unfinished text so far of every running job; the page connects first and reads the job second. Every 30 seconds the core checks that the page is there and its session holds. A page 256 messages behind is cut off and connects again.
+- Options considered: Approve as listed (the fewest kinds of message that show replies and command output live). Change some first.
+- Consequences: A page can stay open up to 30 seconds after its session ends elsewhere. A slow page cannot hold up a job or fill the core's memory.
+- Revisit when: The page needs a kind of message this list lacks.
+- Check: The tests in internal/live, internal/server and internal/agent.
+
 ## Proposed
 
 ## Delegations
