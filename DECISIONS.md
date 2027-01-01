@@ -1170,6 +1170,17 @@ Ask level: Strict
 - Revisit when: The owner wants colours to mean something, or runs enough jobs at once that repeats confuse.
 - Check: none yet; a test that consecutive jobs get different colours belongs with the job code.
 
+### D110 The design rules live in DESIGN.md at the top of the repository
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The design rules (colour roles, type, spacing, voice, what each part is for) sat only in the design system page, which sessions writing page code do not read unless told to. The owner asked that the page is not thrown together.
+- Decision: The design rules live in DESIGN.md at the repository root, and CLAUDE.md gains one line pointing to it, so every session that writes page code reads it first.
+- Options considered: DESIGN.md at the top (read by every session the way DECISIONS.md is; the file and the design system page must be kept in step). A DESIGN.md inside the ui folder (found only by a session already looking there). Only the design system page (nothing added to the repository; not versioned with the code). Moving the file later is a small change.
+- Consequences: Changes to the rules go by pull request. The design system page stays the place to look at the parts; DESIGN.md is what code follows.
+- Revisit when: The file and the page drift apart often enough to mislead.
+- Check: none.
+
 ## Proposed
 
 ## Delegations
