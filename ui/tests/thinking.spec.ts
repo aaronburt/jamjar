@@ -9,7 +9,7 @@ import {
   startChat,
   test,
 } from "./core";
-import type { StandIn } from "./stand-in";
+import { gate, type StandIn } from "./stand-in";
 
 const thinker = "deepseek-r1:7b";
 
@@ -100,6 +100,43 @@ signedInTest(
       default_model_thinking: "",
     });
     expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "a level can only be picked once its model is saved",
+  async ({ page }) => {
+    const { closed, open } = gate();
+    await page.request.put("/api/settings", {
+      data: { default_model: "ollama/plain" },
+    });
+    await page.route("**/api/settings", async (route) => {
+      if (route.request().method() === "PUT") {
+        await closed;
+      }
+      await route.continue();
+    });
+    await page.goto("/settings/models");
+    const panel = await openModel(page, "New chats");
+    const model = panel.getByRole("combobox");
+    await expectReadyToType(model);
+    const asked = page.waitForRequest(
+      (request) =>
+        request.method() === "PUT" && request.url().endsWith("/api/settings"),
+    );
+    await model.fill("deepseek");
+    await model.press("Enter");
+    await asked;
+    await expect(model).toHaveValue(thinker);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    );
+    await expect(levelBox(panel)).toBeHidden({ timeout: 1 });
+
+    open();
+
+    await expect(levelBox(panel)).toBeVisible();
+    expect((await saved(page)).default_model).toBe(`ollama/${thinker}`);
   },
 );
 
