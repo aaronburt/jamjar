@@ -52,6 +52,11 @@ export interface Settings {
   web_access: boolean;
 }
 
+export interface Provider {
+  id: string;
+  name: string;
+}
+
 export interface LiveText {
   source: "reply" | "command";
   text: string;
@@ -122,6 +127,8 @@ export interface Jobs {
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
   saveSettings(settings: SettingsChange): Promise<JobOutcome>;
+  providers(): Promise<Provider[] | undefined>;
+  models(provider: string): Promise<string[] | undefined>;
   clear(): void;
 }
 
@@ -164,6 +171,16 @@ async function attempt(act: () => Promise<void>): Promise<JobOutcome> {
     return { ok: false, problem: problemOf(error) };
   }
   return { ok: true };
+}
+
+async function unlessItFails<Answer>(
+  read: () => Promise<Answer>,
+): Promise<Answer | undefined> {
+  try {
+    return await read();
+  } catch {
+    return undefined;
+  }
 }
 
 export function createJobs(
@@ -367,6 +384,22 @@ export function createJobs(
           settings,
         );
         change({ settings: answer.settings });
+      }),
+    providers: () =>
+      unlessItFails(async () => {
+        const answer = await call<{ providers: Provider[] }>(
+          "GET",
+          "/api/providers",
+        );
+        return answer.providers;
+      }),
+    models: (provider) =>
+      unlessItFails(async () => {
+        const answer = await call<{ models: string[] }>(
+          "GET",
+          `/api/providers/${provider}/models`,
+        );
+        return answer.models;
       }),
     clear: () => store.set(emptyJobs),
   };

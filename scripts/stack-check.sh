@@ -173,6 +173,8 @@ run_real_job() {
   answer=$(jq --null-input --arg password "$(od -An -v -N 32 -t x1 /dev/urandom | tr --delete ' \n')" '{new_password: $password}' |
     api PUT /password --data @-)
   same "the first visitor sets the password" null "$(jq --compact-output .error <<<"$answer")"
+  same "the provider lists the model" true \
+    "$(api GET "/providers/${model%%/*}/models" | jq --arg model "${model#*/}" '(.models // []) | index($model) != null')"
   answer=$(api PUT /settings --data "{\"default_model\":\"$model\"}")
   same "the default model is set" "$model" "$(jq --raw-output '.settings.default_model // .error.message' <<<"$answer")"
 

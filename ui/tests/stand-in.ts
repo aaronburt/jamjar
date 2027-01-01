@@ -28,6 +28,7 @@ export interface StandIn {
   verdicts: string[];
   webAnswers: string[];
   webCalls: unknown[];
+  models: { names: string[] | undefined };
   stop: () => Promise<void>;
 }
 
@@ -149,8 +150,21 @@ export async function startStandIn(): Promise<StandIn> {
   const verdicts: string[] = [];
   const webAnswers: string[] = [];
   const webCalls: unknown[] = [];
+  const models: StandIn["models"] = { names: ["other", "test-model"] };
   const server = createServer((request, response) => {
     void (async () => {
+      if (request.url?.endsWith("/models")) {
+        if (models.names === undefined) {
+          response.writeHead(500, { "Content-Type": "application/json" });
+          response.end('{"error":{"message":"No list today."}}');
+          return;
+        }
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(
+          JSON.stringify({ data: models.names.map((id) => ({ id })) }),
+        );
+        return;
+      }
       if (request.method !== "POST") {
         response.writeHead(405).end();
         return;
@@ -194,6 +208,7 @@ export async function startStandIn(): Promise<StandIn> {
     verdicts,
     webAnswers,
     webCalls,
+    models,
     async stop() {
       server.closeAllConnections();
       server.close();

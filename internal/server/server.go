@@ -50,7 +50,7 @@ type Config struct {
 	Store     Store
 	Logger    *slog.Logger
 	PublicURL *url.URL
-	Providers []string
+	Models    ModelLister
 
 	ClassifierModel string
 
@@ -67,7 +67,7 @@ type server struct {
 	logger       *slog.Logger
 	now          func() time.Time
 	publicOrigin string
-	providers    []string
+	models       ModelLister
 	classifier   string
 	jobs         JobRunner
 	live         *live.Hub
@@ -102,7 +102,7 @@ func New(config Config) (http.Handler, error) {
 		logger:       config.Logger,
 		now:          config.Now,
 		publicOrigin: origin(config.PublicURL),
-		providers:    config.Providers,
+		models:       config.Models,
 		classifier:   config.ClassifierModel,
 		jobs:         config.Jobs,
 		live:         config.Live,
@@ -137,6 +137,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
 	mux.HandleFunc("POST /api/jobs/{id}/checks/{check}", s.requireSession(s.postCheckAnswer))
 	mux.HandleFunc("GET /api/live", s.getLive)
+	mux.HandleFunc("GET /api/providers", s.requireSession(s.getProviders))
+	mux.HandleFunc("GET /api/providers/{provider}/models", s.requireSession(s.getProviderModels))
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))

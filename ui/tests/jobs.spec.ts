@@ -17,18 +17,15 @@ test("the first job asks for a default model, then starts", async ({
   });
   standIn.replies.push({ pieces: ["Hello."] });
   await page.goto("/");
-  const model = page.getByLabel("Default model");
+  const model = page.getByRole("combobox", { name: "Model" });
+  await expect(model).toBeEnabled();
   await expectAccessible(page);
 
-  await model.fill("claude");
   await page.getByRole("button", { name: "Save this model" }).click();
-  await expect(model).toHaveAccessibleDescription(
-    /Write it as provider\/model/,
-  );
-  await model.fill("openai/gpt");
-  await page.getByRole("button", { name: "Save this model" }).click();
-  await expect(model).toHaveAccessibleDescription(/is not turned on/);
-  await model.fill("vllm/test-model");
+  await expect(model).toHaveAccessibleDescription(/Choose a model first/);
+  await expect(model).toBeFocused();
+  await model.pressSequentially("test");
+  await page.getByRole("option", { name: "test-model" }).click();
   await page.getByRole("button", { name: "Save this model" }).click();
 
   const box = page.getByLabel("What should JamJar do?");
@@ -44,9 +41,7 @@ test("the first job asks for a default model, then starts", async ({
   await expect(page).toHaveTitle("Say hello · JamJar");
   await expect(page.getByRole("main")).toContainText(/Done at \d\d:\d\d/);
   await expect(page.getByRole("article").last()).toContainText("Hello.");
-  expect(
-    complaints.filter((complaint) => !complaint.includes("status of 400")),
-  ).toEqual([]);
+  expect(complaints).toEqual([]);
 });
 
 signedInTest(

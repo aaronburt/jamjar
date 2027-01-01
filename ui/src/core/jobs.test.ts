@@ -273,6 +273,23 @@ test("a changed setting is sent alone and kept", async () => {
   expect(store.get().settings?.default_model).toBe("openai/other");
 });
 
+test("a provider's models are read, and a list that fails is missing", async () => {
+  const { jobs, calls } = jobsAnswering((_, address) => {
+    if (address === "/api/providers") {
+      return { providers: [{ id: "openai", name: "OpenAI" }] };
+    }
+    if (address === "/api/providers/openai/models") {
+      return { models: ["first"] };
+    }
+    throw new ApiError(502, "models_unavailable");
+  });
+
+  expect(await jobs.providers()).toEqual([{ id: "openai", name: "OpenAI" }]);
+  expect(await jobs.models("openai")).toEqual(["first"]);
+  expect(await jobs.models("gemini")).toBeUndefined();
+  expect(calls).toHaveLength(3);
+});
+
 const step = (id: string, description = `Step ${id}`) => ({
   id,
   description,

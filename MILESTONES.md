@@ -42,7 +42,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Goal: A job reaches the web only through an MCP server the classifier allowed, and a call that does not fit the owner's request stalls the job for the owner.
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: a job's fitting MCP call is allowed and answered, an unfitting call is refused twice and the job waits for the owner, a switched-off server is never called, and the sandbox cannot reach any MCP container.
-- Status: In progress
+- Status: Done
 - Placed by: user
 
 ### Work
