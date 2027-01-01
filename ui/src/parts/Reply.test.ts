@@ -92,3 +92,57 @@ test("half-written bold is already bold while a reply is written", () => {
 test("a single tilde is not a strike-through", () => {
   expect(html("20~25 or 30~35")).toContain("20~25 or 30~35");
 });
+
+const chart = (text: string) => `Costs:\n\n\`\`\`chart\n${text}\n\`\`\``;
+const costs = chart(
+  '{"type":"bar","title":"Running cost","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}',
+);
+
+test("a chart block is drawn with its title and values", () => {
+  const shown = html(costs);
+  expect(shown).toMatch(/<figcaption[^>]*>Running cost<\/figcaption>/);
+  expect(shown).toContain("£57");
+  expect(shown).not.toMatch(/<pre|style=/);
+});
+
+test("words in a chart are shown as text", () => {
+  const shown = html(
+    chart(
+      '{"type":"pie","title":"<img src=x>","labels":["<b>a</b>","b"],"series":[{"values":[1,2]}]}',
+    ),
+  );
+  expect(shown).toContain("&lt;img src=x&gt;");
+  expect(shown).not.toMatch(/<img|<b>/);
+});
+
+test("a chart that can't be drawn says so and shows what was written", () => {
+  const shown = html(chart('{"type":"radar"}'));
+  expect(shown).toContain("could not draw this chart");
+  expect(shown).toMatch(/<pre[^>]*>.*radar/);
+});
+
+test("a half-written chart shows none of its code", () => {
+  const shown = renderToStaticMarkup(
+    createElement(Reply, {
+      text: 'Costs:\n\n```chart\n{"type":"bar","lab',
+      writing: true,
+    }),
+  );
+  expect(shown).toContain("Drawing a chart.");
+  expect(shown).not.toContain("type");
+});
+
+test("a copied chart is a table of its numbers", () => {
+  const copied = renderToStaticMarkup(
+    createElement(CopiedReply, { text: costs }),
+  );
+  expect(copied).toContain("<p><strong>Running cost</strong></p><table>");
+  expect(copied).toContain("<tr><td>Bosch</td><td>£57</td></tr>");
+});
+
+test("the spoken reply names a chart and leaves out its code", () => {
+  const said = spoken(costs);
+  expect(said).toContain("Chart: Running cost.");
+  expect(said).not.toContain("type");
+  expect(spoken("Run `ls`\n\n```sh\nls -l\n```")).toMatch(/Run ls.*ls -l/s);
+});

@@ -105,7 +105,7 @@ func TestTheOwnersInstructionsReplaceTheDefaultUntilPutBack(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, stored)
 
-	named := read(`{"service_name":"Marmalade"}`)
+	named := read(`{"agent_name":"Marmalade"}`)
 	assert.True(t, strings.HasPrefix(named.Instructions, "You are Marmalade, an agent"), named.Instructions)
 	assert.Equal(t, named.Instructions, named.DefaultInstructions)
 	read(`{"instructions":"` + named.DefaultInstructions + `"}`)

@@ -2,6 +2,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { Spinner } from "./Spinner";
 
 interface IconButtonProps {
+  id?: string;
   name: string;
   icon: Icon;
   type: "button" | "submit";
@@ -9,10 +10,12 @@ interface IconButtonProps {
   danger?: boolean;
   busy?: boolean;
   held?: boolean;
+  describedBy?: string;
   onPress?: () => void;
 }
 
 export function IconButton({
+  id,
   name,
   icon: Drawing,
   type,
@@ -20,11 +23,14 @@ export function IconButton({
   danger = false,
   busy = false,
   held = false,
+  describedBy,
   onPress,
 }: IconButtonProps) {
   return (
     <button
+      id={id}
       type={type}
+      aria-describedby={describedBy}
       aria-label={name}
       title={name}
       aria-disabled={busy || held || undefined}

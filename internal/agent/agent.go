@@ -23,7 +23,7 @@ const (
 	MaxInstructions     = 4000
 	InstructionsSetting = "instructions"
 
-	StandingInstructions = "You are " + defaultServiceName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
+	StandingInstructions = "You are " + defaultAgentName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
 	cutOffNote        = "The model's reply was cut off at %s tokens."
@@ -33,8 +33,11 @@ const (
 	askingCommandNote = "Waiting for you to allow or deny a command."
 	askingSiteNote    = "Waiting for you to allow or deny a website."
 
-	serviceNameInstruction = " Your name is %s."
+	agentNameInstruction   = " Your name is %s."
 	ownerNameInstruction   = " The owner's name is %s."
+	chartInstruction       = ` To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label.`
+	visualInstruction      = " The owner prefers visual answers. When numbers can be compared or change over time, show a chart, and use a table for other comparisons. Keep the words around them short. Never make up numbers to fill a chart."
+	textInstruction        = " The owner prefers answers in words. Show a chart only when the owner asks for one, and use a table only when words would be hard to follow."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
 	memoryOffInstruction   = " " + memoryOffResult
@@ -499,12 +502,12 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	if err != nil {
 		return "", err
 	}
-	called, _, err := r.store.Setting(ctx, ServiceNameSetting)
-	if err != nil {
-		return "", err
-	}
-	if called != "" && instructions != starting {
-		instructions += fmt.Sprintf(serviceNameInstruction, called)
+	if instructions != starting {
+		called, _, err := r.store.Setting(ctx, AgentNameSetting)
+		if err != nil {
+			return "", err
+		}
+		instructions += fmt.Sprintf(agentNameInstruction, cmp.Or(called, defaultAgentName))
 	}
 	name, _, err := r.store.Setting(ctx, OwnerNameSetting)
 	if err != nil {
@@ -512,6 +515,16 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	}
 	if name != "" {
 		instructions += fmt.Sprintf(ownerNameInstruction, name)
+	}
+	style, _, err := r.store.Setting(ctx, ReplyStyleSetting)
+	if err != nil {
+		return "", err
+	}
+	instructions += chartInstruction
+	if style == RepliesText {
+		instructions += textInstruction
+	} else {
+		instructions += visualInstruction
 	}
 	if !webOn {
 		instructions += webOffInstruction
@@ -540,14 +553,11 @@ type Settings interface {
 }
 
 func Instructions(ctx context.Context, settings Settings) (current, starting string, err error) {
-	starting = StandingInstructions
-	called, _, err := settings.Setting(ctx, ServiceNameSetting)
+	called, _, err := settings.Setting(ctx, AgentNameSetting)
 	if err != nil {
 		return "", "", err
 	}
-	if called != "" {
-		starting = strings.Replace(starting, defaultServiceName, called, 1)
-	}
+	starting = strings.Replace(StandingInstructions, defaultAgentName, cmp.Or(called, defaultAgentName), 1)
 	own, _, err := settings.Setting(ctx, InstructionsSetting)
 	if err != nil {
 		return "", "", err
@@ -556,15 +566,25 @@ func Instructions(ctx context.Context, settings Settings) (current, starting str
 }
 
 func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {
-	progress.Begin(live.SourceReply)
+	progress.Begin(live.SourceThinking)
 	var text strings.Builder
+	replying := false
 	var end *llm.End
 	for piece, err := range r.model.Stream(ctx, request) {
 		if err != nil {
 			return "", nil, err
 		}
 		text.WriteString(piece.Text)
-		progress.Write(piece.Text)
+		switch {
+		case replying:
+			progress.Write(piece.Text)
+		case strings.TrimSpace(text.String()) != "":
+			replying = true
+			progress.Begin(live.SourceReply)
+			progress.Write(text.String())
+		default:
+			progress.Write(piece.Thinking)
+		}
 		if piece.End != nil {
 			end = piece.End
 		}

@@ -131,7 +131,7 @@ signedInTest(
     const question = page.getByLabel("Home page question");
     await expect(question).toHaveAttribute(
       "placeholder",
-      "What should JamJar do?",
+      "What should Jammy do?",
     );
     await question.fill("What is next?");
     await question.press("Enter");
@@ -144,13 +144,13 @@ signedInTest(
 
     await page.goto("/settings/appearance");
     await page
-      .getByRole("button", { name: "Back to What should JamJar do?" })
+      .getByRole("button", { name: "Back to What should Jammy do?" })
       .click();
     await expect(question).toHaveValue("");
     await expect(page.getByText("Saved.")).toBeAttached();
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "What should JamJar do?" }),
+      page.getByRole("heading", { name: "What should Jammy do?" }),
     ).toBeVisible();
   },
 );

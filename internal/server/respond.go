@@ -37,7 +37,11 @@ func (s *server) writeInternalError(w http.ResponseWriter, r *http.Request, err 
 }
 
 func (s *server) readJSON(w http.ResponseWriter, r *http.Request, into any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBodyBytes))
+	return s.readJSONUpTo(w, r, into, maxRequestBodyBytes)
+}
+
+func (s *server) readJSONUpTo(w http.ResponseWriter, r *http.Request, into any, most int64) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "The request body is not the JSON this address expects.")

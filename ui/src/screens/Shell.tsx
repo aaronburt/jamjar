@@ -3,6 +3,8 @@ import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
 import { ChatList, type Search } from "../parts/ChatList";
 import { JobBar } from "../parts/JobList";
+import { Logo } from "../parts/Logo";
+import { useLogoAddress } from "../parts/LogoAddress";
 import { useServiceName } from "../parts/ServiceName";
 
 interface ShellProps {
@@ -58,8 +60,10 @@ export function Shell({
 
 export function Wordmark() {
   const name = useServiceName();
+  const own = useLogoAddress();
   return (
-    <div className="flex h-16 flex-none items-center border-b-2 border-hairline px-5 font-display text-title-sm">
+    <div className="flex h-16 flex-none items-center gap-2 border-b-2 border-hairline px-5 font-display text-title-sm">
+      <Logo size="bar" own={own} />
       <span className="min-w-0 truncate">{name}</span>
     </div>
   );

@@ -2,6 +2,7 @@ import {
   CaretDownIcon,
   CaretRightIcon,
   CheckIcon,
+  DotsThreeIcon,
   GlobeIcon,
   MinusIcon,
   ShieldCheckIcon,
@@ -10,7 +11,7 @@ import {
   UserIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   commandTool,
   splitAnswer,
@@ -21,11 +22,12 @@ import {
   type Turn,
 } from "../core/jobs";
 import { FileName } from "./FileName";
-import { useServiceName } from "./ServiceName";
+import { useAgentName } from "./AgentName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Reply } from "./Reply";
 import { ReplyActions } from "./ReplyActions";
 import { Spinner } from "./Spinner";
+import { Thinking } from "./Thinking";
 
 type AgentTurn = Extract<Turn, { who: "agent" }>;
 
@@ -140,6 +142,67 @@ function StepLine({ step, early }: { step: ShownStep; early: boolean }) {
   );
 }
 
+type ThoughtsKey = AgentPart["key"] | "live";
+
+interface Following {
+  newest?: ThoughtsKey;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+const FollowingContext = createContext<Following>({
+  open: false,
+  setOpen: () => undefined,
+});
+
+interface ThoughtsProps {
+  name: ThoughtsKey;
+  text: string;
+  arriving?: boolean;
+}
+
+function Thoughts({ name, text, arriving = false }: ThoughtsProps) {
+  const following = useContext(FollowingContext);
+  const [chosen, setChosen] = useState(false);
+  const isNewest = following.newest === name;
+  const open = isNewest ? following.open : chosen;
+  const setOpen = isNewest ? following.setOpen : setChosen;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        className={`${line} -ml-2`}
+        onClick={() => setOpen(!open)}
+      >
+        {arriving ? (
+          <Thinking />
+        ) : (
+          <DotsThreeIcon
+            weight="bold"
+            className="size-5 flex-none"
+            aria-hidden="true"
+          />
+        )}
+        <span className={arriving ? "sr-only" : ""}>Thoughts</span>
+        <Caret open={open} />
+      </button>
+      {open ? (
+        <p className="mb-2 ml-1 border-l-2 border-hairline pl-5 text-small wrap-anywhere whitespace-pre-wrap text-ink-muted">
+          {text}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function newestThoughts(turns: Turn[]): ThoughtsKey | undefined {
+  const last = turns.findLast((turn) => turn.who === "agent");
+  return last?.thoughts === undefined
+    ? last?.parts.findLast((part) => part.thoughts !== undefined)?.key
+    : "live";
+}
+
 function Parts({
   parts,
   early = [],
@@ -149,6 +212,11 @@ function Parts({
 }) {
   return parts.map((part) => (
     <div key={part.key} data-message={part.key} className="flex flex-col gap-2">
+      {part.thoughts ? (
+        <div className={isEarly(part, early) ? "max-wide:hidden" : ""}>
+          <Thoughts name={part.key} text={part.thoughts} />
+        </div>
+      ) : null}
       {part.text ? <Reply text={part.text} /> : null}
       {part.steps.length > 0 ? (
         <ul aria-label="Steps" className="-mx-2 flex flex-col">
@@ -165,13 +233,18 @@ function Parts({
   ));
 }
 
+function isEarly({ steps }: AgentPart, early: ShownStep[]): boolean {
+  return steps.length > 0 && steps.every((step) => early.includes(step));
+}
+
 interface FoldedProps {
   took: number;
   parts: AgentPart[];
+  answer: AgentPart[];
   unfolded: boolean;
 }
 
-function Folded({ took, parts, unfolded }: FoldedProps) {
+function Folded({ took, parts, answer, unfolded }: FoldedProps) {
   const [open, setOpen] = useState(unfolded);
   const steps = parts.flatMap((part) => part.steps);
   return (
@@ -188,6 +261,9 @@ function Folded({ took, parts, unfolded }: FoldedProps) {
       {open ? (
         <div className="ml-1 flex flex-col gap-2 border-l-2 border-hairline pl-5">
           <Parts parts={parts} />
+          {answer.map(({ key, thoughts }) =>
+            thoughts ? <Thoughts key={key} name={key} text={thoughts} /> : null,
+          )}
         </div>
       ) : null}
     </div>
@@ -241,12 +317,20 @@ function AgentSaid({ turn, folds, found }: AgentSaidProps) {
         key={holdsFound ? found : "folded"}
         took={took}
         parts={work}
+        answer={answer}
         unfolded={holdsFound}
       />
       {answer.length === 0 && text ? <Reply text={text} /> : null}
-      <Parts parts={answer} />
+      <Parts parts={answer.map((part) => ({ ...part, thoughts: undefined }))} />
     </>
   );
+}
+
+function doing(turn: AgentTurn): string {
+  if (turn.thinking) {
+    return "is thinking";
+  }
+  return turn.writing === undefined ? "said" : "is writing";
 }
 
 interface ConversationProps {
@@ -268,8 +352,9 @@ export function Conversation({
   onRegenerate,
   onShowReply,
 }: ConversationProps) {
-  const name = useServiceName();
-  return turns.map((turn, place) =>
+  const name = useAgentName();
+  const [open, setOpen] = useState(false);
+  const shown = turns.map((turn, place) =>
     turn.who === "owner" ? (
       <article
         key={turn.key}
@@ -304,9 +389,13 @@ export function Conversation({
         className="flex w-full flex-col gap-2 text-body text-ink"
       >
         <h2 className="sr-only">
-          {turn.writing === undefined ? `${name} said` : `${name} is writing`}
+          {name} {doing(turn)}
         </h2>
         <AgentSaid key={turn.key} turn={turn} folds={folds} found={found} />
+        {turn.thoughts ? (
+          <Thoughts name="live" text={turn.thoughts} arriving={turn.thinking} />
+        ) : null}
+        {turn.thinking && !turn.thoughts ? <Thinking /> : null}
         {turn.writing === undefined ? null : (
           <div>
             <Reply text={turn.writing} writing />
@@ -328,5 +417,10 @@ export function Conversation({
         )}
       </article>
     ),
+  );
+  return (
+    <FollowingContext value={{ newest: newestThoughts(turns), open, setOpen }}>
+      {shown}
+    </FollowingContext>
   );
 }

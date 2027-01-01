@@ -9,6 +9,7 @@ export function isEnded(status: JobStatus): boolean {
   return status === "done" || status === "failed" || status === "stopped";
 }
 
+export type ReplyStyle = "visual" | "text";
 export type InternetLevel = "offline" | "limited" | "full";
 
 export interface Job {
@@ -59,6 +60,7 @@ export interface Message {
   id: number;
   role: "owner" | "agent" | "tool";
   text: string;
+  thinking?: string;
   created_at: string;
   files?: AddedFile[];
   steps?: Step[];
@@ -143,6 +145,8 @@ export interface Settings {
   title_instructions: string;
   default_title_instructions: string;
   service_name: string;
+  agent_name: string;
+  logo: string;
   heading_model: string;
   heading_model_thinking: string;
   suggested_heading: boolean;
@@ -157,12 +161,13 @@ export interface Settings {
   new_chat_safety_check: boolean;
   new_chat_commands: boolean;
   new_chat_memory: boolean;
+  reply_style: ReplyStyle;
   new_chat_internet: InternetLevel;
   numbers: Record<NumberName, NumberSetting>;
 }
 
 export type SettingsChange = Partial<
-  Omit<Settings, "numbers" | "starting_times">
+  Omit<Settings, "numbers" | "starting_times" | "logo">
 > & {
   numbers?: Partial<Record<NumberName, number>>;
 };
@@ -176,8 +181,9 @@ export interface Provider {
 }
 
 export interface LiveText {
-  source: "reply" | "command";
+  source: "thinking" | "reply" | "command";
   text: string;
+  thinking?: string;
 }
 
 export type LiveEvent =
@@ -324,6 +330,8 @@ export interface Jobs {
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
   saveSettings(change: SettingsChange): Promise<JobOutcome>;
+  saveLogo(picture: string): Promise<JobOutcome>;
+  removeLogo(): Promise<JobOutcome>;
   saveProvider(id: string, value: string): Promise<JobOutcome>;
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
@@ -587,6 +595,16 @@ export function createJobs(
       }
     });
 
+  const changeLogo = (method: "PUT" | "DELETE", body?: unknown) =>
+    attempt(async () => {
+      const answer = await call<{ settings: Settings }>(
+        method,
+        "/api/logo",
+        body,
+      );
+      change({ settings: answer.settings });
+    });
+
   return {
     load: () =>
       reading(async () => {
@@ -695,13 +713,18 @@ export function createJobs(
           return;
         case "live": {
           const { live } = store.get();
-          const before = event.start ? "" : (live[event.job_id]?.text ?? "");
+          const last = live[event.job_id];
+          const before = event.start ? "" : (last?.text ?? "");
+          const startedAfter =
+            last?.source === "thinking" ? last.text : undefined;
+          const thinking = event.start ? startedAfter : last?.thinking;
           change({
             live: {
               ...live,
               [event.job_id]: {
                 source: event.source,
                 text: before + event.text,
+                thinking: event.source === "reply" ? thinking : undefined,
               },
             },
           });
@@ -789,6 +812,8 @@ export function createJobs(
           await keepMemory("GET", "/api/notes");
         }
       }),
+    saveLogo: (picture) => changeLogo("PUT", { picture }),
+    removeLogo: () => changeLogo("DELETE"),
     saveProvider: (id, value) => changeProvider("PUT", id, { value }),
     removeProvider: (id) => changeProvider("DELETE", id),
     models: (provider) =>
@@ -846,6 +871,7 @@ export interface ShownStep extends Step {
 export interface AgentPart {
   key: number;
   text: string;
+  thoughts?: string;
   steps: ShownStep[];
 }
 
@@ -856,6 +882,8 @@ export type Turn =
       who: "agent";
       parts: AgentPart[];
       writing?: string;
+      thinking?: true;
+      thoughts?: string;
       took?: number;
       reply?: ShownReply;
     };
@@ -883,6 +911,10 @@ export function waitingCheck(checks: Check[], job: Job): Check | undefined {
   return job.status === "waiting"
     ? checks.find((check) => check.waiting)
     : undefined;
+}
+
+function thoughtsIn(thinking = ""): string | undefined {
+  return thinking.trim() || undefined;
 }
 
 export function conversation(
@@ -959,6 +991,7 @@ export function conversation(
         turn.parts.push({
           key: message.id,
           text: message.text,
+          thoughts: thoughtsIn(message.thinking),
           steps,
         });
         break;
@@ -988,6 +1021,7 @@ export function conversation(
   }
   const latest = lastTurn?.who === "agent" ? lastTurn.parts.at(-1) : undefined;
   const open = latest?.steps.filter((step) => step.state === "unfinished");
+  const idle = shown.every((step) => step.state !== "unfinished");
   const asking = waitingCheck(checks, job) !== undefined;
   if (job.status !== "running" && !asking) {
     const cutShort = job.status === "failed" || job.status === "stopped";
@@ -1011,7 +1045,14 @@ export function conversation(
     open[0].output = live.text;
   }
   if (live?.source === "reply") {
-    agentTurn("writing").writing = live.text;
+    const turn = agentTurn("writing");
+    turn.writing = live.text;
+    turn.thoughts = thoughtsIn(live.thinking);
+  } else if (idle) {
+    const turn = agentTurn("writing");
+    turn.thinking = true;
+    turn.thoughts =
+      live?.source === "thinking" ? thoughtsIn(live.text) : undefined;
   }
   return turns;
 }

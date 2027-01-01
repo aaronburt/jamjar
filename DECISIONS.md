@@ -2882,6 +2882,116 @@ Ask level: Strict
 - Revisit when: A real model asks for sites it does not need, or never asks.
 - Check: internal/agent/command_test.go, internal/agent/site_test.go, internal/outside/classifier_test.go
 
+### D270 A chat shows that its model is thinking, and the thoughts can be read
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked, in message cmsg_01F22mS2wV35v5vJWLbhpnt3JhbvhWAFpho5HXvy1unxm3, for a sign that the model is thinking, and suggested "...". Until now nothing showed (D115, D121). Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt381ALU5eJ42z5XUoJxH1H7f.
+- Decision: Three dots stand where the next reply will appear whenever a chat waits for its model, and open to show the model's thoughts. They fade in turn, stand still on devices set to reduce motion, and go when words arrive or a step starts. Screen readers find a heading such as "JamJar is thinking".
+- Options considered: Just the dots (quiet; no telling how long it has been). Dots and the time (shows the wait; a number ticks on the page). Dots that open (a wrong turn can be spotted early; more to build).
+- Consequences: Replaces the parts of D115 and D121 that kept thinking off the page. A slow provider looks the same as real thinking. Claude's calls, not on the card: thoughts travel on the live channel as a source named thinking, and a chat's messages carry them in a field named thinking.
+- Revisit when: The owner can't tell a stuck model from a thinking one.
+- Check: internal/agent/agent_test.go, internal/llm/llm_test.go, ui/src/core/jobs.test.ts, ui/tests/jobs.spec.ts
+
+### D271 The model's thoughts stay in the chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The dots go when the reply starts, which can be while the owner is still reading. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt37viP45uypeVT7Vo1kuPD2w.
+- Decision: Each time the model thought, a line named Thoughts stays and opens to show them. These lines fold away with the steps. The dots open only once the model shares a thought. Thoughts show as plain text. Once the owner opens the newest, new ones open by themselves until they close them or leave the chat.
+- Options considered: Keep them in the chat (readable any time, also in older chats; a line for each time it thought). Only while it thinks (the chat stays clean; thoughts can vanish mid-read).
+- Consequences: A reply without steps gets one extra line above it, and reading a chat also loads its thoughts. Not on the card: when a newer thought arrives, the one before it closes.
+- Revisit when: The extra lines get in the way, or thoughts make long chats slow to open.
+- Check: internal/server/jobs_test.go, ui/tests/jobs.spec.ts
+
+### D272 JamJar's logo is the jar from Jammy
+- Date: 2027-01-01
+- Decided by: user (in the prompt); its colours and places on cards
+- Area: interfaces
+- Context: JamJar had no logo, only its name. The owner sent the drawing of the jar with a face from Jammy, the project that JamJar follows, and said that it should be JamJar's default logo. Its pale lid almost disappears on the light theme.
+- Decision: The jar with a face is JamJar's logo, in Jammy's pink with a grey lid, the same in both themes. It stands beside the name above the chats, over the sign-in box and in the browser tab, and doesn't move.
+- Options considered: Pink jar, grey lid (the lid shows in both themes; not quite Jammy's own). Pink jar, pale lid (exactly Jammy's; the lid is faint on light). Raspberry jar, white face (JamJar's palette; less like Jammy, and like a raspberry chat).
+- Consequences: The drawing is one file, `ui/src/theme/logo.svg`, with its own colours, which the theme's contrast check does not cover.
+- Revisit when: none foreseen
+- Check: ui/tests/shell.spec.ts
+
+### D273 The agent has a name of its own, Jammy by default
+- Date: 2027-01-01
+- Decided by: user (in the prompt); where each name is used on a card
+- Area: interfaces
+- Context: One name covered both JamJar and the agent in its chats (D227, D228). The owner asked that the agent be named Jammy by default, as the spiritual successor to Jammy. Every default can be changed in Settings.
+- Decision: The agent is called Jammy until the owner gives it another name, in the row Agent's name in Settings, under Appearance, up to 30 characters. Its name is used in the home page's questions, in "said", "is writing" and "is thinking", and in what the model is told. JamJar's name stays above the chats, in the browser tab and in error messages. When the owner has written their own instructions, "Your name is" and the name always follow them.
+- Options considered: Approve as built (the product and its agent are told apart; two names to set). Change some first.
+- Consequences: Replaces in D227 the name's use in questions and for the speaker, and D228's shared name and its rule that nothing is added when no name is chosen. The first words of D83 become "You are Jammy". A name already given to JamJar no longer renames the agent. It is kept as the setting `agent_name`.
+- Revisit when: Two names confuse.
+- Check: internal/agent/agent_test.go, internal/agent/permissions_test.go, internal/agent/notes_test.go, internal/server/settings_test.go and ui/tests/home.spec.ts
+
+### D274 The owner can put a picture of their own in the logo's place
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The jar is the default logo (D272), and every default can be changed in Settings.
+- Decision: The owner uploads a PNG, JPEG or WebP picture in Logo, the first row in Settings under Appearance, and an arrow brings the jar back. The browser shrinks the picture to fit 256 by 256 pixels, and JamJar redraws it before keeping it, so anything hidden in the file is dropped. It is kept in the database, and only the signed-in owner can open it. It shows above the chats and in the browser tab. The sign-in page keeps the jar. SVG files are refused, because they can carry code.
+- Options considered: Upload your own picture (any logo; JamJar stores and checks a picture). Pick the jar's colour (nothing to store; always the jar). Keep the jar fixed (nothing to build; an exception to the rule on defaults).
+- Consequences: The picture is in every backup of the database. Fine detail is lost, and a very wide logo looks small. It is kept as the setting `logo`, in base64.
+- Revisit when: none foreseen
+- Check: internal/server/logo_test.go and ui/tests/logo.spec.ts
+
+### D275 Replies use the full width of the column
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: interfaces
+- Context: The chat's column is up to 1040 px wide, but a reply's text stopped at 700 px (D163), so the right of the column stayed empty on a computer.
+- Decision: Everything in a reply, and the model's thoughts above it, runs the full width of the chat's column. The column stays up to 1040 px. The owner's own messages keep their width.
+- Options considered: none; the owner asked for this directly.
+- Consequences: Replaces in D163 the 700 px limit on text, for replies. On a wide screen a line of a reply can hold well over 100 characters, which is harder to follow than the usual 80. Nothing changes on a phone.
+- Revisit when: Long replies are tiring to read on a wide screen.
+- Check: ui/tests/reply.spec.ts
+
+### D276 Replies can be Visual or Text
+- Date: 2027-01-01
+- Decided by: user (in the prompt); the words and rules on a card
+- Area: interfaces
+- Context: The owner asked for an option in Settings that changes what the model is told, so that its replies are more or less visual. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3A192sbowytomDpfzAdxmcg.
+- Decision: Settings, Instructions starts with a row named Replies: Visual or Text. It covers every chat and counts from a chat's next step. Its words follow the instructions and names, also when the owner wrote their own (D221). Visual adds "The owner prefers visual answers. When numbers can be compared or change over time, show a chart, and use a table for other comparisons. Keep the words around them short. Never make up numbers to fill a chart." Text adds "The owner prefers answers in words. Show a chart only when the owner asks for one, and use a table only when words would be hard to follow." With both, the model is also told how to write a chart.
+- Options considered: Approve as written (one switch that always works; single chats can't differ). Change some first.
+- Consequences: Adds to what D83 and D223 send with every model call. Kept as the setting `reply_style`.
+- Revisit when: One chat needs the other style, or models ignore the words.
+- Check: internal/agent/agent_test.go, internal/server/settings_test.go and ui/tests/charts.spec.ts
+
+### D277 Replies start on Visual
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The setting of D276 needs a starting value. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt38CnwVxrwJBB1YgjDFo48Ub.
+- Decision: Replies are Visual until the owner picks Text.
+- Options considered: Visual (graphs show up straight away; some replies get longer and cost more tokens). Text (replies stay as they were; graphs only when asked for).
+- Consequences: Chats that already exist become Visual too.
+- Revisit when: Charts turn up where they don't help.
+- Check: internal/server/settings_test.go and ui/tests/charts.spec.ts
+
+### D278 JamJar draws its own charts in replies
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked that the Markdown of replies support graphs, as a component in the design that the model can use. Until now a reply could show tables but no graph, and pictures become links (D212). Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3QpjcWzNDXbd58hEMAT9S65.
+- Decision: The page has a Chart part that draws bar, line and pie charts from a code block marked `chart` in a reply. The model gives the kind and the numbers; the part decides the look, by DESIGN.md. No library is added.
+- Options considered: JamJar's own charts (match the page, nothing to install; no flowcharts, and each new kind is built by hand). Own charts plus Mermaid (adds flowcharts and timelines; loosens the page's rule on styles, and a large library to update). Mermaid for everything (many kinds at once; plainer charts, the same looser rule, about 210 KB more to load).
+- Consequences: Flowcharts and timelines stay out. Tried on 2027-01-01, Mermaid 13.0.0 draws solid black shapes under the page's Content-Security-Policy.
+- Revisit when: Replies need flowcharts, or a kind of chart that is hard to draw by hand.
+- Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts and ui/tests/charts.spec.ts
+
+### D279 The small details of charts
+- Date: 2027-01-01
+- Decided by: user; the decimals of money by claude, told to the owner
+- Area: interfaces
+- Context: Building D278 needed details that were not on its card. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3DC2KyQzZJVesit4zTeDgvd.
+- Decision: The model is told: "To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label." A chart holds up to 60 bars or 400 points. A pie with more than 5 parts is drawn as bars. Five chart colours are added to the theme, separate from the chats' colours. An amount of money with pence shows two decimals, as in £49.50, and a whole one shows none. Copying a reply puts a chart in as a table of its numbers, and as its JSON in plain text. A chart that can't be drawn says so and shows what was written.
+- Options considered: Keep as built (every chart looks the same; a model can't choose colours or sizes). Change some.
+- Consequences: The look is written down in DESIGN.md under Charts.
+- Revisit when: Models often write charts that can't be drawn.
+- Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts, ui/src/theme/contrast.test.ts and ui/tests/charts.spec.ts
+
 ## Proposed
 
 ## Asked for

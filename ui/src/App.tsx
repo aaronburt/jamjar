@@ -5,13 +5,16 @@ import type { Router, Screen } from "./core/router";
 import type { Session, SessionState } from "./core/session";
 import type { Store } from "./core/store";
 import type { Theme } from "./core/theme";
+import { AgentName, defaultAgentName } from "./parts/AgentName";
 import { Banner } from "./parts/Banner";
 import { Button } from "./parts/Button";
 import { EntryCard } from "./parts/EntryCard";
 import { PasswordScreen } from "./screens/PasswordScreen";
+import { LogoAddress } from "./parts/LogoAddress";
 import { Go } from "./parts/Link";
 import { defaultServiceName, ServiceName } from "./parts/ServiceName";
 import { SignedIn, signedInTitle } from "./screens/SignedIn";
+import jar from "./theme/logo.svg";
 
 interface AppProps {
   router: Router;
@@ -58,6 +61,7 @@ export function App({
   const { settings, reading } = jobsState;
   const waiting = state.known && state.signedIn && reading === "reading";
   const named = settings?.service_name || defaultServiceName;
+  const logo = settings?.logo ?? "";
   const heading = useRef<HTMLHeadingElement>(null);
   const title = titleOf(state, screen, jobsState);
   const shownBefore = useRef<string>(undefined);
@@ -71,6 +75,13 @@ export function App({
       document.title = `${title} · ${named}`;
     }
   }, [title, named]);
+
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (icon) {
+      icon.href = logo || jar;
+    }
+  }, [logo]);
 
   useEffect(() => {
     if (title === undefined || place === undefined) {
@@ -117,22 +128,27 @@ export function App({
       />
     );
   }
+  const unread = waiting && !settings;
   return (
-    <ServiceName value={waiting && !settings ? "" : named}>
-      <Go value={router.go}>
-        <SignedIn
-          router={router}
-          screen={screen}
-          jobs={jobs}
-          state={jobsState}
-          session={session}
-          devices={devices}
-          devicesState={devicesState}
-          theme={theme}
-          titleRef={heading}
-          title={title ?? ""}
-        />
-      </Go>
+    <ServiceName value={unread ? "" : named}>
+      <AgentName value={unread ? "" : settings?.agent_name || defaultAgentName}>
+        <LogoAddress value={logo}>
+          <Go value={router.go}>
+            <SignedIn
+              router={router}
+              screen={screen}
+              jobs={jobs}
+              state={jobsState}
+              session={session}
+              devices={devices}
+              devicesState={devicesState}
+              theme={theme}
+              titleRef={heading}
+              title={title ?? ""}
+            />
+          </Go>
+        </LogoAddress>
+      </AgentName>
     </ServiceName>
   );
 }

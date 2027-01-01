@@ -637,6 +637,25 @@ func TestStreamKeepsTheModelsThinkingApartFromItsReply(t *testing.T) {
 	assert.JSONEq(t, `{"command":"ls"}`, end.ToolCalls[0].Arguments)
 }
 
+func TestStreamYieldsTheModelsThinkingAsItArrives(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeEvents(w, thinkingReply...)
+	}
+	client := newClient(t, map[string]Provider{"opencode-go": {APIKey: "key-for-opencode", BaseURL: provider.server.URL}})
+
+	var pieces []Piece
+	for piece, err := range client.Stream(context.Background(), toolRequest("opencode-go/deepseek-v4.1-flash")) {
+		require.NoError(t, err)
+		if piece.End == nil {
+			pieces = append(pieces, piece)
+		}
+	}
+
+	assert.Equal(t, []Piece{{Thinking: "The owner wants a list. "}, {Thinking: "I will run ls."}, {Text: "Checking."}}, pieces)
+}
+
 func TestStreamSendsEarlierThinkingBackWithEveryAgentMessage(t *testing.T) {
 	provider := newStandIn(t)
 	client := newClient(t, map[string]Provider{"opencode-go": {APIKey: "key-for-opencode", BaseURL: provider.server.URL}})

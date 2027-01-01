@@ -44,7 +44,7 @@ signedInTest(
     ).toBeVisible();
     ending.open();
     await expect(
-      chat.getByRole("heading", { name: "JamJar said" }),
+      chat.getByRole("heading", { name: "Jammy said" }),
     ).toBeVisible();
     await expect(chat.getByRole("cell", { name: "£499" })).toBeVisible();
     await expect(
@@ -53,6 +53,32 @@ signedInTest(
     await expect(chat).toContainText("Compare **dryers**");
     await expect(chat).not.toContainText("**Bosch");
     await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+  },
+);
+
+signedInTest(
+  "a reply's text is as wide as the column",
+  async ({ page, standIn }) => {
+    const long = "The heat pump model costs least to run. ".repeat(12).trim();
+    standIn.replies.push({
+      pieces: [`${long}\n\n- ${long}\n\n> ${long}\n\n---`],
+    });
+    await page.goto(await startChat(page, "Compare dryers"));
+    const said = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { name: "Jammy said" }) });
+    await expect(said).toBeVisible();
+
+    const column = (await said.boundingBox())?.width ?? 0;
+    expect(column).toBeGreaterThan(0);
+    for (const block of [
+      said.getByRole("paragraph").first(),
+      said.getByRole("list"),
+      said.getByRole("blockquote"),
+    ]) {
+      expect((await block.boundingBox())?.width).toBeCloseTo(column, 0);
+    }
     await expectNoSidewaysScroll(page);
   },
 );

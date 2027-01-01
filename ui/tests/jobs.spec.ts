@@ -42,7 +42,7 @@ test("the first start asks for a provider, then a model, then a name, then a job
 
   const name = page.getByLabel("Your name");
   await expect(
-    page.getByRole("heading", { name: "What should JamJar call you?" }),
+    page.getByRole("heading", { name: "What should Jammy call you?" }),
   ).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
@@ -54,7 +54,7 @@ test("the first start asks for a provider, then a model, then a name, then a job
 
   const box = page.getByLabel("Say what you want done");
   await expect(
-    page.getByRole("heading", { name: "What should JamJar do?" }),
+    page.getByRole("heading", { name: "What should Jammy do?" }),
   ).toBeVisible();
   await expect(
     page
@@ -72,6 +72,113 @@ test("the first start asks for a provider, then a model, then a name, then a job
   await expect(page.getByRole("article").last()).toContainText("Hello.");
   expect(complaints).toEqual([]);
 });
+
+signedInTest(
+  "a chat shows that it is thinking until its reply has words or a step runs",
+  async ({ page, standIn }) => {
+    const first = gate();
+    const running = gate();
+    const second = gate();
+    const ending = gate();
+    standIn.replies.push(
+      {
+        pieces: [],
+        before: first.closed,
+        steps: [{ command: "ls photos", description: "List the photos" }],
+      },
+      {
+        pieces: ["\n\n", "One photo."],
+        before: second.closed,
+        beforeEnd: ending.closed,
+      },
+    );
+    standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
+    await page.goto(await startChat(page, "Count the photos"));
+
+    const thinking = page.getByRole("heading", { name: "Jammy is thinking" });
+    await expect(thinking).toBeAttached();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+    await page.reload();
+    await expect(thinking).toBeAttached();
+
+    first.open();
+    await expect(page.getByRole("main")).toContainText("Working: List");
+    await expect(thinking).toHaveCount(0);
+
+    running.open();
+    await expect(thinking).toBeAttached();
+
+    second.open();
+    await expect(page.getByRole("main")).toContainText("One photo.");
+    await expect(thinking).toHaveCount(0);
+    ending.open();
+    await expect(page.getByRole("main")).toContainText(/Done at/);
+    await expect(thinking).toHaveCount(0);
+  },
+);
+
+signedInTest(
+  "the model's thoughts can be read while it thinks and afterwards",
+  async ({ page, standIn }) => {
+    const first = gate();
+    const running = gate();
+    const second = gate();
+    const ending = gate();
+    standIn.replies.push(
+      {
+        thinking: ["The folder ", "**first**."],
+        afterThinking: first.closed,
+        pieces: [],
+        steps: [{ command: "ls photos", description: "List the photos" }],
+      },
+      {
+        thinking: ["Only one photo."],
+        afterThinking: second.closed,
+        pieces: ["One photo."],
+        beforeEnd: ending.closed,
+      },
+    );
+    standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
+    await page.goto(await startChat(page, "Count the photos"));
+
+    const main = page.getByRole("main");
+    const thoughts = page.getByRole("button", { name: "Thoughts" });
+    await expect(thoughts).toHaveAttribute("aria-expanded", "false");
+    await expect(main).not.toContainText("The folder");
+    await expectAccessible(page);
+    await thoughts.click();
+    await expect(main).toContainText("The folder **first**.");
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    first.open();
+    await expect(main).toContainText("Working: List");
+    await expect(main).toContainText("The folder **first**.");
+    running.open();
+    await expect(main).toContainText("Only one photo.");
+    await expect(main).not.toContainText("The folder");
+    await expect(thoughts).toHaveCount(2);
+
+    second.open();
+    await expect(
+      page.getByRole("heading", { name: "Jammy is writing" }),
+    ).toBeAttached();
+    await expect(main).toContainText("Only one photo.");
+    ending.open();
+    await expect(main).toContainText(/Done at/);
+    await expect(thoughts).toHaveCount(0);
+
+    await page.reload();
+    await openSteps(page);
+    await expect(thoughts).toHaveCount(2);
+    await expect(main).not.toContainText("The folder");
+    await thoughts.first().click();
+    await expect(main).toContainText("The folder **first**.");
+    await expect(main).not.toContainText("Only one photo.");
+    await expectAccessible(page);
+  },
+);
 
 signedInTest(
   "a job is watched live, from its first words to its last",
@@ -100,7 +207,7 @@ signedInTest(
     const main = page.getByRole("main");
     await expect(main).toContainText("I will look first.");
     await expect(
-      page.getByRole("heading", { name: "JamJar is writing" }),
+      page.getByRole("heading", { name: "Jammy is writing" }),
     ).toBeAttached();
     await expect(main).toContainText("Working");
     await expectAccessible(page);

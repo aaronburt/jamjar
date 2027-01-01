@@ -5,7 +5,11 @@ import "github.com/aaronburt/jamjar/internal/store"
 const (
 	OwnerNameSetting   = "owner_name"
 	ServiceNameSetting = "service_name"
-	defaultServiceName = "JamJar"
+	AgentNameSetting   = "agent_name"
+	ReplyStyleSetting  = "reply_style"
+	RepliesVisual      = "visual"
+	RepliesText        = "text"
+	defaultAgentName   = "Jammy"
 )
 
 type Limit = store.Limit

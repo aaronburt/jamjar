@@ -48,12 +48,12 @@ func TestASuggestedNoteWaitsForTheOwnerWhileTheChatCarriesOn(t *testing.T) {
 	assert.Equal(t, job.PublicID, memory.Waiting[0].JobPublicID)
 	assert.Equal(t, []string{noteAskedResult}, w.results(job.ID))
 
-	assert.Equal(t, StandingInstructions, w.model.seen()[1].System)
+	assert.Equal(t, StandingInstructions+visualReplies, w.model.seen()[1].System)
 	require.NoError(t, w.store.AnswerNoteRequest(context.Background(), memory.Waiting[0].ID, true, noon))
 	require.NoError(t, w.store.AddNote(context.Background(), "Prefers pounds.", noon))
 	other := w.newJob("Something else")
 	w.waitForStatus(other.ID, store.StatusDone)
-	assert.Equal(t, StandingInstructions+"\n\nNotes from the owner's memory, each approved by the owner:\n- [1] No early trains.\n- [2] Prefers pounds.", w.model.seen()[2].System)
+	assert.Equal(t, StandingInstructions+visualReplies+"\n\nNotes from the owner's memory, each approved by the owner:\n- [1] No early trains.\n- [2] Prefers pounds.", w.model.seen()[2].System)
 }
 
 func TestABadSuggestionGoesBackToTheModelWithItsReason(t *testing.T) {
@@ -83,7 +83,7 @@ func TestAChatWithMemoryOffNeitherSeesNorSuggestsNotes(t *testing.T) {
 	job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Commands: true})
 	w.waitForStatus(job.ID, store.StatusDone)
 
-	assert.Equal(t, StandingInstructions+memoryOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
+	assert.Equal(t, StandingInstructions+visualReplies+memoryOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
 	assert.Empty(t, w.model.seen()[0].Tools)
 	assert.Equal(t, []string{memoryOffResult}, w.results(job.ID))
 	assert.Empty(t, w.memory().Waiting)
@@ -102,6 +102,6 @@ func TestTheOwnersInstructionsTakeThePlaceOfTheStandingOnes(t *testing.T) {
 	require.Eventually(t, func() bool { return len(w.model.seen()) == 2 }, 5*time.Second, 5*time.Millisecond)
 	w.waitForStatus(job.ID, store.StatusDone)
 
-	assert.Equal(t, StandingInstructions, w.model.seen()[0].System)
-	assert.Equal(t, "Answer in French.", w.model.seen()[1].System)
+	assert.Equal(t, StandingInstructions+visualReplies, w.model.seen()[0].System)
+	assert.Equal(t, "Answer in French. Your name is Jammy."+visualReplies, w.model.seen()[1].System)
 }
