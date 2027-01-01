@@ -1,0 +1,201 @@
+# Decisions
+
+Ask level: Strict
+
+## Accepted
+
+### D1 One owner, no user accounts
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: JamJar is a ground-up rebuild of Jammy, which has one owner. Who signs in shapes every table, secret and running job.
+- Decision: JamJar serves one owner.
+- Options considered: One owner (simplest to secure; a second person needs a second install; hard to undo). Several users (shared server; owner checks everywhere; hard to undo).
+- Consequences: Sign-in, data and secrets stay simple. Adding people later means a data migration and separating each person's jobs.
+- Revisit when: Anyone other than the owner needs to sign in.
+- Check: none
+
+### D2 One sandbox, a separate user per job
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Jammy runs every job's commands in one shared sandbox container, so jobs can read and break each other's files.
+- Decision: Jobs run in one sandbox container, each as its own unprivileged user with its own folder.
+- Options considered: Separate user per job (no Docker socket; shared kernel and memory limit; hard to undo). One shared sandbox (least to build; jobs interfere; hard to undo). New container per job (strongest separation; needs a Docker socket holder; hard to undo).
+- Consequences: Jobs cannot touch each other's files and ending a job stops everything its user started. Jobs still share a kernel, installed programs and one memory limit.
+- Revisit when: Jobs come from people the owner does not trust, or jobs need their own memory and processor limits.
+- Check: none
+
+### D3 Write our own agent loop
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Jammy's approvals, secret masking and handling of hostile web content all live inside its own loop.
+- Decision: JamJar runs its own agent loop inside the server program.
+- Options considered: Own loop (full control, any provider; most code to own; hard to undo). Claude Agent SDK (ready tools and permissions; Claude only, Python or TypeScript, Anthropic commercial terms; hard to undo). opencode server (many providers; interface documented as experimental, licence unverified; hard to undo).
+- Consequences: Every security check sits in code we control and any provider can be used. Tools, context trimming and sub-agents are ours to build.
+- Revisit when: Maintaining the loop costs more than the control is worth.
+- Check: none
+
+### D4 Go server with a React and TypeScript page
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The aims are simple setup, speed, security and low running cost. Jammy is a Go server with an embedded React and TypeScript page.
+- Decision: The server is written in Go and the web interface in React with TypeScript.
+- Options considered: Go and React (low memory, one static program; two languages; rewrite to undo). TypeScript throughout (one language; heavier runtime; rewrite to undo).
+- Consequences: Low memory and one static server program. Two languages to keep, and fewer ready-made agent kits than TypeScript has.
+- Revisit when: D3 is answered with an agent kit that needs TypeScript or Python.
+- Check: none
+
+### D5 Store data in one SQLite file
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: One owner on one server, with simple setup and low running cost as aims. Jammy already runs on one SQLite file.
+- Decision: JamJar keeps its data in one SQLite file.
+- Options considered: SQLite file (nothing extra to run; one writer at a time; migration script to undo). Postgres container (many writers, richer queries; another container, more memory and a secret; migration script to undo).
+- Consequences: No extra container, memory or password. Many jobs writing at once queue behind each other.
+- Revisit when: A second service needs the data, or write queues slow jobs down.
+- Check: none
+
+### D6 Built-in sign-in
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: One owner, with simple setup as an aim. Jammy has its own sign-in with a password, optional authenticator codes, passkeys and API keys.
+- Decision: JamJar has its own sign-in and does not depend on an outside sign-in service.
+- Options considered: Built-in (works from first start; we own the sign-in code; moving the account to undo). Owner's identity provider (no password code; needs that service running first; moving the account to undo).
+- Consequences: Setup stays one command. Password storage, lockouts and recovery are ours to get right. Which factors it offers is still to be decided.
+- Revisit when: The owner wants one login shared across their self-hosted apps.
+- Check: none
+
+### D7 WebSocket for live updates
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Every screen that shows a running job needs a live channel from the Go server to the React page. Jammy uses JSON web requests plus a WebSocket.
+- Decision: Live updates travel over a WebSocket; actions use ordinary JSON web requests.
+- Options considered: Server event stream (built in, no proxy setup; one-way only; rewrite of streaming code to undo). WebSocket (two-way, allows a live terminal; library, origin checks and proxy setup; rewrite of streaming code to undo).
+- Consequences: An interactive terminal in the page is possible. Origin checks, reconnecting and resuming a stream are ours to build, and a WebSocket library is needed.
+- Revisit when: The two-way channel goes unused and its upkeep is not worth it.
+- Check: none
+
+### D8 Reach model providers through the Bifrost library
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The agent loop (D3) needs a layer that talks to AI model providers. Jammy uses github.com/maximhq/bifrost/core in-process.
+- Decision: JamJar uses the Bifrost core library, in-process, to reach model providers.
+- Options considered: Own thin adapters (smallest, no third-party code near API keys; each provider is our code; one module to undo). Vendors' official libraries (kept current; one dependency per provider; one module to undo). Bifrost (many providers by configuration; large dependency tree in the trusted program; one module to undo).
+- Consequences: Adding a provider is mostly configuration. The trusted program carries a large dependency tree, and Jammy needed extra provider code beside it. Licence is Apache 2.0 per its README (page copy dated 2026-10-11).
+- Revisit when: A needed provider feature is missing from Bifrost, or its dependency tree causes a security or size problem.
+- Check: none
+
+### D9 Sandbox has no internet; all outside access is MCP, gated by the core
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The sandbox runs whatever the agent decides to run, including code a hostile page talked it into. Jammy let it reach approved sites through a filter in the core.
+- Decision: The sandbox has no internet connection. Everything outside it, including web search and any browser, is reached only as an MCP server through an MCP client the core approves. A classifier checks each MCP call against the conversation and denies calls that do not fit, and each MCP server can be switched off outright.
+- Options considered: Approved sites via a core filter (installs work; filter to build; moderate to undo). No internet, MCP only (nothing leaks directly; no downloads from inside the sandbox; moderate to undo). Open internet (least to build; files can leave; moderate to undo).
+- Consequences: One gate for every outside action and no egress filter to build. Jobs cannot install or download from inside the sandbox unless an MCP server does it for them. The classifier comes later.
+- Revisit when: Jobs routinely need downloads that no MCP server can reasonably provide.
+- Check: none
+
+### D10 Sign in with a password and passkeys only
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Built-in sign-in (D6) needs its methods fixed before the account table and sign-in screens are built. Jammy offers a password, authenticator codes and passkeys.
+- Decision: The owner signs in with a password and passkeys. There are no authenticator codes.
+- Options considered: Password plus codes (works on any address, no library; code on each new device; easy to add to). Password, codes and passkeys (everything Jammy has; most code; easy to add to). Password only (least to build; weakest; easy to add to).
+- Consequences: Fingerprint, face or security-key sign-in with no codes to type. Passkeys need a library and, per Jammy's notes, a domain over HTTPS or localhost; on a bare IP address only the password works.
+- Revisit when: The owner needs a second step on an address where passkeys cannot work.
+- Check: none
+
+### D11 Use the pure-Go SQLite driver, modernc.org/sqlite
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: SQLite (D5) in a Go server (D4) needs a driver library, and the choice fixes how the server is built and packaged. Jammy uses the pure-Go one.
+- Decision: The server uses modernc.org/sqlite.
+- Options considered: modernc, pure Go (one static program, no C compiler; reported as somewhat slower; small change to undo). mattn/go-sqlite3, C-based (original SQLite code, usually faster; build needs a C compiler; small change to undo).
+- Consequences: The server builds the same everywhere and fits a minimal image. It is a translation of SQLite, so it can trail the original's releases.
+- Revisit when: Measured write speed becomes a problem.
+- Check: none
+
+### D12 Build the React page into the server program
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: The Go server (D4) and React page need a delivery route, which fixes the build steps and the Compose file. Jammy embeds the page in the server.
+- Decision: The finished page files are packed into the Go server program, and one container serves both.
+- Options considered: Built in (one program and container, versions always match; page change needs a new server image; moderate to undo). Separate web container (page updates alone; extra container and proxy, versions can drift; moderate to undo).
+- Consequences: Simplest setup and cheapest to run. Building the server always needs the page built first.
+- Revisit when: The page needs updating far more often than the server.
+- Check: none
+
+### D13 Only the agent loop calls MCP servers
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D9 routes all outside access through MCP, approved by the core and checked by a classifier. It left open whether programs running in the sandbox may call MCP themselves.
+- Decision: Only the agent loop in the core calls MCP servers. Programs in the sandbox cannot.
+- Options considered: Agent loop only (every call is a model decision the classifier can judge; scripts cannot fetch; hard to undo). Sandbox programs too (scripts fetch mid-run; classifier must judge calls made by code; hard to undo).
+- Consequences: The sandbox needs no route to the MCP gate. The agent must fetch data first and hand it to its script.
+- Revisit when: Scripted bulk fetching from inside a job becomes a real need.
+- Check: none
+
+### D14 Each built-in MCP server runs in its own container
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Under D9 web search, any browser and all other outside access are MCP servers the core approves. The ones JamJar ships with read hostile web content, so where they sit decides what a compromised one can touch.
+- Decision: Each MCP server that JamJar ships with runs in its own container, reachable only by the core.
+- Options considered: A container per server (a compromised one reaches nothing else; more containers and memory; moderate to undo). One shared tools container (lowest memory; servers share one fate; moderate to undo). Inside the core program (no extra containers; trusted program handles hostile content; moderate to undo).
+- Consequences: Each server gets only the network it needs and can be left off. Every enabled server adds idle memory.
+- Revisit when: Memory on the host is too tight for the servers in use.
+- Check: none
+
+### D15 Core reaches the sandbox over a private Docker network
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Every command a job runs travels from the core to the sandbox, which has no internet (D9). Jammy uses a socket file in a shared memory-only folder.
+- Decision: The core sends commands to the sandbox over a private Docker network that has no route to the internet.
+- Options considered: Socket file, no network (sandbox has no network card; shared folder the core must treat as hostile; moderate to undo). Private Docker network (ordinary networking, easy to debug, no shared folder; sandbox can probe the core's ports; moderate to undo).
+- Consequences: No folder is shared between the trusted and untrusted sides. Isolation depends on the Docker network settings staying correct, and the core must expose nothing on that network beyond what the link needs.
+- Revisit when: A network misconfiguration or a probe from the sandbox shows the settings are too easy to get wrong.
+- Check: none
+
+### D16 Jobs use only software baked into the sandbox image
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: With no internet in the sandbox (D9), a job cannot install or download a package by itself. Jammy's sandbox installs through an approved route to package sites.
+- Decision: The sandbox image ships with a fixed set of languages and tools, and jobs cannot add software.
+- Options considered: Baked into the image only (nothing new enters the sandbox; jobs fail on a missing package; easy to add an installer later). Installer MCP server (jobs adapt to the task; installed code runs unreviewed; hard to take away).
+- Consequences: No installer to build and no unreviewed package code. The image is bigger, and a new tool means a rebuilt image. Which tools it holds is still to be decided.
+- Revisit when: Real jobs keep failing on missing packages.
+- Check: none
+
+### D17 Code and records live in the private repository aaronburt/jamjar
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: JamJar is a ground-up rebuild and had no repository. Jammy's code is in the public repository j3.
+- Decision: JamJar's code and this record live in a new private GitHub repository, aaronburt/jamjar.
+- Options considered: New private repository (clean start and history; one more repository; easy to undo). A branch in j3 (beside Jammy; two unrelated codebases in one public repository; easy to undo). No repository yet (nothing to set up; no code can be written).
+- Consequences: The rebuild has its own history and stays private until the owner publishes it.
+- Revisit when: The owner wants to publish JamJar or merge it with Jammy.
+- Check: none
+
+## Proposed
+
+## Delegations
+- 2027-01-01: Always ask. No implied defaults: every architectural or implementation decision goes to the owner on a card, whether or not it seems important.
+
+## Claude's calls
+
+## Superseded
