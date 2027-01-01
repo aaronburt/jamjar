@@ -950,6 +950,17 @@ Ask level: Strict
 - Revisit when: Someone hosts JamJar on Windows without WSL, or setup needs to do more than write a file.
 - Check: The stack check runs the script before starting Compose.
 
+### D88 The sandbox container's limits and rights
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D50 locks every container down and left the sandbox's limit numbers and the helper's rights to be agreed. Jammy's sandbox allows 4 GB, 2 processors and 512 processes and keeps seven rights.
+- Decision: The sandbox has 2 GB of memory, 2 processors and at most 512 processes, shared by all jobs. All special rights are dropped except SETUID, SETGID, CHOWN and KILL, with no gaining rights later. Its file system is read-only; jobs write only in their own folder and in a shared memory-only /tmp of 256 MB. Job folders live on the Docker volume jamjar_jobs. One private network, jamjar_sandbox, with no route out, holds only the core and the sandbox. The image is Ubuntu 26.04 pinned by digest (sha256:a8417def3fc3…, confirmed against the registry on this date) with only the helper added. It restarts unless stopped by hand.
+- Options considered: Approve as listed (the tightest set that still runs a command as a job's user; each line loosens with one edit). Change some (list revised before building).
+- Consequences: The helper cannot read or change a job's files itself, only run commands as the job's user. Job folders survive restarts and updates.
+- Revisit when: A real job needs more memory or processes, or the helper needs file access for a file tool.
+- Check: The stack check confirms the lock-down settings on the running container.
+
 ## Proposed
 
 ## Delegations
