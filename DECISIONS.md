@@ -378,6 +378,17 @@ Ask level: Strict
 - Revisit when: Route grouping by hand becomes unwieldy.
 - Check: none
 
+### D36 JamJar is for everyday, non-private work; the classifier is a reasonable check, not a vault
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: An agent can place what it holds into the arguments of an allowed MCP call, so no classifier fully prevents leaks. The owner set the intended use when this was raised.
+- Decision: JamJar is built for things the owner could discuss in ordinary day-to-day conversation, run by an agent they trust and judge competent. Highly private material is not a supported use, and leak prevention is proportionate, not absolute.
+- Options considered: Everyday use with a proportionate check (simple, cheap judge; a determined leak can succeed; easy to tighten later). Treating all job data as secret (stronger guarantees; far more machinery and refusals; not wanted).
+- Consequences: The classifier checks that a call fits the request and looks plainly wrong calls over, without heavy leak-proofing. Private material in a job is at the owner's own risk.
+- Revisit when: The owner wants to run private or sensitive material through JamJar.
+- Check: none
+
 ## Proposed
 
 ## Delegations
