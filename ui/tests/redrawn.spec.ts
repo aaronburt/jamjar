@@ -10,9 +10,9 @@ import { gate } from "./stand-in";
 signedInTest(
   "finished steps stay unfolded when the owner switches folding off",
   async ({ page, standIn }) => {
-    await page.goto("/settings");
+    await page.goto("/settings/appearance");
     const folding = page.getByRole("switch", {
-      name: /Fold steps away when a chat finishes/,
+      name: "Fold steps when a chat finishes",
     });
     await expect(folding).toBeChecked();
     await folding.press("Space");

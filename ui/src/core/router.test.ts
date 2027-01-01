@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createRouter, screenAt, type Place } from "./router";
+import { addressOf, createRouter, screenAt, type Place } from "./router";
 
 function fakePlace(path: string) {
   const entries = [path];
@@ -27,7 +27,11 @@ test("each address has its screen and any other address has the not-found screen
   expect(screenAt("//")).toEqual({ name: "not-found" });
   expect(screenAt("/chats")).toEqual({ name: "jobs" });
   expect(screenAt("/settings")).toEqual({ name: "settings" });
-  expect(screenAt("/settings/devices")).toEqual({ name: "devices" });
+  expect(screenAt("/settings/safety-check")).toEqual({
+    name: "settings",
+    section: "safety-check",
+  });
+  expect(screenAt("/settings/devices")).toEqual({ name: "not-found" });
   expect(screenAt("/chats/01a2d04f-3441-70d0-b29f-5b432471c6ff")).toEqual({
     name: "job",
     id: "01a2d04f-3441-70d0-b29f-5b432471c6ff",
@@ -79,3 +83,17 @@ test("a listener that has unsubscribed hears nothing more", () => {
 
   expect(heard).toBe(0);
 });
+
+test.each(["/", "/chats", "/chats/01a2"])(
+  "the screen at %s can be gone back to from Settings",
+  (path) => {
+    expect(addressOf(screenAt(path))).toBe(path);
+  },
+);
+
+test.each(["/settings", "/settings/chats", "/nowhere"])(
+  "%s is not a place to go back to",
+  (path) => {
+    expect(addressOf(screenAt(path))).toBeUndefined();
+  },
+);

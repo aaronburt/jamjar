@@ -33,6 +33,10 @@ export function problemWords(problem: JobProblem): string {
       return "JamJar no longer holds one of these files. Take them out and add them again.";
     case "commands_off":
       return "This chat can’t take files while Commands is off. Take the files out, or switch Commands on.";
+    case "no_classifier_model":
+      return "The safety check has no model. Choose one in Models first.";
+    case "commands_not_checked":
+      return "Commands are not checked. Switch on Check commands too first.";
     case "unreachable":
       return "JamJar could not be reached. Check that it is running, then try again.";
     case "failed":
@@ -152,11 +156,7 @@ export function StartScreen({
             First turn on the provider whose models your chats run on. You can
             add more in Settings.
           </p>
-          <ProviderForm
-            jobs={jobs}
-            providers={state.providers}
-            kind="primary"
-          />
+          <ProviderForm jobs={jobs} providers={state.providers} />
         </>
       ) : null}
       {model === "" && hasProvider ? (

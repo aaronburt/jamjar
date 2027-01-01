@@ -15,6 +15,7 @@ interface PanelProps {
   hover?: string;
   face: ReactNode;
   onBar?: boolean;
+  stretched?: boolean;
   width: keyof typeof widths;
   children: (close: () => void) => ReactNode;
 }
@@ -24,6 +25,7 @@ export function Panel({
   hover = name,
   face,
   onBar = false,
+  stretched = false,
   width,
   children,
 }: PanelProps) {
@@ -31,7 +33,7 @@ export function Panel({
     <DialogTrigger>
       <Button
         aria-label={hover}
-        className={`${bubble} ${onBar ? "bg-page" : "bg-surface"}`}
+        className={`${bubble} ${onBar ? "bg-page" : "bg-surface"} ${stretched ? "max-wide:w-full" : ""}`}
         render={(props) => <button {...props} title={hover} />}
       >
         {face}

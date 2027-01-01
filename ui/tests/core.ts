@@ -135,6 +135,14 @@ export async function startChat(page: Page, message: string): Promise<string> {
   return `/chats/${job.id}`;
 }
 
+export async function openModel(page: Page, use: string) {
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: new RegExp(`^${use}: `) })
+    .click();
+  return page.getByRole("dialog", { name: use });
+}
+
 export async function openSteps(page: Page) {
   await page
     .getByRole("button", { name: /\d steps?/, expanded: false })

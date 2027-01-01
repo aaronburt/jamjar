@@ -31,7 +31,7 @@ signedInTest(
       { pieces: ["Busy."], beforeEnd: never.closed },
       { pieces: ["My turn."] },
     );
-    await page.goto("/settings");
+    await page.goto("/settings/chats");
     const limit = page.getByLabel("Chats working at once");
     await expect(limit).toHaveValue("3");
     await expectAccessible(page);

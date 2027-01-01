@@ -22,11 +22,13 @@ interface PasswordScreenProps {
 
 type Problem = Refusal | { problem: "empty" };
 
-function tooShort(length: number): string {
+export function tooShort(password: string): string {
+  const length = [...password].length;
   return `That password has ${length} ${length === 1 ? "character" : "characters"}. It needs at least ${minPasswordLength}.`;
 }
 
-function tooLong(length: number): string {
+export function tooLong(password: string): string {
+  const length = [...password].length;
   return `That password has ${length} characters. It can have at most ${maxPasswordLength}.`;
 }
 
@@ -37,9 +39,9 @@ function fieldError(problem: Problem | undefined, password: string) {
     case "wrong_password":
       return "That is not the password. Check it and try again.";
     case "password_too_short":
-      return tooShort([...password].length);
+      return tooShort(password);
     case "password_too_long":
-      return tooLong([...password].length);
+      return tooLong(password);
   }
   return undefined;
 }

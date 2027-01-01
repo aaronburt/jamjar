@@ -35,13 +35,13 @@ async function withSecurityKey(page: Page) {
 }
 
 async function addPasskey(page: Page, name: string) {
-  await page.goto("/settings/devices");
+  await page.goto("/settings/sign-in");
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await page.getByLabel("Name of this passkey").fill(name);
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Add this passkey" }).click();
   await expect(
-    page.getByRole("region", { name: "Your passkeys" }).getByText(name).first(),
+    page.getByRole("list", { name: "Passkeys" }).getByText(name).first(),
   ).toBeVisible();
 }
 
@@ -53,9 +53,9 @@ signedInTest.describe("at localhost", () => {
     async ({ page, browser, coreAddress, complaints }) => {
       await withSecurityKey(page);
       await page.goto("/settings");
-      await page.getByRole("link", { name: /^Signed-in devices/ }).click();
+      await page.getByRole("link", { name: "Sign-in" }).click();
       await expect(
-        page.getByRole("heading", { name: "Signed-in devices" }),
+        page.getByRole("heading", { name: "Sign-in", exact: true }),
       ).toBeFocused();
       await page.getByRole("button", { name: "Add a passkey" }).click();
       await expect(page.getByLabel("Name of this passkey")).toBeFocused();
@@ -66,7 +66,7 @@ signedInTest.describe("at localhost", () => {
       await page.getByLabel("Name of this passkey").fill("My laptop");
       await page.getByLabel("Current password").fill(password);
       await page.getByRole("button", { name: "Add this passkey" }).click();
-      const passkeys = page.getByRole("region", { name: "Your passkeys" });
+      const passkeys = page.getByRole("list", { name: "Passkeys" });
       await expect(passkeys.getByRole("listitem")).toContainText("My laptop");
       await expect(passkeys).toBeFocused();
 
@@ -80,7 +80,7 @@ signedInTest.describe("at localhost", () => {
       await page
         .getByRole("listitem")
         .filter({ hasText: "This device" })
-        .getByRole("button", { name: "Sign out" })
+        .getByRole("button", { name: "Sign out", exact: true })
         .click();
       await expect(
         page.getByRole("heading", { name: "Sign in" }),
@@ -97,7 +97,7 @@ signedInTest.describe("at localhost", () => {
 
       await devices
         .getByRole("button", {
-          name: "End this session on Firefox on Windows",
+          name: "Sign out Firefox on Windows",
         })
         .click();
       await expect(devices.getByRole("listitem")).toHaveCount(1);
@@ -113,7 +113,7 @@ signedInTest.describe("at localhost", () => {
     async ({ page }) => {
       await withSecurityKey(page);
       await addPasskey(page, "Old laptop");
-      const passkeys = page.getByRole("region", { name: "Your passkeys" });
+      const passkeys = page.getByRole("list", { name: "Passkeys" });
 
       await page
         .getByRole("button", { name: "Remove the passkey Old laptop" })
@@ -126,7 +126,7 @@ signedInTest.describe("at localhost", () => {
       await expect(passkeys.getByRole("listitem")).toHaveCount(0);
       await expect(passkeys).toBeFocused();
 
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await expect(
         page.getByRole("heading", { name: "Sign in" }),
       ).toBeVisible();
@@ -136,7 +136,7 @@ signedInTest.describe("at localhost", () => {
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in" }).click();
       await expect(
-        page.getByRole("heading", { name: "Signed-in devices" }),
+        page.getByRole("heading", { name: "Sign-in", exact: true }),
       ).toBeVisible();
     },
   );
@@ -145,7 +145,7 @@ signedInTest.describe("at localhost", () => {
     "a wrong password adds no passkey, and a device that stays locked does not sign in",
     async ({ page }) => {
       const key = await withSecurityKey(page);
-      await page.goto("/settings/devices");
+      await page.goto("/settings/sign-in");
       await page.getByRole("button", { name: "Add a passkey" }).click();
       await page.getByRole("button", { name: "Add this passkey" }).click();
       const field = page.getByLabel("Current password");
@@ -161,7 +161,7 @@ signedInTest.describe("at localhost", () => {
       await addPasskey(page, "Laptop");
 
       await key.unlocked(false);
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
       await page
         .getByRole("button", { name: "Sign in with a passkey" })
         .click();
@@ -174,7 +174,7 @@ signedInTest.describe("at localhost", () => {
         .getByRole("button", { name: "Sign in with a passkey" })
         .click();
       await expect(
-        page.getByRole("heading", { name: "Signed-in devices" }),
+        page.getByRole("heading", { name: "Sign-in", exact: true }),
       ).toBeFocused();
     },
   );
@@ -183,7 +183,7 @@ signedInTest.describe("at localhost", () => {
 signedInTest(
   "at a bare IP address the page says why there are no passkeys",
   async ({ page }) => {
-    await page.goto("/settings/devices");
+    await page.goto("/settings/sign-in");
 
     await expect(
       page.getByText(/Passkeys need JamJar to be at an https address/),

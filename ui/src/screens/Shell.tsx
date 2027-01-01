@@ -20,7 +20,6 @@ export function Shell({
   onOlder,
   children,
 }: ShellProps) {
-  const atSettings = at === "settings" || at === "devices";
   return (
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
       {at === "jobs" ? null : (
@@ -40,7 +39,7 @@ export function Shell({
         <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
         </div>
-        <Owner atSettings={atSettings} />
+        <Owner atSettings={false} />
       </nav>
       {children}
     </div>

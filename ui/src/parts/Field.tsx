@@ -24,12 +24,13 @@ export function FieldError({ id, children }: FieldErrorProps) {
 }
 
 export const inputLook =
-  "block h-control w-full min-w-0 rounded-pill border-2 border-outline bg-page px-5 text-body text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
+  "block h-control w-full min-w-0 rounded-pill border-2 border-outline bg-page text-body text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
 
 interface TextFieldProps {
   label: string;
   value: string;
-  hint: string;
+  example?: string;
+  hint?: string;
   error?: string;
   inputRef?: Ref<HTMLInputElement>;
   onChange: (value: string) => void;
@@ -39,6 +40,7 @@ interface TextFieldProps {
 export function TextField({
   label,
   value,
+  example,
   hint,
   error,
   inputRef,
@@ -46,14 +48,19 @@ export function TextField({
   onLeave,
 }: TextFieldProps) {
   const id = useId();
+  const described = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="flex w-full max-w-field flex-col gap-2">
       <label htmlFor={id} className="block text-ui font-semibold text-ink">
         {label}
       </label>
-      <p id={`${id}-hint`} className="text-small text-ink-muted">
-        {hint}
-      </p>
+      {hint ? (
+        <p id={`${id}-hint`} className="text-small text-ink-muted">
+          {hint}
+        </p>
+      ) : null}
       <input
         ref={inputRef}
         id={id}
@@ -61,10 +68,11 @@ export function TextField({
         autoCapitalize="none"
         autoComplete="off"
         spellCheck={false}
+        placeholder={example}
         value={value}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
-        className={inputLook}
+        aria-describedby={described || undefined}
+        className={`${inputLook} px-5 placeholder:text-ink-muted`}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onLeave}
       />
@@ -123,7 +131,7 @@ export function PasswordField({
           disabled={unavailable}
           aria-invalid={error ? true : undefined}
           aria-describedby={described || undefined}
-          className={inputLook}
+          className={`${inputLook} px-5`}
           onChange={(event) => onChange(event.target.value)}
         />
         <Button
@@ -141,13 +149,52 @@ export function PasswordField({
   );
 }
 
+interface TextAreaProps {
+  label: string;
+  value: string;
+  most: number;
+  example: string;
+  onChange: (value: string) => void;
+}
+
+export function TextArea({
+  label,
+  value,
+  most,
+  example,
+  onChange,
+}: TextAreaProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-ui font-semibold text-ink">
+          {label}
+        </label>
+        {value === "" ? null : (
+          <span className="text-small text-ink-muted tabular-nums">
+            {value.length} of {most.toLocaleString("en-GB")}
+          </span>
+        )}
+      </div>
+      <textarea
+        id={id}
+        maxLength={most}
+        placeholder={example}
+        value={value}
+        className="block field-sizing-content min-h-16 w-full resize-none rounded-md border-2 border-outline bg-page px-4 py-2 text-ui text-ink placeholder:text-ink-muted hover:border-ink"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
 interface NumberFieldProps {
   label: string;
   value: number;
   least: number;
   most: number;
   unit?: string;
-  hint: string;
   onSave: (value: number) => Promise<string | undefined>;
 }
 
@@ -157,7 +204,6 @@ export function NumberField({
   least,
   most,
   unit,
-  hint,
   onSave,
 }: NumberFieldProps) {
   const id = useId();
@@ -175,43 +221,41 @@ export function NumberField({
     setError(number === value ? undefined : await onSave(number));
   };
 
-  const described = [
-    unit ? `${id}-unit` : "",
-    `${id}-hint`,
-    error ? `${id}-error` : "",
-  ]
+  const described = [unit ? `${id}-unit` : "", error ? `${id}-error` : ""]
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="flex w-full max-w-field flex-col gap-2">
-      <label htmlFor={id} className="block text-ui font-semibold text-ink">
+    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <label
+        htmlFor={id}
+        className="min-w-0 flex-1 text-ui font-semibold text-ink"
+      >
         {label}
       </label>
-      <div className="flex items-center gap-3">
-        <div className="w-number flex-none">
-          <input
-            id={id}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            value={text}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={described}
-            className={`${inputLook} tabular-nums`}
-            onChange={(event) => setText(event.target.value)}
-            onBlur={() => void leave()}
-          />
-        </div>
-        {unit ? (
-          <span id={`${id}-unit`} className="text-ui text-ink-muted">
-            {unit}
-          </span>
-        ) : null}
+      <div className="w-16 flex-none">
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={text}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described || undefined}
+          className={`${inputLook} px-2 text-center tabular-nums`}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => void leave()}
+        />
       </div>
-      <p id={`${id}-hint`} className="text-small text-ink-muted">
-        {hint}
-      </p>
-      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      {unit ? (
+        <span id={`${id}-unit`} className="text-small text-ink-muted">
+          {unit}
+        </span>
+      ) : null}
+      {error ? (
+        <div className="w-full">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      ) : null}
     </div>
   );
 }

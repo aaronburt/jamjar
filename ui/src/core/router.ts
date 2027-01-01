@@ -1,8 +1,17 @@
+export const settingsSections = [
+  "models",
+  "chats",
+  "safety-check",
+  "appearance",
+  "sign-in",
+] as const;
+
+export type SettingsSection = (typeof settingsSections)[number];
+
 export type Screen =
   | { name: "start" }
   | { name: "jobs" }
-  | { name: "settings" }
-  | { name: "devices" }
+  | { name: "settings"; section?: SettingsSection }
   | { name: "job"; id: string }
   | { name: "not-found" };
 
@@ -28,14 +37,28 @@ export function screenAt(path: string): Screen {
   if (path === "/settings") {
     return { name: "settings" };
   }
-  if (path === "/settings/devices") {
-    return { name: "devices" };
+  const section = settingsSections.find((each) => path === `/settings/${each}`);
+  if (section) {
+    return { name: "settings", section };
   }
   const job = /^\/chats\/([\w-]+)$/.exec(path);
   if (job?.[1]) {
     return { name: "job", id: job[1] };
   }
   return { name: "not-found" };
+}
+
+export function addressOf(screen: Screen): string | undefined {
+  switch (screen.name) {
+    case "start":
+      return "/";
+    case "jobs":
+      return "/chats";
+    case "job":
+      return `/chats/${screen.id}`;
+    default:
+      return undefined;
+  }
 }
 
 export function createRouter(place: Place): Router {
