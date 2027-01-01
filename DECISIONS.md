@@ -686,6 +686,17 @@ Ask level: Strict
 - Revisit when: Passkeys arrive (D60), when the 15 character minimum could drop to NIST's 8 for a password used with a second factor.
 - Check: the sign-in tests in internal/auth, internal/store and internal/server
 
+### D64 A job has one of six named statuses
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A job is a conversation with a status (D26). The status drives the queue (D51), the stall for the owner's approval (D31) and every list in the page.
+- Decision: A job's status is one of queued, running, waiting (for the owner), done, failed or stopped. A job moves from queued to running, may pause as waiting, and ends as done, failed or stopped; adding a message to an ended job queues it again.
+- Options considered: Six named statuses (every list says exactly why a job is not moving; six cases to handle everywhere; adding one later is easy, merging needs a rewrite of stored jobs). Three broad statuses with a free-text reason (fewer cases; queued or running, and done or failed, told apart only by text).
+- Consequences: The queue, the stall and failures each have their own name in the data and the page. Every place that switches on status handles six cases.
+- Revisit when: A real job state turns up that none of the six describes.
+- Check: none yet; the jobs tests will cover it.
+
 ## Proposed
 
 ## Delegations
