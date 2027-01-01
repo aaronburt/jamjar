@@ -818,6 +818,17 @@ Ask level: Strict
 - Revisit when: The agent loop adds tool calls to the model client, or someone needs a proxy.
 - Check: The tests in internal/llm and internal/server.
 
+### D76 A reply with no tool call ends the run as done
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent loop asks the model, runs any tool it asks for, and asks again. D26 and D64 say the agent can set done but not how it says so.
+- Decision: A job's run ends when the model answers without asking for a tool, and the job's status becomes done.
+- Options considered: No tool call means done (simplest, fits milestone 1's single tool; a question to the owner also shows as done; one rule to undo, no data moves). A finish tool marks done (separates jobs that need the owner; a second tool, and a forgetful model leaves jobs waiting). An ask tool marks waiting (done without extra work; a second tool, and a plain-text question still shows as done).
+- Consequences: The loop needs no tool beyond running a command. The job list cannot tell a finished job from one that asked the owner something.
+- Revisit when: Questions get missed once the job list exists.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
