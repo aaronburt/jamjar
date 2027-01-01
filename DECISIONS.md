@@ -1038,6 +1038,17 @@ Ask level: Strict
 - Revisit when: The owner uses a cloud provider that needs more than a key, or a listed provider proves broken.
 - Check: none yet; the model access tests will cover the list.
 
+### D97 Build the page to WCAG 2.2 level AA plus two extras
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The owner asked for a web page that follows real design guidelines. WCAG is the W3C's accessibility standard; version 2.2 is current and version 3 is still a draft (W3C, read 2027-01-01). The level chosen sets contrast, sizes and keyboard rules for every component.
+- Decision: The page meets WCAG 2.2 level AA. It also has a keyboard focus ring at least 2 CSS pixels thick with 3 to 1 contrast, and touch targets of at least 44 by 44 CSS pixels on phone widths.
+- Options considered: AA plus two extras (the usual target plus two cheap protections from level AAA; every colour pair must pass a measured check; easy to loosen). AA exactly (least to check; tightening later revisits every component). AAA wherever possible (most readable; text contrast of 7 to 1 forces the chosen colours darker).
+- Consequences: Text contrast is at least 4.5 to 1 and interface parts 3 to 1 in every theme, everything works from the keyboard, and the page reflows at 320 pixels wide. Colours and components are checked against these before they merge.
+- Revisit when: WCAG 3 becomes a W3C recommendation, or someone with low vision uses JamJar daily.
+- Check: none yet; an automated accessibility check is to be chosen with the page's test tools.
+
 ## Proposed
 
 ## Delegations
