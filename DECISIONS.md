@@ -2305,8 +2305,8 @@ Ask level: Strict
 - Date: 2027-01-01
 - Decided by: user
 - Area: interfaces
-- Context: The owner found the home page's box far too big, and its question off to the left.
-- Decision: "What should JamJar do?" and the box sit in the middle of the page on a computer, and at the top on a phone. The box is the one used inside a chat: one line with the paperclip, the text and Send, growing as the owner types. It is up to 640 px wide, down from 800.
+- Context: The owner found the home page's box far too big, and its question off to the left. They then asked for the box on a phone to be "at the bottom like a messenger app".
+- Decision: "What should JamJar do?" and the box sit together in the middle of the page on a computer. On a phone the box stays at the bottom edge, as in a chat, with the question and the shield in the middle of the space above it. The box is the one used inside a chat: one line with the paperclip, the text and Send, growing as the owner types. It is up to 640 px wide, down from 800.
 - Options considered: One line (smallest, same as in a chat; plainer). Buttons under the words (more room for the words; almost twice as tall).
 - Consequences: There is one shape of message box.
 - Revisit when: Long first messages are awkward to write.
