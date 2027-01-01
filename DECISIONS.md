@@ -532,6 +532,17 @@ Ask level: Strict
 - Revisit when: The setup command becomes a burden to keep working across systems.
 - Check: none
 
+### D50 Containers are locked down in Compose
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Docker's defaults leave a container's extra system rights, writable file system and unlimited memory in place. Jammy's Compose file removes them.
+- Decision: Every container drops all special system rights except the few it needs, cannot gain rights later, has a read-only file system where possible, and has memory and process limits. The sandbox helper keeps only the rights needed to switch between job users.
+- Options considered: Locked down as Jammy (a break-in finds little to do, locks are testable; limits need tuning; easy to loosen). Docker's defaults (works untuned; a compromised container has far more room, a runaway job can exhaust memory; easy to tighten).
+- Consequences: The sandbox is a real wall at no run-time cost. A tool needing a missing right fails until it is granted, and the limit numbers are still to be agreed.
+- Revisit when: A needed tool cannot work within the locks.
+- Check: none
+
 ## Proposed
 
 ## Delegations
