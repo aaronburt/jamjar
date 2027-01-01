@@ -367,6 +367,17 @@ Ask level: Strict
 - Revisit when: A live database needs stepping backwards.
 - Check: none
 
+### D35 Route web requests with Go's built-in router
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The Go server (D4) must match each web address to its code, and every handler is written against that choice. Jammy uses the router built into Go.
+- Decision: The server uses the router in Go's standard library, with no routing library or framework.
+- Options considered: Go's built-in router (no dependency; shared steps wrapped by hand; moderate to undo). A small router library (tidy groups and shared steps; third-party code on every request; cheap to leave).
+- Consequences: Nothing third-party sits in front of every request. Grouping routes under one sign-in check takes a little code of our own.
+- Revisit when: Route grouping by hand becomes unwieldy.
+- Check: none
+
 ## Proposed
 
 ## Delegations
