@@ -169,6 +169,9 @@ wait_for_job() {
   done
 }
 
+commands_run='([.checks[]? | select(.tool != "run_command") | .step_id]
+  + [.messages[] | select(.role == "tool" and .text == "Commands are switched off for this chat.") | .step_id]) as $others
+  | [.messages[].steps[]? | select(.command != "" and (.id | IN($others[]) | not)) | .command] | join(", ")'
 how_it_ended='.job | .status + (if .status_note == "" then "" else ": " + .status_note end)'
 
 found_in() {

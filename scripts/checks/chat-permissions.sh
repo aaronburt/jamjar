@@ -9,7 +9,7 @@ run_chat_permissions() {
   same "a chat with commands off finishes" done "$(jq --raw-output "$how_it_ended" <<<"$job")"
   same "it opened a web page" true \
     "$(jq '[.messages[] | select(.role == "tool" and (.text | contains("Title: Example Domain")))] | length > 0' <<<"$job")"
-  same "it ran no command" 0 "$(jq '[.messages[].steps[]? | select(.command != "")] | length' <<<"$job")"
+  same "it ran no command" "" "$(jq --raw-output "$commands_run" <<<"$job")"
   file=$(printf 'jam\n' | api POST '/uploads?name=note.txt' --data-binary @- | jq --raw-output '.file.id // .error.message')
   same "it refuses an added file" commands_off \
     "$(jq --null-input --arg file "$file" '{message: "Read this.", files: [$file]}' |
