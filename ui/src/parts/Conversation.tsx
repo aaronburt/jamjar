@@ -188,7 +188,7 @@ function Thoughts({ name, text, arriving = false }: ThoughtsProps) {
         <Caret open={open} />
       </button>
       {open ? (
-        <p className="mb-2 ml-1 max-w-prose border-l-2 border-hairline pl-5 text-small wrap-anywhere whitespace-pre-wrap text-ink-muted">
+        <p className="mb-2 ml-1 border-l-2 border-hairline pl-5 text-small wrap-anywhere whitespace-pre-wrap text-ink-muted">
           {text}
         </p>
       ) : null}

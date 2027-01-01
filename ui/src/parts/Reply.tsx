@@ -49,25 +49,17 @@ const sides: Record<string, string> = {
 const cell = "border-b-2 border-hairline py-2 pr-4 align-top";
 
 const shown: Components = {
-  p: ({ children }) => <p className="max-w-prose">{children}</p>,
+  p: ({ children }) => <p>{children}</p>,
   h1: ({ children }) => (
-    <h3 className="mt-2 max-w-prose font-display text-title-sm">{children}</h3>
+    <h3 className="mt-2 font-display text-title-sm">{children}</h3>
   ),
   h2: ({ children }) => (
-    <h4 className="mt-2 max-w-prose font-display text-title-xs">{children}</h4>
+    <h4 className="mt-2 font-display text-title-xs">{children}</h4>
   ),
-  h3: ({ children }) => (
-    <h5 className="mt-1 max-w-prose font-bold">{children}</h5>
-  ),
-  h4: ({ children }) => (
-    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
-  ),
-  h5: ({ children }) => (
-    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
-  ),
-  h6: ({ children }) => (
-    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
-  ),
+  h3: ({ children }) => <h5 className="mt-1 font-bold">{children}</h5>,
+  h4: ({ children }) => <h6 className="mt-1 font-semibold">{children}</h6>,
+  h5: ({ children }) => <h6 className="mt-1 font-semibold">{children}</h6>,
+  h6: ({ children }) => <h6 className="mt-1 font-semibold">{children}</h6>,
   strong: ({ children }) => <strong className="font-bold">{children}</strong>,
   em: ({ children }) => (
     <em className="font-semibold not-italic">{children}</em>
@@ -83,16 +75,13 @@ const shown: Components = {
   },
   ul: ({ children, className }) => (
     <ul
-      className={`flex max-w-prose flex-col gap-1 ${className?.includes("contains-task-list") ? "" : "list-disc pl-6"}`}
+      className={`flex flex-col gap-1 ${className?.includes("contains-task-list") ? "" : "list-disc pl-6"}`}
     >
       {children}
     </ul>
   ),
   ol: ({ children, start }) => (
-    <ol
-      start={start}
-      className="flex max-w-prose list-decimal flex-col gap-1 pl-8"
-    >
+    <ol start={start} className="flex list-decimal flex-col gap-1 pl-8">
       {children}
     </ol>
   ),
@@ -111,7 +100,7 @@ const shown: Components = {
     );
   },
   blockquote: ({ children }) => (
-    <blockquote className="flex max-w-prose flex-col gap-3 border-l-2 border-outline pl-4 text-ink-muted">
+    <blockquote className="flex flex-col gap-3 border-l-2 border-outline pl-4 text-ink-muted">
       {children}
     </blockquote>
   ),
