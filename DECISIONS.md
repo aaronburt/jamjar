@@ -2750,17 +2750,18 @@ Ask level: Strict
 - Revisit when: Scheduled wake-ups exist (M6), since deleting a chat then has to settle its schedules too.
 - Check: internal/store/deletions_test.go, ui/tests/delete-chat.spec.ts
 
-## Proposed
 ### D256 The small details of deleting a chat
 - Date: 2027-01-01
-- Decided by: waiting for the owner
+- Decided by: user
 - Area: data
-- Context: Building D255 needed details that the request leaves open. It is built this way for review.
-- Recommendation: "Delete this chat" is last in the chat's menu and asks first. There is no undo. A chat that is working is stopped and deleted. Its files go too: a folder that can't be removed at once is tried again at each start and every hour, and files it left in the sandbox's shared /tmp stay until the sandbox restarts. Suggested notes still waiting for an answer stay. A kept note names its source as "a deleted chat". A suggested home page heading that the chat may have shaped gives way to the plain one until the next is written. SQLite overwrites deleted text in the database file, though its write-ahead log can hold it a little longer. DELETE /api/jobs/{id} answers 204, and every open page drops the chat.
+- Context: Building D255 needed details that the request leaves open. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3MMZTPtNcUuoSWkMdphVaM9.
+- Decision: "Delete this chat" is last in the chat's menu and asks first. There is no undo. A chat that is working is stopped and deleted. Its files go too, and files it left in the sandbox's shared /tmp stay until the sandbox restarts. Suggested notes still waiting for an answer stay. A kept note names its source as "a deleted chat". A suggested home page heading that the chat may have shaped gives way to the plain one until the next is written. SQLite overwrites deleted text in the database file, though its write-ahead log can hold it a little longer.
 - Options considered: Delete for good (nothing is left to find; a mistake can't be undone). Keep deleted chats for a while first (a mistake can be undone; the text stays in the database, and a bin has to be built).
-- Consequences: Backups and copies made outside JamJar still hold the chat.
+- Consequences: Backups and copies made outside JamJar still hold the chat. Claude's calls, not on the card: a folder that can't be removed at once is tried again at each start and every hour; DELETE /api/jobs/{id} answers 204, and every open page drops the chat.
 - Revisit when: A chat is deleted by mistake.
 - Check: internal/store/deletions_test.go, internal/server, internal/sandboxd/folder_test.go, ui/tests/delete-chat.spec.ts, scripts/checks/delete-chat.sh
+
+## Proposed
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.

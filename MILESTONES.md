@@ -153,7 +153,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 
 ### Work
 - [x] Delete a chat with its messages and files, and keep its notes (D255)
-- [ ] The small details of deleting a chat [blocked: the owner's answer on D256]
+- [x] The small details of deleting a chat (D256)
 
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
