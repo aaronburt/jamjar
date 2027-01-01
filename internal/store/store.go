@@ -93,8 +93,7 @@ func applyMigration(ctx context.Context, db *sql.DB, name, body string) error {
 	if _, err := tx.ExecContext(ctx, body); err != nil {
 		return errors.Join(err, tx.Rollback())
 	}
-	appliedAt := time.Now().UTC().Format(time.RFC3339)
-	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)", name, appliedAt); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)", name, formatTime(time.Now())); err != nil {
 		return errors.Join(err, tx.Rollback())
 	}
 	return tx.Commit()

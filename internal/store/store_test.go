@@ -3,12 +3,15 @@ package store
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+var shippedMigrations = []string{"001_init.sql", "002_sign_in.sql"}
 
 func openTemp(t *testing.T) (*Store, string) {
 	t.Helper()
@@ -25,7 +28,7 @@ func TestOpenAppliesTheFirstMigration(t *testing.T) {
 	applied, err := s.AppliedMigrations(context.Background())
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{"001_init.sql"}, applied)
+	assert.Equal(t, shippedMigrations, applied)
 }
 
 func TestOpenTwiceAppliesEachMigrationOnce(t *testing.T) {
@@ -38,7 +41,7 @@ func TestOpenTwiceAppliesEachMigrationOnce(t *testing.T) {
 
 	applied, err := second.AppliedMigrations(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, []string{"001_init.sql"}, applied)
+	assert.Equal(t, shippedMigrations, applied)
 }
 
 func TestOpenUsesWriteAheadModeAndEnforcesForeignKeys(t *testing.T) {
@@ -63,29 +66,29 @@ func TestMigrateAppliesNewFilesInNameOrder(t *testing.T) {
 	s, _ := openTemp(t)
 	files := fstest.MapFS{
 		"migrations/001_init.sql":   {Data: []byte("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL);")},
-		"migrations/003_second.sql": {Data: []byte("ALTER TABLE first ADD COLUMN note TEXT;")},
-		"migrations/002_first.sql":  {Data: []byte("CREATE TABLE first (id INTEGER PRIMARY KEY);")},
+		"migrations/902_second.sql": {Data: []byte("ALTER TABLE first ADD COLUMN note TEXT;")},
+		"migrations/901_first.sql":  {Data: []byte("CREATE TABLE first (id INTEGER PRIMARY KEY);")},
 	}
 
 	require.NoError(t, migrate(context.Background(), s.db, files))
 
 	applied, err := s.AppliedMigrations(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, []string{"001_init.sql", "002_first.sql", "003_second.sql"}, applied)
+	assert.Equal(t, append(slices.Clone(shippedMigrations), "901_first.sql", "902_second.sql"), applied)
 }
 
 func TestMigrateNamesTheFailingFileAndLeavesItUnrecorded(t *testing.T) {
 	s, _ := openTemp(t)
 	files := fstest.MapFS{
-		"migrations/002_broken.sql": {Data: []byte("CREATE TABLE half (id INTEGER PRIMARY KEY); THIS IS NOT SQL;")},
+		"migrations/901_broken.sql": {Data: []byte("CREATE TABLE half (id INTEGER PRIMARY KEY); THIS IS NOT SQL;")},
 	}
 
 	err := migrate(context.Background(), s.db, files)
 
-	require.ErrorContains(t, err, "002_broken.sql")
+	require.ErrorContains(t, err, "901_broken.sql")
 	applied, listErr := s.AppliedMigrations(context.Background())
 	require.NoError(t, listErr)
-	assert.Equal(t, []string{"001_init.sql"}, applied)
+	assert.Equal(t, shippedMigrations, applied)
 	var tables int
 	require.NoError(t, s.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = 'half'").Scan(&tables))
 	assert.Equal(t, 0, tables)

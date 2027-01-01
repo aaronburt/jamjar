@@ -2,31 +2,137 @@ package server
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/aaronburt/jamjar/internal/auth"
+	"github.com/aaronburt/jamjar/internal/store"
 )
 
-type Database interface {
+type Store interface {
 	Ping(ctx context.Context) error
+	OwnerPasswordHash(ctx context.Context) (hash string, set bool, err error)
+	CreateOwnerPassword(ctx context.Context, hash string, at time.Time) (created bool, err error)
+	ReplaceOwnerPassword(ctx context.Context, hash string, at time.Time) error
+	CreateSession(ctx context.Context, session store.Session) error
+	FindSession(ctx context.Context, idHash string) (store.Session, bool, error)
+	TouchSession(ctx context.Context, idHash string, at time.Time) error
+	DeleteSession(ctx context.Context, idHash string) error
+	DeleteOtherSessions(ctx context.Context, keepIDHash string) error
+	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 }
 
-func New(database Database, logger *slog.Logger) http.Handler {
+type Config struct {
+	Store     Store
+	Logger    *slog.Logger
+	PublicURL *url.URL
+	Now       func() time.Time
+}
+
+type server struct {
+	store        Store
+	logger       *slog.Logger
+	now          func() time.Time
+	publicOrigin string
+	secureCookie bool
+	crossOrigin  *http.CrossOriginProtection
+	limiter      *auth.GuessLimiter
+	passwordMu   sync.Mutex
+}
+
+func ParsePublicURL(raw string) (*url.URL, error) {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("public address %q: %w", raw, err)
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return nil, fmt.Errorf("public address %q must start with http:// or https://", raw)
+	}
+	if parsed.Hostname() == "" {
+		return nil, fmt.Errorf("public address %q has no host name", raw)
+	}
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || strings.Trim(parsed.Path, "/") != "" {
+		return nil, fmt.Errorf("public address %q must be only a scheme, host and optional port", raw)
+	}
+	return parsed, nil
+}
+
+func New(config Config) (http.Handler, error) {
+	s := &server{
+		store:        config.Store,
+		logger:       config.Logger,
+		now:          config.Now,
+		publicOrigin: origin(config.PublicURL),
+		secureCookie: config.PublicURL.Scheme == "https",
+		crossOrigin:  http.NewCrossOriginProtection(),
+		limiter:      auth.NewGuessLimiter(config.Now),
+	}
+	if err := s.crossOrigin.AddTrustedOrigin(s.publicOrigin); err != nil {
+		return nil, fmt.Errorf("trust public address: %w", err)
+	}
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := database.Ping(r.Context()); err != nil {
-			logger.ErrorContext(r.Context(), "health check failed", "error", err)
-			w.WriteHeader(http.StatusServiceUnavailable)
-			writeLine(r.Context(), logger, w, "database unavailable")
+	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /api/session", s.getSession)
+	mux.HandleFunc("POST /api/session", s.postSession)
+	mux.HandleFunc("DELETE /api/session", s.deleteSession)
+	mux.HandleFunc("PUT /api/password", s.putPassword)
+	mux.HandleFunc("/api/", s.otherAPI)
+	return s.refuseOtherWebsites(mux), nil
+}
+
+func origin(publicURL *url.URL) string {
+	host := publicURL.Host
+	defaultPort := map[string]string{"http": "80", "https": "443"}[publicURL.Scheme]
+	if publicURL.Port() == defaultPort {
+		host = publicURL.Hostname()
+	}
+	return publicURL.Scheme + "://" + host
+}
+
+func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.Ping(r.Context()); err != nil {
+		s.logger.ErrorContext(r.Context(), "health check failed", "error", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		s.writeLine(r.Context(), w, "database unavailable")
+		return
+	}
+	s.writeLine(r.Context(), w, "ok")
+}
+
+func (s *server) writeLine(ctx context.Context, w io.Writer, line string) {
+	if _, err := io.WriteString(w, line+"\n"); err != nil {
+		s.logger.ErrorContext(ctx, "write response failed", "error", err)
+	}
+}
+
+func (s *server) refuseOtherWebsites(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := s.checkSameWebsite(r); err != nil {
+			s.logger.WarnContext(r.Context(), "request from another website refused", "error", err, "path", r.URL.Path)
+			s.writeError(w, r, http.StatusForbidden, "cross_site_request", "Requests from other websites are refused.")
 			return
 		}
-		writeLine(r.Context(), logger, w, "ok")
+		next.ServeHTTP(w, r)
 	})
-	return mux
 }
 
-func writeLine(ctx context.Context, logger *slog.Logger, w io.Writer, line string) {
-	if _, err := io.WriteString(w, line+"\n"); err != nil {
-		logger.ErrorContext(ctx, "write response failed", "error", err)
+func (s *server) checkSameWebsite(r *http.Request) error {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return nil
 	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		return errors.New("browser marked the request as coming from another site")
+	}
+	if sent := r.Header.Get("Origin"); sent != "" && sent != s.publicOrigin {
+		return errors.New("origin is not the public address")
+	}
+	return s.crossOrigin.Check(r)
 }
