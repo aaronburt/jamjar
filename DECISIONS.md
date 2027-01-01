@@ -565,6 +565,17 @@ Ask level: Strict
 - Revisit when: The repository moves or is renamed.
 - Check: none
 
+### D53 Container settings for jamjar-core and a stack check
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Containers are locked down (D50) and the numbers were left to agree with the first Compose file. The build machine has no Docker, so only a check on GitHub proves the container build.
+- Decision: jamjar-core runs with 512 MB of memory, at most 128 processes, all special rights dropped, no gaining rights, a read-only file system, a memory-only /tmp of 64 MB that cannot run programs, and restart unless stopped by hand. Base images are pinned by digest: golang 1.27-bookworm to build and distroless static-debian13 nonroot to run, at the digests Jammy pinned on this date. A second checks file, .github/workflows/stack.yml, runs only when container files change and builds the image, starts Compose, calls the health address and confirms the lock-down settings.
+- Options considered: Approve as listed (Jammy's proven values). Change some first.
+- Consequences: An upstream image change cannot slip in unnoticed; updating an image is a deliberate edit. The limits may need raising as the core gains features.
+- Revisit when: The core nears its memory or process limit, or a pinned image needs a security update.
+- Check: .github/workflows/stack.yml
+
 ## Proposed
 
 ## Delegations
