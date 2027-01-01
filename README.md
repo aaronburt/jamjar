@@ -107,7 +107,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-To check the running containers, their lock-down settings and what the sandbox can reach (needs Docker and `jq`, and writes `.env` if it is missing):
+To check the running containers, their lock-down settings, what the sandbox can reach, and run one real job on OpenCode Go (needs Docker, `jq`, a fresh install with no password set yet and a key in `OPENCODE_API_KEY`, and writes `.env` if it is missing):
 
 ```sh
 scripts/stack-check.sh
