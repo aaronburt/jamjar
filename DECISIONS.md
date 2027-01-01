@@ -1115,6 +1115,17 @@ Ask level: Strict
 - Revisit when: oxfmt reaches version 1, the plugin bridge breaks, or ESLint supports TypeScript 7.
 - Check: The page's lint and format checks on every pull request (D45).
 
+### D105 The page switches screens and keeps its data with no libraries
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Every screen of the page is written to fit how it moves between screens and where its data lives. The page has about five screens, and the live channel (D93) already pushes every job change.
+- Decision: The page uses a small router of its own on the browser's history, plain fetch for the core's addresses, and one store that the first load fills and the live channel keeps current. Each screen has its own web address, the back button works, and moving between screens sets the page title and keyboard focus.
+- Options considered: No libraries (nothing extra to update, the smallest page, how Jammy works; more of our own code to test, moderate to undo). React Router 8.5.5 only (links and nested screens out of the box; a large library for five screens). React Router plus TanStack Query 5.109.0 (caching and retries ready made; two dependencies and two things keeping data fresh).
+- Consequences: Screens inside screens would be written by hand. Adopting a library later means rewriting screens and links.
+- Revisit when: Screens start nesting, or the store and router grow past what is comfortable to test.
+- Check: The page's own tests.
+
 ## Proposed
 
 ## Delegations
