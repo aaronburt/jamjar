@@ -63,6 +63,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: of four jobs started together three run and one queues until a slot frees, a message sent to a working job changes its next step, and a job marked done shows as done in the list.
 - Status: Not started
+- Placed by: user
 
 ### Work
 - [ ] Limit on jobs running at once, starting at three, with a queue, changeable in the page (D51, D47)
