@@ -57,6 +57,7 @@
   --spacing-lid-xl: 7rem;
 
   --container-number: 7rem;
+  --container-name: 15rem;
   --container-panel: min(24rem, 100vw - 1.5rem);
   --container-field: 26rem;
   --container-sidebar: 18rem;
@@ -139,6 +140,14 @@
   }
   h1:focus-visible {
     outline: none;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline-offset: -2px;
+  }
+  input[aria-invalid="true"]:focus-visible,
+  textarea[aria-invalid="true"]:focus-visible {
+    outline-color: var(--danger);
   }
   [data-message-box] textarea:focus-visible {
     outline: none;

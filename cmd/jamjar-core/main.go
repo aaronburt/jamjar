@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aaronburt/jamjar/internal/agent"
+	"github.com/aaronburt/jamjar/internal/headings"
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
@@ -141,6 +142,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Logger:  logger,
 		Now:     time.Now,
 	})
+	headingKeeper := headings.New(headings.Config{Store: database, Model: models, Live: pages, Logger: logger, Now: time.Now})
 	pageFiles, err := page.Files()
 	if err != nil {
 		return errors.Join(fmt.Errorf("open the page: %w", err), listener.Close())
@@ -156,6 +158,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Providers: keeper,
 		Checker:   classifier,
 		Files:     files,
+		Headings:  headingKeeper,
 		Jobs:      jobs,
 		Live:      pages,
 		Page:      pageFiles,
@@ -172,6 +175,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	var chores sync.WaitGroup
 	chores.Go(func() { files.Run(jobsContext) })
 	chores.Go(func() { titleKeeper.Run(jobsContext) })
+	chores.Go(func() { headingKeeper.Run(jobsContext) })
 	defer func() {
 		stopJobs()
 		chores.Wait()

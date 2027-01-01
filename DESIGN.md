@@ -19,7 +19,7 @@ The values behind the names used here (every colour, size and duration) live in 
 - Text contrast is at least 4.5:1. Control edges, focus rings, icons and lids are at least 3:1 against what they sit on. This holds in both themes.
 - A new colour pair is added to the contrast check before it is used. A pair the check does not know is not allowed.
 - Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence. From `wide:` up, the bubbles in a chat's heading may be 36 pixels and a step's line 32.
-- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The message box shows it as one 3 px line on its outer edge, not around the text inside, in `danger` when there is an error. The page heading, which is given focus only so that screen readers start there, shows none.
+- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. A text field, and the button of a Select, show it as one 3 px line over their own edge, in `danger` when a text field has an error. The search box above the chats has no border, and shows focus as one quiet 2 px line in `outline`. The message box shows it as one 3 px line on its outer edge, not around the text inside, in `danger` when there is an error. The page heading, which is given focus only so that screen readers start there, shows none.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
 - Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block, or a reply's table or code block.
 - Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
@@ -27,6 +27,7 @@ The values behind the names used here (every colour, size and duration) live in 
 
 ## Words
 
+- Use the name the owner gave JamJar (`useServiceName`) where it is a title, a question or the speaker of a reply. Messages about the program itself, and the signed-out pages, say JamJar.
 - A chat is a "chat". Never job, task, run, thread or session. Names in the code still say job.
 - The six statuses are always these words: Queued, Working, Waiting for you, Done, Failed, Stopped.
 - A button says what it does: "Start a chat", "Allow this search". Never "OK", "Submit" or "Confirm".
@@ -103,7 +104,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -111,7 +112,8 @@ Colours are roles. Use the role, never a value.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label, except the message box, whose label is for screen readers only. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - The message box holds one filled round button, which is Stop while the chat works and the box is empty, otherwise Send, and a quiet paperclip. Files to send sit at the top of the box, each with its size or its progress and a cross to take it out. One that could not be added is outlined in `danger` with the reason.
-- What a chat can do sits behind a shield: switches for Web, Safety check, Commands and Memory, level with each other. The shield is struck through while the safety check is off. When the web, commands or memory is off, icons of what is still on stand beside it. On a phone the switches are in the chat's menu, and the shield shows beside that menu only when something is off.
+- What a chat can do sits behind a shield: switches for Web, Safety check and Commands, level with each other. The shield is struck through while the safety check is off. When the web or commands are off, icons of what is still on stand beside it. On a phone the switches are in the chat's menu, and the shield shows beside that menu only when something is off.
+- Memory has its own button beside the shield: a brain, struck through while memory is off, with the switch in a Panel. On a phone the switch is in the chat's menu, and inside a chat the button shows only while memory is off.
 - The paperclip is hidden in a chat whose commands are off.
 - A setting is one row of Rows: its name on the left and its control on the right, with a rule under it. On a phone a wide control goes under the name. A line that states the obvious is left out.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
@@ -131,6 +133,6 @@ Colours are roles. Use the role, never a value.
 ## Icons
 
 - The six lid drawings are JamJar's own and are the only place a status is drawn.
-- Every other icon is from Phosphor in the bold weight. No other weight and no other set.
+- Every other icon is from Phosphor in the bold weight. No other weight and no other set. The struck-through brain, which Phosphor lacks, is its brain with a line across it.
 - An icon beside a label is decoration and is hidden from screen readers. An icon on its own has an accessible name, and shows it on hover through `title`.
 - Prefer an icon to a word for a control that is always in the same place.

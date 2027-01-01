@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,7 +12,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 )
 
-const untouchedInstructions = `,"instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","note_length":500,"memory_size":8192,"search_results":50`
+const untouchedInstructions = `,"service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","note_length":500,"memory_size":8192,"search_results":50,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","heading_chats":10,"time_zone":""`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -147,4 +148,38 @@ func TestTheOwnersNameIsKeptTrimmed(t *testing.T) {
 	for _, refused := range []string{"", "   ", strings.Repeat("é", 51)} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", `{"owner_name":"`+refused+`"}`, cookie), http.StatusBadRequest, "invalid_request")
 	}
+}
+
+func TestTheServicesOwnNameCanBeSetAndEmptied(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+
+	for given, kept := range map[string]string{" Aunt \n Marmalade ": "Aunt Marmalade", strings.Repeat("é", 30): strings.Repeat("é", 30), "  ": "", "": ""} {
+		body, err := json.Marshal(map[string]string{"service_name": given})
+		require.NoError(t, err)
+		changed := h.do(http.MethodPut, "/api/settings", string(body), cookie)
+		require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+		assert.Contains(t, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String(), `"service_name":"`+kept+`"`)
+	}
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"service_name":"`+strings.Repeat("é", 31)+`"}`, cookie), http.StatusBadRequest, "invalid_request")
+}
+
+func TestTheSuggestedHeadingCanBeSetUpAndIsReadWithTheSettings(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+	h.headings.heading = "Morning, Sam."
+
+	changed := h.do(http.MethodPut, "/api/settings", `{"heading_model":"openai/small","suggested_heading":false,"heading_night":"23:30","heading_chats":5,"time_zone":"Europe/London"}`, cookie)
+
+	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+	assert.Equal(t, 1, h.headings.woken)
+	read := h.do(http.MethodGet, "/api/settings", "", cookie).Body.String()
+	assert.Contains(t, read, `"heading_model":"openai/small","suggested_heading":false`)
+	assert.Contains(t, read, `"heading_night":"23:30","heading_chats":5,"time_zone":"Europe/London"`)
+	assert.Contains(t, read, `"heading":"Morning, Sam."`)
+
+	for _, bad := range []string{`{"heading_night":"25:00"}`, `{"heading_morning":""}`, `{"heading_chats":0}`, `{"heading_chats":51}`, `{"time_zone":"Mars/Base"}`, `{"time_zone":"Local"}`} {
+		requireError(t, h.do(http.MethodPut, "/api/settings", bad, cookie), http.StatusBadRequest, "invalid_request")
+	}
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"heading_model":"mistral/small"}`, cookie), http.StatusBadRequest, "provider_not_configured")
 }

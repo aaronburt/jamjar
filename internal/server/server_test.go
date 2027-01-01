@@ -57,16 +57,26 @@ func (f *fakeJobs) cancelledJobs() []int64 {
 	return append([]int64(nil), f.cancelled...)
 }
 
+type fakeHeadings struct {
+	heading string
+	woken   int
+}
+
+func (f *fakeHeadings) Heading() string { return f.heading }
+
+func (f *fakeHeadings) Wake() { f.woken++ }
+
 type harness struct {
-	t       *testing.T
-	handler http.Handler
-	store   *store.Store
-	jobs    *fakeJobs
-	models  *fakeModels
-	keeper  *fakeKeeper
-	live    *live.Hub
-	clock   sync.Mutex
-	now     time.Time
+	t        *testing.T
+	handler  http.Handler
+	store    *store.Store
+	jobs     *fakeJobs
+	headings *fakeHeadings
+	models   *fakeModels
+	keeper   *fakeKeeper
+	live     *live.Hub
+	clock    sync.Mutex
+	now      time.Time
 }
 
 func newHarness(t *testing.T, publicURL string) *harness {
@@ -77,7 +87,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	parsed, err := ParsePublicURL(publicURL)
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, store: database, jobs: &fakeJobs{}, headings: &fakeHeadings{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
 	files, err := uploads.New(uploads.Config{Folder: filepath.Join(t.TempDir(), "uploads"), Store: database, Logger: logger, Now: func() time.Time { return h.now }})
 	require.NoError(t, err)
 	h.handler, err = New(Config{
@@ -89,6 +99,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 		Models:    h.models,
 		Providers: h.keeper,
 		Checker:   outside.NewClassifier(nil, database, logger),
+		Headings:  h.headings,
 		Jobs:      h.jobs,
 		Live:      h.live,
 		Now: func() time.Time {

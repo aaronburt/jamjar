@@ -3,6 +3,7 @@ import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
 import { ChatList, type Search } from "../parts/ChatList";
 import { JobBar } from "../parts/JobList";
+import { useServiceName } from "../parts/ServiceName";
 
 interface ShellProps {
   jobs: Job[];
@@ -53,9 +54,10 @@ export function Shell({
 }
 
 export function Wordmark() {
+  const name = useServiceName();
   return (
     <div className="flex h-16 flex-none items-center border-b-2 border-hairline px-5 font-display text-title-sm">
-      JamJar
+      <span className="min-w-0 truncate">{name}</span>
     </div>
   );
 }

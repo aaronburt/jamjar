@@ -191,6 +191,76 @@ export function TextArea({
   );
 }
 
+interface NameFieldProps {
+  label: string;
+  value: string;
+  example: string;
+  most: number;
+  onSave: (value: string) => Promise<string | undefined>;
+}
+
+export function NameField({
+  label,
+  value,
+  example,
+  most,
+  onSave,
+}: NameFieldProps) {
+  const id = useId();
+  const [text, setText] = useState(value);
+  const [error, setError] = useState<string>();
+
+  const leave = async () => {
+    const name = text.trim();
+    const length = [...name].length;
+    if (length > most) {
+      setError(
+        `That name has ${length} characters. It can have at most ${most}.`,
+      );
+      return;
+    }
+    setText(name);
+    setError(name === value ? undefined : await onSave(name));
+  };
+
+  return (
+    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <label
+        htmlFor={id}
+        className="min-w-0 flex-1 text-ui font-semibold text-ink"
+      >
+        {label}
+      </label>
+      <div className="w-full max-w-name">
+        <input
+          id={id}
+          type="text"
+          autoCapitalize="words"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={example}
+          value={text}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputLook} px-5 placeholder:text-ink-muted`}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => void leave()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              void leave();
+            }
+          }}
+        />
+      </div>
+      {error ? (
+        <div className="w-full">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 interface NumberFieldProps {
   label: string;
   value: number;
@@ -253,6 +323,54 @@ export function NumberField({
           {unit}
         </span>
       ) : null}
+      {error ? (
+        <div className="w-full">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface TimeFieldProps {
+  label: string;
+  value: string;
+  onSave: (value: string) => Promise<string | undefined>;
+}
+
+export function TimeField({ label, value, onSave }: TimeFieldProps) {
+  const id = useId();
+  const [time, setTime] = useState(value);
+  const [error, setError] = useState<string>();
+
+  const leave = async () => {
+    if (time === "") {
+      setError("Type a time.");
+      return;
+    }
+    setError(time === value ? undefined : await onSave(time));
+  };
+
+  return (
+    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <label
+        htmlFor={id}
+        className="min-w-0 flex-1 text-ui font-semibold text-ink"
+      >
+        {label}
+      </label>
+      <div className="flex-none">
+        <input
+          id={id}
+          type="time"
+          value={time}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputLook} px-4 tabular-nums`}
+          onChange={(event) => setTime(event.target.value)}
+          onBlur={() => void leave()}
+        />
+      </div>
       {error ? (
         <div className="w-full">
           <FieldError id={`${id}-error`}>{error}</FieldError>

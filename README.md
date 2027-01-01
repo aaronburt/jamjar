@@ -55,6 +55,8 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
+You can give JamJar a name of its own in Settings, under Appearance. The page's title and the agent then use it.
+
 JamJar also asks for your name before your first chat. It shows beside Settings, where you can change it by pressing it, and it is sent to a chat's model with every call.
 
 Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings, under Models. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
@@ -67,11 +69,13 @@ Up to three chats run at once and the rest wait their turn. A run pauses after 5
 
 A chat starts out named after the first line of your message. Choose a model for Chat titles in Settings, under Models, and JamJar keeps the names fitting: when it starts and every 30 minutes after, that model reads the first and newest messages of each chat that has something new and is not working. The switch for this is Automatic summaries, under Chats.
 
+The same model writes a one-sentence summary of each chat. Choose a model for Home page heading, under Models, and it uses those titles and summaries, with your name and the part of the day, to write the heading on the home page. It never gets your messages. A new heading is written at 05:00, 12:00, 17:00 and 22:00, when JamJar starts, and when you change its model, your name or its times so that another part of the day applies. Its switch, those times, the number of chats it sees and your time zone are in Settings, under Appearance. The plain heading shows whenever there is no suggested one.
+
 A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Memory, instructions and search
 
-Memory is a list of short notes that every chat is given. Read, add, edit and delete them in Settings, under Memory. A chat can suggest a note, a change to one or its removal, and nothing counts until you approve it, in the chat or under Memory. A note holds up to 500 characters and all of them together 8 KB. Notes are sent to a chat's model with every call, unless you switch memory off behind that chat's shield.
+Memory is a list of short notes that every chat is given. Read, add, edit and delete them in Settings, under Memory. A chat can suggest a note, a change to one or its removal, and nothing counts until you approve it, in the chat or under Memory. A note holds up to 500 characters and all of them together 8 KB. Notes are sent to a chat's model with every call, unless you switch memory off with the brain button at the top of that chat.
 
 What JamJar tells every model about how to work is in Settings, under Instructions. You can rewrite it, up to 4,000 characters, and put the built-in text back. Chats follow the new text from their next step. The safety check reads neither your notes nor these instructions.
 

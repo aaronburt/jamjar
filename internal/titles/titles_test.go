@@ -19,8 +19,9 @@ import (
 )
 
 type saved struct {
-	title string
-	seen  int64
+	title   string
+	seen    int64
+	summary string
 }
 
 type fakeStore struct {
@@ -41,8 +42,8 @@ func (f *fakeStore) JobMessages(_ context.Context, jobID int64) ([]store.Message
 	return f.messages[jobID], nil
 }
 
-func (f *fakeStore) SetTitle(_ context.Context, jobID int64, title string, seen int64) error {
-	f.saved[jobID] = saved{title, seen}
+func (f *fakeStore) SetTitle(_ context.Context, jobID int64, title, summary string, seen int64) error {
+	f.saved[jobID] = saved{title, seen, summary}
 	return nil
 }
 
@@ -98,14 +99,14 @@ func TestTheModelSeesTheFirstAndNewestMessagesAndNamesTheChat(t *testing.T) {
 		store.Message{Role: store.RoleTool, Text: "secret output"},
 		store.Message{Role: store.RoleOwner, Text: "Find trains to Whitby"})
 
-	model, live := check(t, chats, "```json\n{\"title\":\" Trains to\\n Whitby \"}\n```")
+	model, live := check(t, chats, "```json\n{\"title\":\" Trains to\\n Whitby \",\"summary\":\" They want\\n a train. \"}\n```")
 
 	require.Len(t, model.requests, 1)
 	assert.Equal(t, "openai/small", model.requests[0].Model)
 	assert.Equal(t, "chat-7", model.requests[0].Session)
 	assert.Empty(t, model.requests[0].Tools)
 	assert.JSONEq(t, `{"title":"hi","first_message":"hi","newest_messages":[{"from":"agent","text":"Hello."},{"from":"owner","text":"Find trains to Whitby"}]}`, model.requests[0].Messages[0].Text)
-	assert.Equal(t, map[int64]saved{7: {"Trains to Whitby", 4}}, chats.saved)
+	assert.Equal(t, map[int64]saved{7: {title: "Trains to Whitby", seen: 4, summary: "They want a train."}}, chats.saved)
 	assert.Equal(t, []int64{7}, live.changed)
 }
 
@@ -114,7 +115,7 @@ func TestAKeptTitleIsNotAnnounced(t *testing.T) {
 
 	_, live := check(t, chats, `{"title":"hi"}`)
 
-	assert.Equal(t, map[int64]saved{7: {"hi", 1}}, chats.saved)
+	assert.Equal(t, map[int64]saved{7: {title: "hi", seen: 1}}, chats.saved)
 	assert.Empty(t, live.changed)
 }
 
@@ -145,10 +146,18 @@ func TestAnUnusableAnswerKeepsTheOldTitleAndTheNextChatIsStillChecked(t *testing
 
 			_, live := check(t, chats, answer, `{"title":"Greeting"}`)
 
-			assert.Equal(t, map[int64]saved{8: {"Greeting", 9}}, chats.saved)
+			assert.Equal(t, map[int64]saved{8: {title: "Greeting", seen: 9}}, chats.saved)
 			assert.Equal(t, []int64{8}, live.changed)
 		})
 	}
+}
+
+func TestATooLongSummaryIsThrownAwayAndTheTitleKept(t *testing.T) {
+	chats := chatting(chosen, store.Message{Role: store.RoleOwner, Text: "hi"})
+
+	check(t, chats, `{"title":"Greeting","summary":"`+strings.Repeat("é", MaxSummary+1)+`"}`)
+
+	assert.Equal(t, map[int64]saved{7: {title: "Greeting", seen: 1}}, chats.saved)
 }
 
 func TestALongChatIsCutToAboutTwoThousandTokens(t *testing.T) {

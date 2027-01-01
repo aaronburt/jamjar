@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,7 +25,7 @@ const (
 	MaxInstructions     = 4000
 	InstructionsSetting = "instructions"
 
-	StandingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
+	StandingInstructions = "You are " + defaultServiceName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
 	cutOffNote        = "The model's reply was cut off at 8,192 tokens."
@@ -33,6 +34,7 @@ const (
 	askingWebNote     = "Waiting for you to allow or deny a web call."
 	askingCommandNote = "Waiting for you to allow or deny a command."
 
+	serviceNameInstruction = " Your name is %s."
 	ownerNameInstruction   = " The owner's name is %s."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
@@ -455,9 +457,16 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 		}
 		webOn = open
 	}
-	instructions, err := CurrentInstructions(ctx, r.store)
+	instructions, starting, err := Instructions(ctx, r.store)
 	if err != nil {
 		return "", err
+	}
+	called, _, err := r.store.Setting(ctx, ServiceNameSetting)
+	if err != nil {
+		return "", err
+	}
+	if called != "" && instructions != starting {
+		instructions += fmt.Sprintf(serviceNameInstruction, called)
 	}
 	name, _, err := r.store.Setting(ctx, OwnerNameSetting)
 	if err != nil {
@@ -488,14 +497,24 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	return instructions + notesBlock(memory.Notes), nil
 }
 
-func CurrentInstructions(ctx context.Context, settings interface {
+type Settings interface {
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
-}) (string, error) {
-	own, _, err := settings.Setting(ctx, InstructionsSetting)
-	if err != nil || own == "" {
-		return StandingInstructions, err
+}
+
+func Instructions(ctx context.Context, settings Settings) (current, starting string, err error) {
+	starting = StandingInstructions
+	called, _, err := settings.Setting(ctx, ServiceNameSetting)
+	if err != nil {
+		return "", "", err
 	}
-	return own, nil
+	if called != "" {
+		starting = strings.Replace(starting, defaultServiceName, called, 1)
+	}
+	own, _, err := settings.Setting(ctx, InstructionsSetting)
+	if err != nil {
+		return "", "", err
+	}
+	return cmp.Or(own, starting), starting, nil
 }
 
 func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {

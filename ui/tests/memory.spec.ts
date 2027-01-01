@@ -15,6 +15,11 @@ const suggest = (text: string) => ({
 const notes = (page: Page) =>
   page.getByRole("list", { name: "Notes" }).getByRole("listitem");
 
+const brain = (page: Page, state: "on" | "off") =>
+  page
+    .getByRole("button", { name: `Memory is switched ${state}` })
+    .filter({ visible: true });
+
 signedInTest(
   "a note suggested in one chat reaches others once approved and is gone once deleted",
   async ({ page, standIn, complaints }) => {
@@ -140,17 +145,15 @@ signedInTest(
     await page.request.post("/api/notes", { data: { text: "Likes tea." } });
     standIn.replies.push({ pieces: ["Hello."] });
     await page.goto("/");
-    await page
-      .getByRole("button", { name: /^What this chat can do/ })
-      .filter({ visible: true })
-      .click();
+    await brain(page, "on").click();
     await page.getByRole("switch", { name: "Memory" }).press("Space");
+    await expectAccessible(page, { searching: true });
+    await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
-    await expect(
-      page
-        .getByRole("button", { name: "What this chat can do: web, commands" })
-        .filter({ visible: true }),
-    ).toBeVisible();
+    await expect(brain(page, "off")).toHaveAttribute(
+      "title",
+      "Memory is switched off",
+    );
     await page
       .getByRole("textbox", { name: "Say what you want done" })
       .fill("Hello");
@@ -161,6 +164,12 @@ signedInTest(
     expect(asked).not.toContain("Likes tea.");
     expect(asked).not.toContain('"suggest_note"');
     expect(asked).toContain("Memory is switched off for this chat");
+
+    await brain(page, "off").click();
+    await page.getByRole("switch", { name: "Memory" }).press("Space");
+    await page.keyboard.press("Escape");
+    await expect(brain(page, "off")).toBeHidden();
+    await expectAccessible(page);
   },
 );
 

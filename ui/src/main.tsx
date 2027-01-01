@@ -74,7 +74,13 @@ const live = createLive({
   onEvent: jobs.hear,
   onConnected() {
     jobs.connection(false);
-    void jobs.load();
+    void jobs.load().then(() => {
+      if (jobsStore.get().settings?.time_zone === "") {
+        void jobs.saveSettings({
+          time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+      }
+    });
     const open = jobsStore.get().open;
     if (open) {
       void jobs.open(open.id);

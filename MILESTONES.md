@@ -150,6 +150,17 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [ ] A schedules switch on each chat (D185, D189)
 - [ ] A chat history tool that gives a chat its own messages with their times, and today's date in every model call (D201 to D205)
 
+## Suggested home page heading
+- Goal: The home page greets the owner with a heading that suits the time of day and a recent chat.
+- Depends on: M3. Built after memory and JamJar's own name, before M5, by the owner's choice (D238).
+- Exit check: `go test ./internal/headings ./internal/titles` and `npm run test:browser -- home.spec settings.spec` pass: each part of the owner's day gets one heading, a bad answer or a switch turned off shows the plain one, and a picked model's heading shows on the home page.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] A one-line summary of each chat, written with its title (D231, D237)
+- [x] A heading written four times a day by its own model, with its switch, times, number of chats and time zone in Settings (D232 to D236)
+
 ## Later: closing ways around JamJar's limits
 Asked for, not designed yet, and not given a milestone number. The owner placed it around milestone 8 or 9 on 2027-01-01, and chose to wait because other things worth blocking may turn up. They are added to this list.
 - [ ] Refuse JamJar's own public address in the agent's browser, so that the agent can't open its sign-in page and change its own permissions. Close this before JamJar goes on a public address, and before the browser can click or type. See "Asked for" in DECISIONS.md.

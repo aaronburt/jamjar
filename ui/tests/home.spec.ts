@@ -114,3 +114,81 @@ signedInTest(
     }
   },
 );
+
+signedInTest(
+  "the owner can give JamJar a name of its own, and take it back",
+  async ({ page, standIn, isMobile, complaints }) => {
+    standIn.replies.push({ pieces: ["Hello."] });
+    const chat = await startChat(page, "Say hello");
+    await page.goto("/settings/appearance");
+    const name = page.getByLabel("JamJar’s name");
+    await expect(name).toHaveAttribute("placeholder", "JamJar");
+    await name.fill("n".repeat(31));
+    await name.press("Enter");
+    await expect(name).toHaveAccessibleDescription(
+      "That name has 31 characters. It can have at most 30.",
+    );
+    await expectAccessible(page);
+    await name.fill("Aunt Marmalade");
+    await name.press("Enter");
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await expect(page).toHaveTitle("Appearance settings · Aunt Marmalade");
+
+    await page.goto(chat);
+    await expect(
+      page.getByRole("heading", { name: "Aunt Marmalade said" }),
+    ).toBeAttached();
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "What should Aunt Marmalade do?" }),
+    ).toBeVisible();
+    await page.goto(isMobile ? "/chats" : "/");
+    await expect(
+      page.getByText("Aunt Marmalade", { exact: true }).filter({
+        visible: true,
+      }),
+    ).toBeVisible();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.goto("/settings/appearance");
+    await name.fill("");
+    await name.press("Tab");
+    await expect(page).toHaveTitle("Appearance settings · JamJar");
+    expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "a picked model writes the heading, which shows at once and in Settings can be switched off",
+  async ({ page, standIn, complaints }) => {
+    const chat = await startChat(page, "Plan my garden");
+    standIn.replies.push({ pieces: ["Raised beds would suit it."] });
+    await page.goto(chat);
+    await expect(page.getByRole("main")).toContainText("Raised beds");
+    await page.goto("/");
+    const heading = page.getByRole("main").getByRole("heading");
+    await expect(heading).toHaveText("What should JamJar do?");
+
+    const suggested = "Hello, Sam. <b>Back</b> to the garden?";
+    standIn.replies.push({ pieces: [JSON.stringify({ heading: suggested })] });
+    await page.request.put("/api/settings", {
+      data: { heading_model: "vllm/other" },
+    });
+    await expect(heading).toHaveText(suggested);
+    expect(JSON.stringify(standIn.asked.at(-1))).toContain("Plan my garden");
+    await page.reload();
+    await expect(heading).toHaveText(suggested);
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.goto("/settings/appearance");
+    const on = page.getByRole("switch", { name: /Suggested heading/ });
+    await on.press("Space");
+    await expect(on).not.toBeChecked();
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await page.goto("/");
+    await expect(heading).toHaveText("What should JamJar do?");
+    expect(complaints).toEqual([]);
+  },
+);

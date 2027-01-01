@@ -20,6 +20,7 @@ const (
 	liveTypeMessage = "message"
 	liveTypeCheck   = "check"
 	liveTypeText    = "live"
+	liveTypeHeading = "heading"
 	liveTypeNotes   = "notes"
 
 	closedNotSignedIn   = "not_signed_in"
@@ -38,6 +39,7 @@ type liveJSON struct {
 	Source  string       `json:"source,omitempty"`
 	Text    string       `json:"text,omitempty"`
 	Start   bool         `json:"start,omitempty"`
+	Heading *string      `json:"heading,omitempty"`
 }
 
 func toLiveJSON(event live.Event) (liveJSON, error) {
@@ -53,6 +55,8 @@ func toLiveJSON(event live.Event) (liveJSON, error) {
 		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobPublicID, Check: &check}, err
 	case event.Notes:
 		return liveJSON{Type: liveTypeNotes}, nil
+	case event.Heading != nil:
+		return liveJSON{Type: liveTypeHeading, Heading: event.Heading}, nil
 	default:
 		return liveJSON{Type: liveTypeText, JobID: event.Text.JobPublicID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
 	}
@@ -67,6 +71,10 @@ func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
 	if !signedIn {
 		return
 	}
+	cutOff, cut := context.WithCancel(context.Background())
+	defer cut()
+	page := s.live.Join(cut)
+	defer s.live.Leave(page)
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{s.publicHost}})
 	if err != nil {
 		s.logger.WarnContext(r.Context(), "live channel handshake failed", "error", err)
@@ -76,8 +84,7 @@ func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancelCause(conn.CloseRead(r.Context()))
 	defer cancel(nil)
-	page := s.live.Join(func() { cancel(errCutOff) })
-	defer s.live.Leave(page)
+	defer context.AfterFunc(cutOff, func() { cancel(errCutOff) })()
 	check := time.NewTicker(s.liveCheck)
 	defer check.Stop()
 

@@ -91,6 +91,15 @@ export interface Settings {
   owner_name: string;
   instructions: string;
   default_instructions: string;
+  service_name: string;
+  heading_model: string;
+  suggested_heading: boolean;
+  heading_morning: string;
+  heading_afternoon: string;
+  heading_evening: string;
+  heading_night: string;
+  heading_chats: number;
+  time_zone: string;
 }
 
 export interface Provider {
@@ -117,7 +126,8 @@ export type LiveEvent =
       text: string;
       start?: boolean;
     }
-  | { type: "notes" };
+  | { type: "notes" }
+  | { type: "heading"; heading: string };
 
 export interface Found {
   job: Job;
@@ -137,6 +147,7 @@ export interface JobsState {
   olderBefore?: string;
   reading: "reading" | "ready" | "failed";
   settings?: Settings;
+  heading: string;
   providers: Provider[];
   providersSaved: number;
   memory: Memory;
@@ -148,6 +159,7 @@ export interface JobsState {
 export const emptyJobs: JobsState = {
   jobs: [],
   reading: "reading",
+  heading: "",
   providers: [],
   providersSaved: 0,
   memory: emptyMemory,
@@ -304,6 +316,7 @@ export function createJobs(
 ): Jobs {
   const heardWhileReading = new Map<string, Job>();
   let readings = 0;
+  let headingsHeard = 0;
   let memoryAsked = 0;
   let memoryKept = 0;
   let readBackTo: string | undefined;
@@ -418,10 +431,14 @@ export function createJobs(
   return {
     load: () =>
       reading(async () => {
+        const heardBefore = headingsHeard;
         try {
           const [list, settings, { providers }] = await Promise.all([
             readBack(),
-            call<{ settings: Settings }>("GET", "/api/settings"),
+            call<{ settings: Settings; heading?: string }>(
+              "GET",
+              "/api/settings",
+            ),
             call<{ providers: Provider[] }>("GET", "/api/providers"),
             keepMemory("GET", "/api/notes"),
           ]);
@@ -430,6 +447,10 @@ export function createJobs(
             reading: "ready",
             olderBefore: list.next,
             settings: settings.settings,
+            heading:
+              headingsHeard === heardBefore
+                ? (settings.heading ?? "")
+                : store.get().heading,
             providers,
           });
         } catch {
@@ -519,6 +540,10 @@ export function createJobs(
           }
           return;
         }
+        case "heading":
+          headingsHeard++;
+          change({ heading: event.heading });
+          return;
         case "notes":
           void attempt(() => keepMemory("GET", "/api/notes"));
           return;

@@ -88,6 +88,7 @@ signedInTest(
       /New chats.*Its provider is not turned on/,
       /Safety check.*Its provider is not turned on/,
       /Chat titles.*Choose a model/,
+      /Home page heading.*Choose a model/,
     ]);
     await expectAccessible(page);
   },

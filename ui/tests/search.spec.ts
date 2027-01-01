@@ -81,3 +81,23 @@ signedInTest(
     await expect(list.getByRole("link", { name: /Say hello/ })).toBeVisible();
   },
 );
+
+signedInTest(
+  "a text field shows focus as one line on its own edge",
+  async ({ page, isMobile }) => {
+    await page.goto("/chats");
+    await page
+      .locator(isMobile ? "main" : "nav[aria-label=Chats]")
+      .getByRole("button", { name: "Search your chats" })
+      .click();
+    const search = page.getByRole("textbox", { name: "Search your chats" });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveCSS("outline-width", "2px");
+    await expect(search).toHaveCSS("outline-offset", "-2px");
+    await expect(search).toHaveCSS("border-top-width", "0px");
+    await page.goto("/settings/instructions");
+    const box = page.getByLabel("For every chat");
+    await box.focus();
+    await expect(box).toHaveCSS("outline-offset", "-2px");
+  },
+);
