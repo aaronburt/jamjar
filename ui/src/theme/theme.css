@@ -140,6 +140,16 @@
   h1:focus-visible {
     outline: none;
   }
+  [data-message-box] textarea:focus-visible {
+    outline: none;
+  }
+  [data-message-box]:has(textarea:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: -2px;
+  }
+  [data-message-box]:has(textarea[aria-invalid]:focus-visible) {
+    outline-color: var(--danger);
+  }
   [data-on-jam] :focus-visible {
     outline-color: var(--on-jam);
   }

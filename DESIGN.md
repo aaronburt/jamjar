@@ -19,7 +19,7 @@ The values behind the names used here (every colour, size and duration) live in 
 - Text contrast is at least 4.5:1. Control edges, focus rings, icons and lids are at least 3:1 against what they sit on. This holds in both themes.
 - A new colour pair is added to the contrast check before it is used. A pair the check does not know is not allowed.
 - Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence. From `wide:` up, the bubbles in a chat's heading may be 36 pixels and a step's line 32.
-- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The page heading, which is given focus only so that screen readers start there, shows none.
+- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it from a control. The message box shows it as one 3 px line on its outer edge, not around the text inside, in `danger` when there is an error. The page heading, which is given focus only so that screen readers start there, shows none.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
 - Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block, or a reply's table or code block.
 - Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
