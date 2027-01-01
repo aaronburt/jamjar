@@ -81,8 +81,9 @@ Colours are roles. Use the role, never a value.
 - There is one breakpoint, `wide:`. Below it the page is one column with a top bar holding the way back to all chats, lids for up to two other chats that need the owner, and the model. From it up the chat list sits beside the conversation.
 - On a chat's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
 - The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-xs` from `wide:` up, `size-lid-md` with bold `text-ui` below it. It shows the lid and the title, and the status word is for screen readers and on hover.
+- The Start screen's question sits in the middle of the page with the message box right under it. The box is the same one as in a chat: one line that grows with the text. The question that asks for the owner's name is laid out the same way.
 - A conversation is at most `max-w-conversation` wide, the Start screen `max-w-start` and every other page `max-w-measure`.
-- The chat list is `max-w-sidebar`: the name on top, one line a chat, and the owner with Settings at the bottom.
+- The chat list is `max-w-sidebar`: the name on top, one line a chat, and the owner at the bottom: the first letter of their name in a circle, the name, and Settings. Pressing the name changes it.
 - While Settings is open its list of sections takes the chat list's place, with an arrow back to the chat the owner came from. On a phone Settings opens as that list, each row with what is chosen, and a section fills the screen under a top bar with its name.
 
 ## Motion
@@ -102,7 +103,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, JobHeading, JobBar, Message, Reply, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -115,7 +116,7 @@ Colours are roles. Use the role, never a value.
 - A setting is one row of Rows: its name on the left and its control on the right, with a rule under it. On a phone a wide control goes under the name. A line that states the obvious is left out.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.
-- Settings are saved as they are changed, except the boxes of the safety check, the password, and a provider's key or address, which have a Save button.
+- Settings are saved as they are changed, except the boxes of the safety check, the owner's name, the password, and a provider's key or address, which have a Save button.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.

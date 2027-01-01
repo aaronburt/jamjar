@@ -58,7 +58,6 @@ func (f *fakeJobs) cancelledJobs() []int64 {
 }
 
 type harness struct {
-	checker *fakeChecker
 	t       *testing.T
 	handler http.Handler
 	store   *store.Store
@@ -78,7 +77,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	parsed, err := ParsePublicURL(publicURL)
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), checker: &fakeChecker{Classifier: outside.NewClassifier(nil, database, logger)}, now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
 	files, err := uploads.New(uploads.Config{Folder: filepath.Join(t.TempDir(), "uploads"), Store: database, Logger: logger, Now: func() time.Time { return h.now }})
 	require.NoError(t, err)
 	h.handler, err = New(Config{
@@ -89,7 +88,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 		Page:      testPage,
 		Models:    h.models,
 		Providers: h.keeper,
-		Checker:   h.checker,
+		Checker:   outside.NewClassifier(nil, database, logger),
 		Jobs:      h.jobs,
 		Live:      h.live,
 		Now: func() time.Time {

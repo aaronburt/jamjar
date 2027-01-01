@@ -30,6 +30,7 @@ interface TextFieldProps {
   label: string;
   value: string;
   example?: string;
+  person?: boolean;
   hint?: string;
   error?: string;
   inputRef?: Ref<HTMLInputElement>;
@@ -41,6 +42,7 @@ export function TextField({
   label,
   value,
   example,
+  person = false,
   hint,
   error,
   inputRef,
@@ -65,8 +67,8 @@ export function TextField({
         ref={inputRef}
         id={id}
         type="text"
-        autoCapitalize="none"
-        autoComplete="off"
+        autoCapitalize={person ? "words" : "none"}
+        autoComplete={person ? "name" : "off"}
         spellCheck={false}
         placeholder={example}
         value={value}

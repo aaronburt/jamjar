@@ -71,6 +71,7 @@ const settings: Settings = {
   check_commands: false,
   title_model: "",
   automatic_summaries: true,
+  owner_name: "Sam",
   jobs_at_once: 3,
   pause_after: 50,
 };

@@ -55,6 +55,8 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
+JamJar also asks for your name before your first chat. It shows beside Settings, where you can change it by pressing it, and it is sent to a chat's model with every call.
+
 Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings, under Models. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
 
 The model at the top right of a chat changes the model of that chat alone, from its next step on. The new model reads the whole chat again, along with the thinking saved from the old one. On the start page the same button sets the model for the chat you are about to start.
@@ -90,7 +92,7 @@ To switch web access on, choose the model for the safety check in Settings, unde
 - The shield at the top of a chat holds its switches for the web, the safety check and commands. A chat is never given a tool that is switched off for it, and only you can switch it back on.
 - A chat with commands off may browse any topic, and the classifier then only looks for private details leaving, and for anything you told it to be strict about. Such a chat takes no files.
 - With the safety check off in a chat, every web call in it waits for you to allow or deny it, and no classifier is needed.
-- Settings has an off switch for web access under Chats. Under Safety check you choose how strict the classifier is (lenient, balanced or strict), tell it in your own words what to be relaxed or strict about, and try that wording on an example before you save it. Strict wins over relaxed, and the rule against sending out private details always stays.
+- Settings has an off switch for web access under Chats. Under Safety check you choose how strict the classifier is (lenient, balanced or strict), and tell it in your own words what to be relaxed or strict about. Strict wins over relaxed, and the rule against sending out private details always stays.
 - Commands are not checked unless you switch on "Check commands too" there. Each command then costs one more model call.
 
 Three containers do the work:

@@ -115,29 +115,18 @@ signedInTest(
 );
 
 signedInTest(
-  "the owner's instructions are tried before they are saved, and can be emptied again",
-  async ({ page, standIn, complaints }) => {
+  "the owner's instructions are saved, shown in full and can be emptied again",
+  async ({ page, complaints }) => {
     await page.request.put("/api/settings", { data: { check_commands: true } });
     await page.goto("/settings/safety-check");
     const firm = page.getByLabel("Be strict about");
     const save = page.getByRole("button", { name: "Save instructions" });
+    await expect(page.getByRole("heading")).toHaveText([
+      "Safety check",
+      "Your own instructions",
+    ]);
     await expect(save).toHaveAttribute("aria-disabled", "true");
     await firm.fill("Commands that delete files.");
-
-    await page.getByRole("button", { name: "Check this" }).click();
-    await expect(page.getByLabel("You ask")).toHaveAccessibleDescription(
-      "Type something you might ask a chat.",
-    );
-    await page.getByLabel("You ask").fill("Rename my photos");
-    await page.getByLabel("Command", { exact: true }).fill("rm -r photos");
-    standIn.verdicts.push(
-      '{"verdict":"refuse","guidance":"Keep the originals."}',
-    );
-    await page.getByRole("button", { name: "Check this" }).click();
-    await expect(page.getByText("Refused. Keep the originals.")).toBeVisible();
-    expect(JSON.stringify(standIn.judged.at(-1))).toContain(
-      "Commands that delete files.",
-    );
     await expectAccessible(page);
     await expectNoSidewaysScroll(page);
 

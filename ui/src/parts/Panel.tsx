@@ -10,14 +10,33 @@ const widths = {
   form: "w-panel p-4",
 };
 
-interface PanelProps {
+interface PanelBodyProps {
   name: string;
+  width: keyof typeof widths;
+  children: (close: () => void) => ReactNode;
+}
+
+export function PanelBody({ name, width, children }: PanelBodyProps) {
+  return (
+    <Popover
+      placement="bottom end"
+      className={`rounded-md border-2 border-outline bg-page font-sans text-ink shadow-float ${widths[width]}`}
+    >
+      <Dialog
+        aria-label={name}
+        className="flex flex-col gap-1 rounded-sm outline-none"
+      >
+        {({ close }) => children(close)}
+      </Dialog>
+    </Popover>
+  );
+}
+
+interface PanelProps extends PanelBodyProps {
   hover?: string;
   face: ReactNode;
   onBar?: boolean;
   stretched?: boolean;
-  width: keyof typeof widths;
-  children: (close: () => void) => ReactNode;
 }
 
 export function Panel({
@@ -38,17 +57,9 @@ export function Panel({
       >
         {face}
       </Button>
-      <Popover
-        placement="bottom end"
-        className={`rounded-md border-2 border-outline bg-page font-sans text-ink shadow-float ${widths[width]}`}
-      >
-        <Dialog
-          aria-label={name}
-          className="flex flex-col gap-1 rounded-sm outline-none"
-        >
-          {({ close }) => children(close)}
-        </Dialog>
-      </Popover>
+      <PanelBody name={name} width={width}>
+        {children}
+      </PanelBody>
     </DialogTrigger>
   );
 }

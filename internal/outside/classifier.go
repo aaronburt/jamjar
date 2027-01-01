@@ -162,14 +162,6 @@ func (c *Classifier) Check(ctx context.Context, question Question) Verdict {
 	if err != nil {
 		return undecided(err)
 	}
-	return c.Judge(ctx, question, rules)
-}
-
-func undecided(why error) Verdict {
-	return Verdict{Verdict: store.VerdictUnclear, Note: "The classifier could not decide: " + why.Error()}
-}
-
-func (c *Classifier) Judge(ctx context.Context, question Question, rules Rules) Verdict {
 	var failure error
 	for range tries {
 		verdict, err := c.ask(ctx, question, rules)
@@ -183,6 +175,10 @@ func (c *Classifier) Judge(ctx context.Context, question Question, rules Rules) 
 		c.logger.WarnContext(ctx, "the classifier gave no usable verdict", "error", err)
 	}
 	return undecided(failure)
+}
+
+func undecided(why error) Verdict {
+	return Verdict{Verdict: store.VerdictUnclear, Note: "The classifier could not decide: " + why.Error()}
 }
 
 func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (Verdict, error) {

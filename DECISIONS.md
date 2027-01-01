@@ -2103,17 +2103,6 @@ Ask level: Strict
 - Revisit when: Others start installing JamJar.
 - Check: the server's settings tests.
 
-### D197 Small rules of the safety check menu
-- Date: 2027-01-01
-- Decided by: user
-- Area: interfaces
-- Context: The menu was drawn for computer and phone as the Safety check section of Settings, and approved on one card with its smaller rules.
-- Decision: Each box holds up to 1,000 characters, and strict wins over relaxed. "Try it" judges one example with the unsaved wording, costs one model call and runs nothing. The boxes have a Save button; the level and the switch save at once. "Back to default" empties both boxes and keeps the level. The full instructions can be read, not edited. A command refused twice in a row waits for the owner (D31). With a chat's safety check off (D159), its commands run unchecked. Strict lines also apply in chats that may browse any topic (D187). Only the owner can change any of this; the agent has no tool for it.
-- Options considered: Approve as drawn (wording can be tested before saving; the longest section of Settings). Change something.
-- Consequences: A Save button departs from settings that save on each change. Anyone who gets into the page can loosen the check (D47).
-- Revisit when: 1,000 characters is too few, or the section is too long to use on a phone.
-- Check: the Settings browser tests and the classifier's tests.
-
 ### D198 The Safety check row lines up with the other switches
 - Date: 2027-01-01
 - Decided by: user
@@ -2129,7 +2118,7 @@ Ask level: Strict
 - Date: 2027-01-01
 - Decided by: user
 - Area: structure
-- Context: The menu for the owner's own safety check instructions (D192 to D197) needed a place in the build order.
+- Context: The menu for the owner's own safety check instructions (D192 to D196, D215) needed a place in the build order.
 - Decision: It is built together with chat permissions, before milestone 5 (D191).
 - Options considered: With chat permissions (the check's wording and tests change once; milestone 5 starts later). After milestone 5 (Python and document tools sooner; the check stays as it is).
 - Consequences: The menu sits in Settings split into sections, so that has to be built first.
@@ -2229,7 +2218,7 @@ Ask level: Strict
 - Decided by: user
 - Area: interfaces
 - Context: Every setting decided so far needs a place in the sections (D206).
-- Decision: Models: providers and the three models (D207). Chats: web access, automatic summaries, chats at once, pause after, compact target. Safety check: D192 to D197. Memory: notes waiting for a yes, then saved notes with the space used. Schedules: every schedule with its switch, and the time zone. Appearance: theme and folding steps. Sign-in: password, passkeys, devices. Each section has its own web address; a computer opens on Models, a phone on the list. Lines that state the obvious go, including "Changes are saved as you make them"; only the chosen safety level is explained. Changing, removing and signing out are icon buttons with names for screen readers and on hover. The Memory entry counts the notes waiting.
+- Decision: Models: providers and the three models (D207). Chats: web access, automatic summaries, chats at once, pause after, compact target. Safety check: D192 to D196 and D215. Memory: notes waiting for a yes, then saved notes with the space used. Schedules: every schedule with its switch, and the time zone. Appearance: theme and folding steps. Sign-in: password, passkeys, devices. Each section has its own web address; a computer opens on Models, a phone on the list. Lines that state the obvious go, including "Changes are saved as you make them"; only the chosen safety level is explained. Changing, removing and signing out are icon buttons with names for screen readers and on hover. The Memory entry counts the notes waiting.
 - Options considered: Approve as drawn (every setting has a home). Change some.
 - Consequences: Sections for parts not built yet arrive with those parts.
 - Revisit when: A section grows too long to use on a phone.
@@ -2301,6 +2290,50 @@ Ask level: Strict
 - Revisit when: Titles change too often or miss the point.
 - Check: internal/titles/titles_test.go
 
+### D215 Small rules of the safety check menu, without "Try it"
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: interfaces
+- Context: The menu was approved as drawn, with a "Try it" part that judged an example. After using it the owner asked for that part to go: "Not interested. Remove it."
+- Decision: "Try it" is gone from the page, and so is the address behind it. The rest stays: each box holds up to 1,000 characters, and strict wins over relaxed. The boxes have a Save button; the level and the switch save at once. "Back to default" empties both boxes and keeps the level. The full instructions can be read, not edited. A command refused twice in a row waits for the owner (D31). With a chat's safety check off (D159), its commands run unchecked. Strict lines also apply in chats that may browse any topic (D187). Only the owner can change any of this; the agent has no tool for it.
+- Options considered: None; the owner asked for it.
+- Consequences: Replaces D197. Wording can only be tested by saving it and starting a chat. Anyone who gets into the page can loosen the check (D47).
+- Revisit when: 1,000 characters is too few, or wording is hard to get right without a test.
+- Check: the Settings browser tests and the classifier's tests.
+
+### D216 The home page is a centred question over a one-line message box
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner found the home page's box far too big, and its question off to the left.
+- Decision: "What should JamJar do?" and the box sit in the middle of the page on a computer, and at the top on a phone. The box is the one used inside a chat: one line with the paperclip, the text and Send, growing as the owner types. It is up to 640 px wide, down from 800.
+- Options considered: One line (smallest, same as in a chat; plainer). Buttons under the words (more room for the words; almost twice as tall).
+- Consequences: There is one shape of message box.
+- Revisit when: Long first messages are awkward to write.
+- Check: ui/tests/home.spec.ts
+
+### D217 JamJar asks for the owner's name and shows it
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The bottom left showed an icon and the word "You", which said nothing about the owner. They asked for their name there, and to be asked for it.
+- Decision: Until a name is saved, the home page asks "What should JamJar call you?" once, after the provider and model are set, with no skip button. The name then stands beside Settings with its first letter in the circle, and pressing it changes it. It has 1 to 50 characters and is kept in the database as the setting `owner_name`, so every device shows it.
+- Options considered: Home page asks once (can't be missed; comes before the next new chat). Only a button by Settings (never in the way; easy to overlook).
+- Consequences: An install that is already set up asks too, the next time its home page opens.
+- Revisit when: JamJar has more than one owner.
+- Check: ui/tests/home.spec.ts, ui/tests/jobs.spec.ts and internal/server/settings_test.go
+
+### D218 The agent is told the owner's name
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Once JamJar knows the name (D217), the agent in each chat could know it too.
+- Decision: The standing instructions of D83 gain "The owner's name is" and the name, once it is saved.
+- Options considered: Only show it on the page (nothing new leaves the server; the agent can't use it). Tell the agent too (it can address the owner and sign things; every model call carries the name).
+- Consequences: The name goes to whichever model provider a chat uses. The models for the safety check and chat titles are not told it.
+- Revisit when: The owner wants it kept from a provider.
+- Check: internal/agent/permissions_test.go
+
 ## Proposed
 
 ## Asked for
@@ -2320,3 +2353,4 @@ The owner asked for these. Nothing about how they work is decided until an entry
 - D66 Jobs are numbered by counting. Replaced by D158, 2027-01-01.
 - D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
 - D84 Agent and tool messages are stored in JamJar's own shape. Replaced by D102, 2027-01-01.
+- D197 Small rules of the safety check menu. Replaced by D215, 2027-01-01.
