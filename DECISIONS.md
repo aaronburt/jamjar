@@ -1104,6 +1104,17 @@ Ask level: Strict
 - Revisit when: One of these tools stops being maintained, or installs become slow enough to want pnpm.
 - Check: The image build and the page's own checks.
 
+### D104 Lint the page with oxlint and format it with Prettier
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The page needs a linter from its first file, to enforce the accessibility standard (D97) and the Tailwind tokens (D100). The usual ESLint setup was left out: typescript-eslint 8.79.0 supports TypeScript below 6.1 only, and D103 uses TypeScript 7.
+- Decision: oxlint checks the page's code, its accessibility rules and its Tailwind classes, and Prettier formats it. oxlint is 1.100.0 and Prettier 3.10.3. The Tailwind rules, including one that refuses hand-typed values in square brackets, come from eslint-plugin-better-tailwindcss 4.12.0, run through oxlint's plugin bridge.
+- Options considered: oxlint with Prettier (covers the accessibility and token rules today, one pre-release piece; easy to undo). oxlint with oxfmt (one family of tools, fastest; the formatter is also before its version 1). Biome for both (one tool; its rule against hand-typed Tailwind values is experimental and its accessibility rules are a partial rewrite).
+- Consequences: oxlint has 36 of the 39 jsx-a11y rules built in. Its makers call the plugin bridge alpha; if it breaks, the Tailwind rules stop until it is fixed. All three are MIT licensed.
+- Revisit when: oxfmt reaches version 1, the plugin bridge breaks, or ESLint supports TypeScript 7.
+- Check: The page's lint and format checks on every pull request (D45).
+
 ## Proposed
 
 ## Delegations
