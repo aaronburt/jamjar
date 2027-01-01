@@ -141,6 +141,14 @@
   h1:focus-visible {
     outline: none;
   }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline-offset: -2px;
+  }
+  input[aria-invalid="true"]:focus-visible,
+  textarea[aria-invalid="true"]:focus-visible {
+    outline-color: var(--danger);
+  }
   [data-message-box] textarea:focus-visible {
     outline: none;
   }

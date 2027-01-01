@@ -73,7 +73,7 @@ A message to a working chat lets the running step finish, drops the steps planne
 
 ## Memory, instructions and search
 
-Memory is a list of short notes that every chat is given. Read, add, edit and delete them in Settings, under Memory. A chat can suggest a note, a change to one or its removal, and nothing counts until you approve it, in the chat or under Memory. A note holds up to 500 characters and all of them together 8 KB. Notes are sent to a chat's model with every call, unless you switch memory off behind that chat's shield.
+Memory is a list of short notes that every chat is given. Read, add, edit and delete them in Settings, under Memory. A chat can suggest a note, a change to one or its removal, and nothing counts until you approve it, in the chat or under Memory. A note holds up to 500 characters and all of them together 8 KB. Notes are sent to a chat's model with every call, unless you switch memory off with the brain button at the top of that chat.
 
 What JamJar tells every model about how to work is in Settings, under Instructions. You can rewrite it, up to 4,000 characters, and put the built-in text back. Chats follow the new text from their next step. The safety check reads neither your notes nor these instructions.
 

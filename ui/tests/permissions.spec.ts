@@ -42,7 +42,7 @@ signedInTest(
     await page.getByRole("button", { name: "Start this chat" }).click();
     await expect(page).toHaveURL(chatAddress);
     await expect(page.getByRole("main")).toContainText("Three surprises.");
-    await expect(can(page, "web, memory. Safety check, on")).toBeVisible();
+    await expect(can(page, "web. Safety check, on")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add files" })).toBeHidden();
     await expectAccessible(page);
     expect(JSON.stringify(standIn.asked)).not.toContain('"run_command"');
@@ -72,7 +72,7 @@ signedInTest(
     ).toBeHidden();
     await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
-    await expect(can(page, "commands, memory")).toBeVisible();
+    await expect(can(page, "commands")).toBeVisible();
 
     await page.getByRole("textbox", { name: /this chat/ }).fill("Again");
     await page.getByRole("button", { name: "Send" }).click();
