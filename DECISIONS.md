@@ -1280,6 +1280,17 @@ Ask level: Strict
 - Revisit when: A dependency needs its install script, or a rule blocks good code.
 - Check: The page's tests and the server's page tests.
 
+### D120 How job colours and step descriptions are stored
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D109 and D116 left open the names and rules the core needs for a job's colour and a command's description.
+- Decision: The job's record has a field jam, holding raspberry, apricot, greengage, blackcurrant or blueberry. The first job is raspberry and each new job takes the colour after the newest job's, in that order, then starts again; existing jobs got colours in the same order. The command tool has a field description, saved with the command and kept whole. If it is left out, the command still runs and the page shows the command. The agent is told "What this command is for, in plain words and under 80 characters, such as "List the photos by year". The owner sees it as this step's line." and, when the command is missing, "This tool needs the argument command, holding the command to run as text."
+- Options considered: Approve as listed (the simplest rules that fit D109 and D116). Change some (changed before merging).
+- Consequences: A missing description never blocks work.
+- Revisit when: A colour is added, or models often leave the description out.
+- Check: The database and command tool tests.
+
 ## Proposed
 
 ## Delegations
