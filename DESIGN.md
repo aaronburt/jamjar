@@ -1,0 +1,107 @@
+# Design rules
+
+These rules bind every change to JamJar's web page. They follow from the accepted entries in DECISIONS.md on accessibility, screen sizes, themes, styling, the parts library, icons and job colours. Where a rule here and an accepted decision disagree, the decision wins and this file is wrong.
+
+The values behind the names used here (every colour, size and duration) live in the page's theme files under `ui/src/theme/`. This file says what the names are for. It never repeats a value.
+
+## Principles
+
+1. **The job is the unit.** One job on screen at a time. Its lid, its colour and its title stay together wherever it appears.
+2. **Waiting for you is the loudest thing on the page.** The only solid block of colour is a request that needs the owner's answer. Nothing else competes with it.
+3. **Show the work.** Every step the agent took is listed in plain words, with its output one tap away.
+4. **Never colour alone.** A status is always a shape and a word as well as a colour.
+5. **Calm by default.** One page colour, one ink, one easing curve, one shadow. Motion only where something changed.
+6. **Keyboard and phone are first class.** Every screen works from the keyboard and is designed at phone width first.
+
+## Accessibility
+
+- The page meets WCAG 2.2 level AA.
+- Text contrast is at least 4.5:1. Control edges, focus rings, icons and lids are at least 3:1 against what they sit on. This holds in both themes.
+- A new colour pair is added to the contrast check before it is used. A pair the check does not know is not allowed.
+- Every pointer target is at least 44 by 44 CSS pixels, except a link inside a sentence.
+- Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it.
+- Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
+- Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block.
+- Streaming text is announced once, when the reply is complete, through a single live region. While a job works, "still working" is announced at most every five seconds.
+- Output from a job is untrusted. It is rendered as text. It never becomes HTML and never loads a remote image.
+
+## Words
+
+- A job is a "job". Never task, run, thread or session.
+- The six statuses are always these words: Queued, Working, Waiting for you, Done, Failed, Stopped.
+- A button says what it does: "Start a job", "Stop this job", "Allow this search". Never "OK", "Submit" or "Confirm".
+- A request asks one question, then gives one or two sentences on why.
+- An error says what happened and what to do next. Never a code alone.
+- Sentence case everywhere. No exclamation marks, no emoji.
+- Finished steps are past tense, running steps present tense.
+
+## Colour
+
+Colours are roles. Use the role, never a value.
+
+| Role | Use |
+| --- | --- |
+| `page` | The page, fields, the selected row of the job list. |
+| `surface` | The job list, output blocks. |
+| `surface-hover` | A row or quiet button under the pointer. |
+| `ink` | Main text, primary buttons, the focus ring. |
+| `ink-muted` | Secondary text: status lines, hints, times. |
+| `on-ink` | Text and icons on ink. |
+| `outline` | The edge of fields and switches. |
+| `hairline` | Decorative dividers only. Never the only sign of a boundary. |
+| `danger`, `danger-tint` | Things that went wrong or cannot be undone. Never decoration. |
+| `jam`, `jam-solid`, `jam-tint`, `on-jam` | The current job's colour, at lid, block and background strength, and what sits on the solid. |
+
+- Text is `ink` or `ink-muted`. Jam colours are never used for running text.
+- A part never names a jam colour. It sits inside an element carrying the job's `data-jam` and uses `jam`, `jam-solid` and `jam-tint`.
+- A job's colour comes from the job's record. The page never chooses or changes it.
+- Jam colours tell jobs apart and mean nothing else. Status is the lid's shape and its word.
+- `jam-solid` is only for a request that waits on the owner.
+- Light and dark are the same roles. The page follows the device unless the owner overrides it. Nothing is styled for one theme only.
+
+## Type
+
+- Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. One `text-title-xl` per screen.
+- Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
+- `font-mono` with `text-output` is only for sandbox output and commands.
+- Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected job. No italics for emphasis, no underline except on links, no capitals for emphasis.
+- Running text is at most `max-w-prose` wide.
+- Fonts are packed into the build. The page never loads a font from another host.
+
+## Space, size and shape
+
+- Spacing comes from the scale only: 1, 2, 3, 4, 5, 6, 8, 10, 12, 16.
+- Controls are `h-control`. The message box and its Send button are `h-control-lg`.
+- Lids are `size-lid-sm`, `size-lid-md`, `size-lid-lg` or `size-lid-xl`.
+- Buttons, fields and switches are `rounded-pill`. Blocks use `rounded-sm` to `rounded-xl`.
+- Boundaries are colour fills and 2 px outlines. `shadow-float` is the only shadow and is only for things that float over the page: menus, popovers, dialogs, toasts.
+- There is one breakpoint, `wide:`. Below it the page is one column with the other jobs as small lids in a top bar. From it up the job list sits beside the conversation.
+
+## Motion
+
+- Hover and press changes take `duration-fast`, things appearing `duration-base`, the lid's button popping up `duration-slow`, all with `ease-standard`.
+- Only two things move on their own: the arc on a working lid and the spinner on a busy control or step.
+- Under `prefers-reduced-motion: reduce` both stand still and every transition is instant.
+- Nothing flashes, bounces or slides across the screen.
+
+## Styling
+
+- Styles are Tailwind classes from the theme. The theme clears Tailwind's own scales, so a class exists only if the design system defines it.
+- Arbitrary values in square brackets, such as `text-[13px]` or `bg-[#fff]`, are not allowed.
+- Parts do not write inline `style` attributes, because they bypass the theme.
+- A new value is added to the theme and its token file first, by pull request, with a usage note. It is never typed into a part.
+
+## Parts
+
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, Lid, JobListItem, Message, Step, RequestBlock, Banner, EmptyState.
+- Parts with complex behaviour (dialog, menu, select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
+- One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
+- A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
+- A field always has a visible label. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
+- A lid always has its status word beside it or as its accessible name.
+
+## Icons
+
+- The six lid drawings are JamJar's own and are the only place a status is drawn.
+- Every other icon is from Phosphor in the bold weight. No other weight and no other set.
+- An icon beside a label is decoration and is hidden from screen readers. An icon on its own is a button with an accessible name.
