@@ -1016,6 +1016,17 @@ Ask level: Strict
 - Revisit when: Someone needs to replay exactly how a job unfolded.
 - Check: none yet; the live channel's tests will cover it.
 
+### D94 The end-to-end check runs on OpenCode Go with DeepSeek V4.1 Flash
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: D92 chose a real provider for the end-to-end check but not which one. The owner already pays for OpenCode Go and has far more usage there than the check needs.
+- Decision: The check talks to OpenCode Go and its model DeepSeek V4.1 Flash, the 1214 release. The owner stores the key as a GitHub secret. The check runs inside the container check, so only when the core, sandbox or container files change, and it fails and says why when the secret is missing.
+- Options considered: OpenCode Go with DeepSeek V4.1 Flash (no new bill; a fourth provider to support). Anthropic Claude Haiku 5.5 or OpenAI GPT-6 Luna (each $0.10 in and $0.50 out per million tokens; needs a key with credit). Google Gemini 3.5 Flash-Lite (free within limits; Google may use what is sent).
+- Consequences: JamJar must support OpenCode Go, which D70 left out. DeepSeek thinks by default and refuses a later call that leaves its thinking out, which D84 does not store.
+- Revisit when: The subscription ends, or OpenCode retires the model.
+- Check: none yet; the end-to-end check itself.
+
 ## Proposed
 
 ## Delegations
