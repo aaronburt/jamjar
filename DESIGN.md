@@ -61,7 +61,7 @@ Colours are roles. Use the role, never a value.
 
 ## Type
 
-- Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. One `text-title-xl` per screen.
+- Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. At most one `text-title-xl` per screen.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
 - `font-mono` with `text-output` is only for sandbox output and commands.
 - Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected job. No italics for emphasis, no underline except on links, no capitals for emphasis.
@@ -76,6 +76,8 @@ Colours are roles. Use the role, never a value.
 - Buttons, fields and switches are `rounded-pill`. Blocks use `rounded-sm` to `rounded-xl`.
 - Boundaries are colour fills and 2 px outlines. `shadow-float` is the only shadow and is only for things that float over the page: menus, popovers, dialogs, toasts.
 - There is one breakpoint, `wide:`. Below it the page is one column with the other jobs as small lids in a top bar. From it up the job list sits beside the conversation.
+- On a job's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
+- The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-lg` from `wide:` up, `size-lid-md` with bold `text-ui` below it.
 
 ## Motion
 
@@ -93,12 +95,17 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, Lid, JobListItem, Message, Step, RequestBlock, Banner, EmptyState.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, Lid, JobListItem, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
+- Stopping a job, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
+- The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - A lid always has its status word beside it or as its accessible name.
+- A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
+- EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
+- Inside a RequestBlock, the exact call and the job's own reason sit on `jam-shade`, the reason in quotation marks.
 
 ## Icons
 
