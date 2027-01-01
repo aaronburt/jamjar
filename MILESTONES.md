@@ -168,17 +168,31 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] The small details of both (D261)
 
 ## M5 Everyday sandbox software
-- Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
+- Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, and install more packages when its internet level allows it.
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: it runs one command per tool on the agreed list inside the sandbox as a job's user, and each answers.
-- Status: Not started
+- Status: In progress
 - Placed by: user
 
 ### Work
-- [ ] The everyday set baked into the sandbox image, with no compilers (D43, D16, D42) [blocked: the exact package list]
+- [x] The everyday set built into the sandbox image, with no compilers (D43, D267, D42)
 
 ### Tracks
-- Tracks: one track. A single piece, and the only work in this wave that changes the sandbox image.
+- Tracks: one track. A single piece, and the only work in this wave that changes the sandbox image. Built together with the internet levels below, by the owner's choice.
+
+## Internet levels for the sandbox
+- Goal: The owner chooses for each chat whether its commands are offline, reach only pip and npm, or reach any public website.
+- Depends on: M5, built together with it.
+- Exit check: `go test ./internal/internet ./internal/filter ./internal/agent`, `npm run test:browser -- internet.spec` and `scripts/stack-check.sh` pass: each level does what it says, and the home network and JamJar's own page are refused on every level.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] The three levels, per chat behind the shield and with a starting level in Settings (D262, D264, D268)
+- [x] The filter in its own container (D266)
+- [x] Asking for a site, checked by the safety check (D263, D269)
+- [x] Commands always checked on Full (D265)
+- [ ] A try with a real model (D269)
 
 ## The Server section
 - Goal: The public address and the limits of each container can be changed in Settings.
@@ -221,7 +235,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 
 ## Later: closing ways around JamJar's limits
 Asked for, not designed yet, and not given a milestone number. The owner placed it around milestone 8 or 9 on 2027-01-01, and chose to wait because other things worth blocking may turn up. They are added to this list.
-- [ ] Refuse JamJar's own public address in the agent's browser, so that the agent can't open its sign-in page and change its own permissions. Close this before JamJar goes on a public address, and before the browser can click or type. See "Asked for" in DECISIONS.md.
+- [ ] Refuse JamJar's own public address in the agent's browser, as the sandbox's filter already does (D266), so that the agent can't open its sign-in page and change its own permissions. Close this before JamJar goes on a public address, and before the browser can click or type. See "Asked for" in DECISIONS.md.
 
 ## Throughout
 - D18 Every change reaches main through a pull request the owner merges.
@@ -246,4 +260,3 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 
 ## Waiting on you
 - Gap: whether a passkey alone signs the owner in (D60), and the tool that drives a real browser in checks. Blocks passkeys in M4.
-- Gap: the exact sandbox package list (D43). Blocks M5.

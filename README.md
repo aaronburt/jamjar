@@ -55,7 +55,7 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
-Most of JamJar's starting values and limits can be changed in Settings. The ones you rarely need are folded under More at the end of each section, and an arrow beside a changed value puts the starting one back. The limits that keep JamJar safe, such as the sandbox having no internet, can't be changed.
+Most of JamJar's starting values and limits can be changed in Settings. The ones you rarely need are folded under More at the end of each section, and an arrow beside a changed value puts the starting one back. The limits that keep JamJar safe, such as chats never reaching your home network, can't be changed.
 
 You can give JamJar a name of its own in Settings, under Appearance. The page's title and the agent then use it.
 
@@ -95,15 +95,23 @@ A signed-in page follows every chat over one WebSocket at `/api/live`. It carrie
 
 ## Sandbox
 
-The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its chat's own user, in the chat's own folder, for at most 120 seconds (changed in Settings, under Chats), and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its chat's own user, in the chat's own folder, for at most 120 seconds (changed in Settings, under Chats), and everything it started is stopped when it ends. The sandbox can reach neither the core nor your server.
 
-All chats share the sandbox's 2 GB of memory, two processors and 512 processes. Chat folders have no size limit of their own.
+It comes with Python and its everyday data and document libraries, Node, git, curl, and tools for PDFs, images and archives. What commands can reach on the internet is set per chat, behind the shield at the top:
 
-Files you add with the paperclip go into a folder named `uploads` inside the chat's folder, where its commands can read and change them. A file can be up to 100 MB, and a message can have 20; both can be changed in Settings, under Chats. JamJar holds a file until you send the message, and deletes one that was never sent after a day. PDFs can be added, but the sandbox has no tools to read them yet.
+- **Offline**: nothing.
+- **Limited**: PyPI and npm, so that pip and npm can install packages. When a command needs another website, the agent asks to open it with its `open_site` tool, and the safety check decides. The shield lists the sites a chat has opened, and changing the level closes them. New chats start here, which you can change in Settings, under Chats.
+- **Full**: any public website. Each command is judged by the safety check first, even while "Check commands too" is off.
+
+The sandbox has no connection of its own. Programs go online through `jamjar-filter`, a small container that holds each chat to its level. On every level it refuses your home network, JamJar's own containers and JamJar's own page, and any port other than 80 and 443. A program that ignores the usual proxy settings stays offline. With the safety check off in a chat, its commands run unchecked and you answer each request for a website yourself.
+
+All chats share the sandbox's 2 GB of memory, two processors and 512 processes. Chat folders have no size limit of their own, and packages a chat installs are kept in its folder.
+
+Files you add with the paperclip go into a folder named `uploads` inside the chat's folder, where its commands can read and change them. A file can be up to 100 MB, and a message can have 20; both can be changed in Settings, under Chats. JamJar holds a file until you send the message, and deletes one that was never sent after a day. Chats read PDFs with the sandbox's own tools.
 
 ## Web access
 
-A chat has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the chat, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
+The agent has no internet connection of its own. Apart from what commands may reach in the sandbox, it reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the chat, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
 
 To switch web access on, choose the model for the safety check in Settings, under Models. Without one, only chats with the safety check off can use the web.
 
@@ -113,7 +121,7 @@ To switch web access on, choose the model for the safety check in Settings, unde
 - A chat with commands off may browse any topic, and the classifier then only looks for private details leaving, and for anything you told it to be strict about. Such a chat takes no files.
 - With the safety check off in a chat, every web call in it waits for you to allow or deny it, and no classifier is needed.
 - Settings has an off switch for web access under Chats. Under Safety check you choose how strict the classifier is (lenient, balanced or strict), and tell it in your own words what to be relaxed or strict about. Strict wins over relaxed, and the rule against sending out private details always stays.
-- Commands are not checked unless you switch on "Check commands too" there. Each command then costs one more model call.
+- Commands are not checked unless you switch on "Check commands too" there, or the chat's internet is on Full. Each command then costs one more model call.
 
 Three containers do the work:
 

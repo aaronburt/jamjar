@@ -9,6 +9,8 @@ export function isEnded(status: JobStatus): boolean {
   return status === "done" || status === "failed" || status === "stopped";
 }
 
+export type InternetLevel = "offline" | "limited" | "full";
+
 export interface Job {
   id: string;
   title: string;
@@ -20,6 +22,8 @@ export interface Job {
   web: boolean;
   commands: boolean;
   memory: boolean;
+  internet: InternetLevel;
+  opened_sites: string[];
   jam: string;
   created_at: string;
   updated_at: string;
@@ -35,6 +39,7 @@ export function needingOwner(jobs: Job[]): Job[] {
 }
 
 export const commandTool = "run_command";
+export const siteTool = "open_site";
 
 export interface Step {
   id: string;
@@ -152,6 +157,7 @@ export interface Settings {
   new_chat_safety_check: boolean;
   new_chat_commands: boolean;
   new_chat_memory: boolean;
+  new_chat_internet: InternetLevel;
   numbers: Record<NumberName, NumberSetting>;
 }
 
@@ -274,6 +280,7 @@ export interface ChatChoices {
   web?: boolean;
   commands?: boolean;
   memory?: boolean;
+  internet?: InternetLevel;
 }
 
 export interface Instruction {

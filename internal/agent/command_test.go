@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,10 +33,16 @@ func (f fakeSettings) Setting(_ context.Context, key string) (string, bool, erro
 	return value, set, nil
 }
 
+type fakePasses struct{}
+
+func (fakePasses) Pass(_ context.Context, jobID int64, lasts time.Duration) (string, error) {
+	return fmt.Sprintf("pass for %d, %s", jobID, lasts), nil
+}
+
 func ignoreOutput(string) {}
 
 func TestTheCommandToolIsDescribedInTheApprovedWords(t *testing.T) {
-	tool := CommandTool(&fakeSandbox{}, fakeSettings{})
+	tool := CommandTool(&fakeSandbox{}, fakeSettings{}, fakePasses{})
 
 	assert.Equal(t, "run_command", tool.Name)
 	assert.Equal(t, "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.", tool.Description)
@@ -58,12 +66,12 @@ func TestTheCommandToolRunsTheCommandForItsJobAndWritesTheResult(t *testing.T) {
 		helper := &fakeSandbox{result: example.result}
 
 		var printed string
-		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), func(text string) { printed += text })
+		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}, fakePasses{}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), func(text string) { printed += text })
 
 		require.NoError(t, err, name)
 		assert.Equal(t, example.want, got, name)
 		assert.Equal(t, example.result.Output, printed, name)
-		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls", Seconds: 90}}, helper.commands, name)
+		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls", Seconds: 90, Pass: "pass for 7, 1m30s"}}, helper.commands, name)
 	}
 }
 
@@ -71,7 +79,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 	for _, arguments := range []string{`{}`, `{"command":""}`, `{"command":"  "}`, `{"command":5}`, `{"cmd":"ls"}`} {
 		helper := &fakeSandbox{}
 
-		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
+		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}, fakePasses{}).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
 
 		require.NoError(t, err, arguments)
 		assert.Equal(t, Result{Output: "This tool needs the argument command, holding the command to run as text.", Failed: true}, got, arguments)
@@ -80,7 +88,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 }
 
 func TestTheCommandToolFailsWhenTheSandboxDoes(t *testing.T) {
-	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}, fakeSettings{}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), ignoreOutput)
+	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}, fakeSettings{}, fakePasses{}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), ignoreOutput)
 
 	assert.EqualError(t, err, "the sandbox could not be reached")
 }

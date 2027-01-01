@@ -1,11 +1,14 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -16,16 +19,32 @@ const (
 	missingCommandResult = "This tool needs the argument command, holding the command to run as text."
 	noOutput             = "(no output)"
 	outputCutLine        = "[output past 1 MB left out]"
+	commandDescription   = "Run a shell command in this job's own folder inside the sandbox, a Linux machine with %s. Returns what the command printed and its exit code."
 )
+
+var internetWords = map[string]string{
+	internet.Offline: "no internet",
+	internet.Limited: "no internet apart from PyPI and npm, so that pip and npm can install packages. When a command needs another website, call " + outside.SiteTool + " first. Programs go online through the proxy named in HTTPS_PROXY",
+	internet.Full:    "access to public websites. Programs go online through the proxy named in HTTPS_PROXY",
+}
 
 type CommandRunner interface {
 	Run(ctx context.Context, command sandbox.Command, output func(text string)) (sandbox.Result, error)
 }
 
-func CommandTool(runner CommandRunner, settings store.Settings) Tool {
+type Passes interface {
+	Pass(ctx context.Context, jobID int64, lasts time.Duration) (string, error)
+}
+
+func commandWords(level string) string {
+	return fmt.Sprintf(commandDescription, cmp.Or(internetWords[level], internetWords[internet.Offline]))
+}
+
+func CommandTool(runner CommandRunner, settings store.Settings, passes Passes) Tool {
 	return Tool{
 		Name:        outside.CommandTool,
-		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
+		Description: commandWords(internet.Offline),
+		Describe:    commandWords,
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"},"description":{"type":"string","description":"What this command is for, in plain words and under 80 characters, such as \"List the photos by year\". The owner sees it as this step's line."}},"required":["command","description"]}`),
 		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error) {
 			command, _ := commandIn(arguments)
@@ -36,7 +55,11 @@ func CommandTool(runner CommandRunner, settings store.Settings) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: command, Seconds: seconds}, output)
+			pass, err := passes.Pass(ctx, jobID, time.Duration(seconds)*time.Second)
+			if err != nil {
+				return Result{}, err
+			}
+			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: command, Seconds: seconds, Pass: pass}, output)
 			if err != nil {
 				return Result{}, err
 			}

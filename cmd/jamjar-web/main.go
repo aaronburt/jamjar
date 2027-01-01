@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/guard"
 	"github.com/aaronburt/jamjar/internal/web"
 )
 
@@ -44,7 +45,7 @@ func run(logger *slog.Logger) error {
 	failed := make(chan error, 2)
 	for address, handler := range map[string]http.Handler{
 		toolsAddress: tools,
-		guardAddress: web.NewGuard(web.IsPublic, logger),
+		guardAddress: guard.New(guard.Config{Allowed: guard.IsPublic, Logger: logger}),
 	} {
 		listener, err := net.Listen("tcp", address)
 		if err != nil {

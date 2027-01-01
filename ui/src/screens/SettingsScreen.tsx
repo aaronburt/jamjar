@@ -39,6 +39,7 @@ import { Segmented } from "../parts/Segmented";
 import { defaultServiceName, useServiceName } from "../parts/ServiceName";
 import { Switch } from "../parts/Switch";
 import { useWide } from "../parts/useWide";
+import { internetLevels } from "./ChatControls";
 import { InstructionsSection } from "./InstructionsSection";
 import { MemorySection } from "./MemorySection";
 import { ModelRow } from "./ModelRow";
@@ -473,6 +474,14 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
               },
             ]}
             onChange={(key, on) => onSave({ [key]: on })}
+          />
+        </ListRow>
+        <ListRow title="Internet for commands in new chats" under>
+          <Segmented
+            label="Internet for commands in new chats"
+            options={internetLevels}
+            value={settings.new_chat_internet}
+            onChange={(new_chat_internet) => onSave({ new_chat_internet })}
           />
         </ListRow>
       </Rows>

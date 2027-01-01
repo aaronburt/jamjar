@@ -92,17 +92,6 @@ Ask level: Strict
 - Revisit when: A needed provider feature is missing from Bifrost, or its dependency tree causes a security or size problem.
 - Check: none
 
-### D9 Sandbox has no internet; all outside access is MCP, gated by the core
-- Date: 2027-01-01
-- Decided by: user
-- Area: security and privacy
-- Context: The sandbox runs whatever the agent decides to run, including code a hostile page talked it into. Jammy let it reach approved sites through a filter in the core.
-- Decision: The sandbox has no internet connection. Everything outside it, including web search and any browser, is reached only as an MCP server through an MCP client the core approves. A classifier checks each MCP call against the conversation and denies calls that do not fit, and each MCP server can be switched off outright.
-- Options considered: Approved sites via a core filter (installs work; filter to build; moderate to undo). No internet, MCP only (nothing leaks directly; no downloads from inside the sandbox; moderate to undo). Open internet (least to build; files can leave; moderate to undo).
-- Consequences: One gate for every outside action and no egress filter to build. Jobs cannot install or download from inside the sandbox unless an MCP server does it for them. The classifier comes later.
-- Revisit when: Jobs routinely need downloads that no MCP server can reasonably provide.
-- Check: none
-
 ### D10 Sign in with a password and passkeys only
 - Date: 2027-01-01
 - Decided by: user
@@ -167,17 +156,6 @@ Ask level: Strict
 - Options considered: Socket file, no network (sandbox has no network card; shared folder the core must treat as hostile; moderate to undo). Private Docker network (ordinary networking, easy to debug, no shared folder; sandbox can probe the core's ports; moderate to undo).
 - Consequences: No folder is shared between the trusted and untrusted sides. Isolation depends on the Docker network settings staying correct, and the core must expose nothing on that network beyond what the link needs.
 - Revisit when: A network misconfiguration or a probe from the sandbox shows the settings are too easy to get wrong.
-- Check: none
-
-### D16 Jobs use only software baked into the sandbox image
-- Date: 2027-01-01
-- Decided by: user
-- Area: security and privacy
-- Context: With no internet in the sandbox (D9), a job cannot install or download a package by itself. Jammy's sandbox installs through an approved route to package sites.
-- Decision: The sandbox image ships with a fixed set of languages and tools, and jobs cannot add software.
-- Options considered: Baked into the image only (nothing new enters the sandbox; jobs fail on a missing package; easy to add an installer later). Installer MCP server (jobs adapt to the task; installed code runs unreviewed; hard to take away).
-- Consequences: No installer to build and no unreviewed package code. The image is bigger, and a new tool means a rebuilt image. Which tools it holds is still to be decided.
-- Revisit when: Real jobs keep failing on missing packages.
 - Check: none
 
 ### D17 Code and records live in the private repository aaronburt/jamjar
@@ -2816,11 +2794,99 @@ Ask level: Strict
 - Revisit when: The icons get in the way of reading.
 - Check: ui/tests/regenerate.spec.ts, internal/store/replies_test.go
 
+### D262 Each chat's commands have an internet level: Offline, Limited or Full
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: security and privacy
+- Context: D9 kept the sandbox without internet. The owner asked in message cmsg_01F22mS2wV35v5vJWLbhpnt3XtWmjTMxN8otwB28MGAK1K: "having the container fully offline is a bad idea, I was thinking about have offline, limited scope or full access selectors", with limited scope "only to package managers" and the classifier able to request access.
+- Decision: Each chat has a level for its commands. Offline has no internet. Limited reaches the package sites of pip and npm, plus sites opened for that chat. Full reaches any public website. Everything else outside the sandbox, such as web search and the browser, is still reached only as an MCP server that the core approves, checked by the classifier, and each can be switched off.
+- Options considered: None for the three levels, as the request states them.
+- Consequences: Replaces D9. Changes the first line of D241: the level is a setting, and its other safeguards stand. D15, D22 and D91 stand, since the sandbox's own network still has no way out. What a command can reach, it can also send a chat's files to.
+- Revisit when: A level proves too wide or too narrow in use.
+- Check: scripts/checks/internet.sh, internal/internet, internal/filter, ui/tests/internet.spec.ts
+
+### D263 On Limited, the safety check opens further sites
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A chat on Limited sometimes needs a site beyond pip and npm, such as github.com. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt33C84AcbWvMPrrhz9rVwALhb.
+- Decision: The agent asks for one site with the tool open_site, and the safety check allows or refuses it as it does a web call. After a second refusal the chat waits for the owner. With the safety check off in a chat, the owner answers each request.
+- Options considered: Safety check opens it (chats carry on alone; a wrong yes opens a site before the owner sees it). Safety check asks the owner (no extra site opens without a yes; the chat waits each time).
+- Consequences: The shield lists the sites that a chat has opened.
+- Revisit when: The safety check opens a site it should not have.
+- Check: internal/agent/site_test.go, internal/outside/classifier_test.go
+
+### D264 New chats start on Limited
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A chat needs a level before its first command. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt33RWxyk1fxt6pSS8hn3uHjLD.
+- Decision: A new chat starts on Limited. The level is set per chat behind the shield, its starting value is in Settings, and only the owner changes either.
+- Options considered: Limited (packages install straight away; nobody reviews their code). Offline (nothing from outside runs by surprise; the level is raised chat by chat). Full (no site gets in the way; a tricked chat could send files anywhere).
+- Consequences: Package code from the internet runs in the sandbox without a review.
+- Revisit when: JamJar is used by someone who should not start on Limited.
+- Check: internal/server/settings_test.go, ui/tests/internet.spec.ts
+
+### D265 On Full, every command is checked
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Command checking is a switch that starts off (D195, D196). On Full a command can send files anywhere. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt33PwpwB7s2F9jMg8Qa5faajy.
+- Decision: On Full, each command goes to the safety check, whatever the switch in Settings says. On Offline and Limited the switch decides. With the safety check off in a chat, its commands run unchecked on every level.
+- Options considered: Always check on Full (each command judged; a wait and a model call each). Follow the Settings switch (Full stays fast; with the switch off nothing checks what leaves).
+- Consequences: D196 stands for the other two levels. Without a safety check model, each command on Full waits for the owner.
+- Revisit when: The wait or the cost on Full is too much.
+- Check: internal/agent/command_test.go, internal/outside/classifier_test.go
+
+### D266 The sandbox's internet goes through a filter in its own container
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Something has to hold each chat to its level, and the sandbox runs hostile code. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt33T2Nu2F6EG8q1aBin8mcy8h.
+- Decision: A new container, jamjar-filter, is the only way out of the sandbox. On every level it refuses the home network, JamJar's own containers and JamJar's own page.
+- Options considered: Its own container (the sandbox reaches the filter and nothing else; a sixth container). Inside the web server (no extra container; a break-in to the filter also reaches the web tools).
+- Consequences: Changes D88: the sandbox's private network now holds the core, the filter and the sandbox. A program that ignores the proxy settings stays offline on every level.
+- Revisit when: Something useful can't work through a web proxy.
+- Check: scripts/stack-check.sh, scripts/checks/internet.sh
+
+### D267 The software built into the sandbox
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: D43 chose an everyday set without naming it, and Limited needs pip and npm. Answered on cards cmsg_01F22mS2wV35v5vJWLbhpnt33P1WqE98kyCAUeBZJew6h6s and cmsg_01F22mS2wV35v5vJWLbhpnt338dAFPvZK9ai3Pi3u5ZGUAx. Ubuntu's own npm was tried and fails through the filter, because it drops the pass.
+- Decision: From Ubuntu 26.04: Python 3.14 with pip and venv, git, curl, wget, jq, ripgrep, SQLite, file, less, zip, unzip, 7-Zip, Poppler, qpdf and ImageMagick, and for Python NumPy, pandas, Matplotlib, openpyxl, python-docx, pypdf, ReportLab, Pillow, Requests, Beautiful Soup, lxml and PyYAML. From Node's official image, pinned by digest: Node 26 with npm.
+- Options considered: The everyday list (Offline chats handle data and PDFs; a bigger image). Only the tools (smaller; each chat downloads its own libraries). Add LibreOffice and Pandoc (office files become PDFs; about half a gigabyte more). For Node: 26 (fixes until April 2029; some older packages lag). 22 (the widest support; fixes end in April 2027).
+- Consequences: Replaces D16: chats can add packages on Limited and Full. Names the list that D43 left open. The sandbox image takes about 0.9 GB of disk. Ubuntu's packages take the newest fixes each time that layer is built.
+- Revisit when: Chats keep installing the same missing tool, or Node 26 nears April 2029.
+- Check: scripts/checks/software.sh
+
+### D268 The small details of internet levels
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Building D262 to D267 needed details that those answers leave open. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt33AxaMsHH4f95dXNX81MPS65, with the screens as built.
+- Decision: Limited reaches pypi.org, files.pythonhosted.org and registry.npmjs.org. An opened site is one exact name, and it closes when the chat's level changes. Only ports 80 and 443 work, on every level. Chats from before this change stay Offline until the owner changes them. Packages are kept in the chat's own folder. Setup runs once more, to make the key JAMJAR_FILTER_KEY.
+- Options considered: Approve as built (one place for a chat's limits; a taller panel). Change something first (another round).
+- Consequences: npm's site also takes uploads, so a command with an npm account could publish files there. Claude's calls, not on the card: the core signs a pass for each command, which ends a minute after the command's time limit; the filter listens on port 8084 with 64 MB of memory, matches the name inside an encrypted connection, and refuses any address that JamJar's public name leads to. A program left running can't outlive its command, but changing the level leaves a running command's pass as it was.
+- Revisit when: A chat's folder grows too large from packages, or a needed tool uses another port.
+- Check: internal/internet, internal/filter, internal/store/internet_test.go, scripts/checks/internet.sh
+
+### D269 What the models are told about internet levels
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The chat's model and the safety check must know about the levels. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3339BFMngs9rRZEgVoJtXdj4.
+- Decision: The first sentence of run_command follows the chat's level: no internet; no internet apart from PyPI and npm, with open_site named for other sites; or access to public websites. open_site tells the model to name one exact site. The safety check is told that open_site lets programs reach one site for the rest of the chat and send files there, and to allow it only if the owner's request needs that exact site.
+- Options considered: Approve the wording (strict about sites; may refuse one the owner would allow). Change the wording (another round).
+- Consequences: Changes the description in D90. The full texts are in internal/agent and internal/outside/classifier.go. Tried only with a stand-in model so far.
+- Revisit when: A real model asks for sites it does not need, or never asks.
+- Check: internal/agent/command_test.go, internal/agent/site_test.go, internal/outside/classifier_test.go
+
 ## Proposed
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.
-- 2027-01-01: Stop the agent from signing in to JamJar's own page to change its own permissions, as a much later milestone. Not designed yet. Checked in the code on 2027-01-01: the agent's browser only opens and reads pages, with no tool to click or type; each page starts with no saved sign-ins; and the guard in internal/web refuses addresses that are not public, which covers JamJar on localhost or a private network. The gap: when JamJar has a public address, the agent can open its sign-in page, though it can't sign in. Refusing that address in the guard would close the gap. The owner chose to leave that for later, as other things worth blocking may turn up. A browser that can click or type should not be built before that.
+- 2027-01-01: Stop the agent from signing in to JamJar's own page to change its own permissions, as a much later milestone. Not designed yet. Checked in the code on 2027-01-01: the agent's browser only opens and reads pages, with no tool to click or type; each page starts with no saved sign-ins; and the guard in internal/web refuses addresses that are not public, which covers JamJar on localhost or a private network. The gap: when JamJar has a public address, the agent can open its sign-in page, though it can't sign in. Refusing that address in the guard would close the gap. D266 closes it for commands in the sandbox; the browser still has it. The owner chose to leave that for later, as other things worth blocking may turn up. A browser that can click or type should not be built before that.
 - 2027-01-01: Ideas from Hermes Agent and Open WebUI. Two were shown and not chosen for now: saved prompts reused by typing /, and folders of chats with their own instructions.
 - 2027-01-01: Speech to text and text to speech. Asked about and looked into only.
 
@@ -2831,6 +2897,8 @@ The owner asked for these. Nothing about how they work is decided until an entry
 ## Claude's calls
 
 ## Superseded
+- D9 Sandbox has no internet; all outside access is MCP, gated by the core. Replaced by D262, 2027-01-01.
+- D16 Jobs use only software baked into the sandbox image. Replaced by D267, 2027-01-01.
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
 - D24 Secrets live in the settings file only. Replaced by D147, 2027-01-01.
 - D66 Jobs are numbered by counting. Replaced by D158, 2027-01-01.

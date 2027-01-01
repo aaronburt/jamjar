@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
 
@@ -27,6 +28,8 @@ const (
 	stopPause          = 20 * time.Millisecond
 	readSize           = 32 << 10
 	signalExitCodeBase = 128
+	ownPrograms        = ".local"
+	ownMachine         = "localhost,127.0.0.1"
 )
 
 type runningCommand struct {
@@ -57,8 +60,25 @@ func (h *helper) jobFolder(jobID int64) (string, error) {
 	return folder, nil
 }
 
-func jobEnvironment(folder string) []string {
-	return []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + folder, "LANG=C.UTF-8"}
+func jobEnvironment(folder, pass string) []string {
+	own := filepath.Join(folder, ownPrograms)
+	environment := []string{
+		"PATH=" + own + "/bin:/usr/local/bin:/usr/bin:/bin",
+		"HOME=" + folder,
+		"LANG=C.UTF-8",
+		"PIP_BREAK_SYSTEM_PACKAGES=1",
+		"PIP_DISABLE_PIP_VERSION_CHECK=1",
+		"PIP_NO_CACHE_DIR=1",
+		"NPM_CONFIG_PREFIX=" + own,
+		"NPM_CONFIG_UPDATE_NOTIFIER=false",
+	}
+	if pass == "" {
+		return environment
+	}
+	proxy := internet.ProxyAddress(pass)
+	return append(environment,
+		"http_proxy="+proxy, "https_proxy="+proxy, "HTTP_PROXY="+proxy, "HTTPS_PROXY="+proxy,
+		"no_proxy="+ownMachine, "NO_PROXY="+ownMachine, "NODE_USE_ENV_PROXY=1")
 }
 
 func (h *helper) start(command sandbox.Command) (*runningCommand, error) {
@@ -74,7 +94,7 @@ func (h *helper) start(command sandbox.Command) (*runningCommand, error) {
 	}
 	process := exec.Command(shell, "-c", runAsJob, shell, command.Command)
 	process.Dir = folder
-	process.Env = jobEnvironment(folder)
+	process.Env = jobEnvironment(folder, command.Pass)
 	process.Stdout = printed
 	process.Stderr = printed
 	process.SysProcAttr = asUser(user)

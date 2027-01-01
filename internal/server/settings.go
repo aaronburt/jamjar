@@ -10,6 +10,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/headings"
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -28,6 +29,7 @@ const (
 	newChatSafetyCheckSetting = "new_chat_safety_check"
 	newChatCommandsSetting    = "new_chat_commands"
 	newChatMemorySetting      = "new_chat_memory"
+	newChatInternetSetting    = "new_chat_internet"
 	maxServiceName            = 30
 )
 
@@ -69,6 +71,7 @@ type settingsJSON struct {
 	NewChatSafetyCheck       bool                  `json:"new_chat_safety_check"`
 	NewChatCommands          bool                  `json:"new_chat_commands"`
 	NewChatMemory            bool                  `json:"new_chat_memory"`
+	NewChatInternet          string                `json:"new_chat_internet"`
 	Numbers                  map[string]numberJSON `json:"numbers"`
 	ServiceName              string                `json:"service_name"`
 	HeadingModel             string                `json:"heading_model"`
@@ -95,13 +98,13 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
-	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
+	stored := map[string]string{outside.StrictnessSetting: outside.Balanced, newChatInternetSetting: internet.Limited}
 	startingTimes := map[string]string{}
 	for _, part := range headings.Parts {
 		stored[part.Setting] = part.Start
 		startingTimes[part.Setting] = part.Start
 	}
-	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, agent.OwnerNameSetting, agent.ServiceNameSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
+	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, newChatInternetSetting, agent.OwnerNameSetting, agent.ServiceNameSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -154,6 +157,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		NewChatSafetyCheck:       stored[newChatSafetyCheckSetting] != outside.SwitchOff,
 		NewChatCommands:          stored[newChatCommandsSetting] != outside.SwitchOff,
 		NewChatMemory:            stored[newChatMemorySetting] != outside.SwitchOff,
+		NewChatInternet:          stored[newChatInternetSetting],
 		Numbers:                  numbers,
 		ServiceName:              stored[agent.ServiceNameSetting],
 		HeadingModel:             stored[headings.ModelSetting],
@@ -191,6 +195,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NewChatSafetyCheck   *bool          `json:"new_chat_safety_check"`
 		NewChatCommands      *bool          `json:"new_chat_commands"`
 		NewChatMemory        *bool          `json:"new_chat_memory"`
+		NewChatInternet      *string        `json:"new_chat_internet"`
 		Numbers              map[string]int `json:"numbers"`
 		ServiceName          *string        `json:"service_name"`
 		HeadingModel         *string        `json:"heading_model"`
@@ -249,6 +254,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes[outside.StrictnessSetting] = *request.ClassifierStrictness
+	}
+	if request.NewChatInternet != nil {
+		if !s.levelIsKnown(w, r, newChatInternetSetting, *request.NewChatInternet) {
+			return
+		}
+		changes[newChatInternetSetting] = *request.NewChatInternet
 	}
 	for _, asked := range []struct {
 		setting string

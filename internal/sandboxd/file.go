@@ -85,7 +85,7 @@ func (h *helper) saveFile(ctx context.Context, jobID int64, name string, size in
 	save := exec.CommandContext(ctx, shell, "-c", saveFile, shell, name, strconv.FormatInt(size, 10))
 	save.WaitDelay = fileStopWait
 	save.Dir = folder
-	save.Env = jobEnvironment(folder)
+	save.Env = jobEnvironment(folder, "")
 	save.SysProcAttr = asUser(jobUser(jobID))
 	save.Stdin = content
 	var saved, reason bytes.Buffer
