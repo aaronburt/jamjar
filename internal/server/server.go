@@ -199,6 +199,7 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("PUT /api/providers/{provider}", s.requireSession(s.putProvider))
 	mux.HandleFunc("DELETE /api/providers/{provider}", s.requireSession(s.deleteProvider))
 	mux.HandleFunc("GET /api/providers/{provider}/models", s.requireSession(s.getProviderModels))
+	mux.HandleFunc("GET /api/thinking", s.requireSession(s.getThinking))
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("GET /api/safety-check/instructions", s.requireSession(s.getSafetyCheckInstructions))

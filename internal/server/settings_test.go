@@ -49,7 +49,7 @@ func inJSON(text string) string {
 	return string(encoded)
 }
 
-var untouchedInstructions = `,"service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
+var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")

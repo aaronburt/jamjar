@@ -77,9 +77,10 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{
 		store: &fakeStore{settings: map[string]string{
-			ModelSetting:           "openai/small",
-			TimeZoneSetting:        "Europe/London",
-			agent.OwnerNameSetting: "Sam",
+			ModelSetting:                      "openai/small",
+			llm.ThinkingSetting(ModelSetting): "low",
+			TimeZoneSetting:                   "Europe/London",
+			agent.OwnerNameSetting:            "Sam",
 		}},
 		model: &fakeModel{answer: `{"heading":"Morning, Sam."}`},
 		live:  &fakeLive{},
@@ -107,6 +108,7 @@ func TestTheModelSeesTitlesSummariesAndStatesAndWritesTheHeading(t *testing.T) {
 	require.Len(t, h.model.requests, 1)
 	asked := h.model.requests[0]
 	assert.Equal(t, "openai/small", asked.Model)
+	assert.Equal(t, "low", asked.Thinking)
 	assert.Empty(t, asked.Tools)
 	assert.JSONEq(t, `{"owner_name":"Sam","part_of_day":"morning","recent_chats":[
 		{"title":"Garden plan","summary":"They want raised beds.","state":"working"},

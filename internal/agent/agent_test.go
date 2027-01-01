@@ -133,7 +133,7 @@ func (w *world) stop() {
 
 func (w *world) newJob(text string) store.Job {
 	w.t.Helper()
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Thinking: "high", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text}}, noon)
 	require.NoError(w.t, err)
 	w.runner.Wake()
 	return job
@@ -218,6 +218,7 @@ func TestAPlainReplyIsStoredAndEndsTheJobAsDone(t *testing.T) {
 	requests := w.model.seen()
 	require.Len(t, requests, 1)
 	assert.Equal(t, testModel, requests[0].Model)
+	assert.Equal(t, "high", requests[0].Thinking)
 	assert.Equal(t, StandingInstructions, requests[0].System)
 	assert.Equal(t, 8192, requests[0].MaxOutputTokens)
 	assert.Equal(t, 5*time.Minute, requests[0].Patience)

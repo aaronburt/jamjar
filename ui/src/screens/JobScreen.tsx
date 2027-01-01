@@ -223,6 +223,7 @@ export function JobScreen({
               jobs={jobs}
               state={state}
               model={job.model}
+              level={job.thinking}
               onChange={change}
             />
           </div>

@@ -117,6 +117,7 @@ Colours are roles. Use the role, never a value.
 - The paperclip is hidden in a chat whose commands are off.
 - A setting is one row of Rows: its name on the left and its control on the right, with a rule under it. On a phone a wide control goes under the name. A line that states the obvious is left out.
 - Settings that are rarely changed sit in a Fold named More at the end of their section, closed at first. A number is a NumberRow with its unit after it. Its range shows only when a typed number is outside it. Beside a value that was changed, a quiet arrow named "Back to" and the starting value puts that back.
+- A model picker holds the provider, the model and, for a model that takes thinking levels, a Select named Thinking, in that order. Its first choice is "Model's default". A panel stays open after picking such a model, and closes once a level is picked.
 - IconToggles is a row of on and off choices that each have an icon the page already uses. One that is on is filled, one that is off is outlined.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.

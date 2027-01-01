@@ -1,0 +1,45 @@
+name: thinking-levels
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: thinking-levels
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run ./cmd/thinking-list
+      - run: sha256sum --check list.sha256
+        working-directory: internal/thinking
+      - run: go test -count=1 ./internal/thinking ./internal/llm
+      - name: push a branch to review
+        env:
+          BRANCH: thinking-levels-${{ github.run_id }}-${{ github.run_attempt }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          if git diff --quiet -- internal/thinking; then
+            echo "The list is already up to date." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git commit --message "Update the list of thinking levels" -- internal/thinking/list.json internal/thinking/list.sha256
+          git push origin "$BRANCH"
+          {
+            echo "The list has changed. [Look at the changes and open a pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASE...$BRANCH?expand=1)."
+            echo
+            echo '```diff'
+            git show --format= --unified=0 -- internal/thinking/list.json | grep '^[+-]  ' | head -n 200 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -79,6 +79,10 @@ type settingsJSON struct {
 	HeadingNight             string                `json:"heading_night"`
 	StartingTimes            map[string]string     `json:"starting_times"`
 	TimeZone                 string                `json:"time_zone"`
+	DefaultThinking          string                `json:"default_model_thinking"`
+	ClassifierThinking       string                `json:"classifier_model_thinking"`
+	TitleThinking            string                `json:"title_model_thinking"`
+	HeadingThinking          string                `json:"heading_model_thinking"`
 }
 
 type settingsEnvelope struct {
@@ -97,7 +101,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		stored[part.Setting] = part.Start
 		startingTimes[part.Setting] = part.Start
 	}
-	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, agent.OwnerNameSetting, agent.ServiceNameSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
+	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, agent.OwnerNameSetting, agent.ServiceNameSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -128,7 +132,9 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeJSON(w, r, http.StatusOK, settingsEnvelope{Heading: s.headings.Heading(), Settings: settingsJSON{
 		DefaultModel:             stored[defaultModelSetting],
+		DefaultThinking:          stored[llm.ThinkingSetting(defaultModelSetting)],
 		ClassifierModel:          stored[outside.ModelSetting],
+		ClassifierThinking:       stored[llm.ThinkingSetting(outside.ModelSetting)],
 		ClassifierStrictness:     stored[outside.StrictnessSetting],
 		WebAccess:                stored[outside.SwitchSetting] != outside.SwitchOff,
 		FoldSteps:                stored[foldStepsSetting] != outside.SwitchOff,
@@ -136,6 +142,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		StrictAbout:              stored[outside.StrictSetting],
 		CheckCommands:            stored[outside.CommandsSetting] == outside.SwitchOn,
 		TitleModel:               stored[titles.ModelSetting],
+		TitleThinking:            stored[llm.ThinkingSetting(titles.ModelSetting)],
 		AutomaticSummaries:       stored[titles.SwitchSetting] != outside.SwitchOff,
 		OwnerName:                stored[agent.OwnerNameSetting],
 		Instructions:             instructions,
@@ -150,6 +157,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		Numbers:                  numbers,
 		ServiceName:              stored[agent.ServiceNameSetting],
 		HeadingModel:             stored[headings.ModelSetting],
+		HeadingThinking:          stored[llm.ThinkingSetting(headings.ModelSetting)],
 		SuggestedHeading:         stored[headings.SwitchSetting] != outside.SwitchOff,
 		HeadingMorning:           stored[headings.Morning],
 		HeadingAfternoon:         stored[headings.Afternoon],
@@ -163,7 +171,9 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		DefaultModel         *string        `json:"default_model"`
+		DefaultThinking      *string        `json:"default_model_thinking"`
 		ClassifierModel      *string        `json:"classifier_model"`
+		ClassifierThinking   *string        `json:"classifier_model_thinking"`
 		ClassifierStrictness *string        `json:"classifier_strictness"`
 		WebAccess            *bool          `json:"web_access"`
 		FoldSteps            *bool          `json:"fold_steps"`
@@ -171,6 +181,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		StrictAbout          *string        `json:"classifier_strict_about"`
 		CheckCommands        *bool          `json:"check_commands"`
 		TitleModel           *string        `json:"title_model"`
+		TitleThinking        *string        `json:"title_model_thinking"`
 		AutomaticSummaries   *bool          `json:"automatic_summaries"`
 		OwnerName            *string        `json:"owner_name"`
 		Instructions         *string        `json:"instructions"`
@@ -183,6 +194,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		Numbers              map[string]int `json:"numbers"`
 		ServiceName          *string        `json:"service_name"`
 		HeadingModel         *string        `json:"heading_model"`
+		HeadingThinking      *string        `json:"heading_model_thinking"`
 		SuggestedHeading     *bool          `json:"suggested_heading"`
 		HeadingMorning       *string        `json:"heading_morning"`
 		HeadingAfternoon     *string        `json:"heading_afternoon"`
@@ -195,16 +207,41 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	changes := map[string]string{}
 	for _, chosen := range []struct {
-		setting string
-		model   *string
-	}{{defaultModelSetting, request.DefaultModel}, {outside.ModelSetting, request.ClassifierModel}, {titles.ModelSetting, request.TitleModel}, {headings.ModelSetting, request.HeadingModel}} {
-		if chosen.model == nil {
+		setting  string
+		model    *string
+		thinking *string
+	}{
+		{defaultModelSetting, request.DefaultModel, request.DefaultThinking},
+		{outside.ModelSetting, request.ClassifierModel, request.ClassifierThinking},
+		{titles.ModelSetting, request.TitleModel, request.TitleThinking},
+		{headings.ModelSetting, request.HeadingModel, request.HeadingThinking},
+	} {
+		if chosen.model == nil && chosen.thinking == nil {
 			continue
 		}
-		if !s.modelIsUsable(w, r, chosen.setting, *chosen.model) {
+		model, _, err := s.store.Setting(r.Context(), chosen.setting)
+		if err != nil {
+			s.writeInternalError(w, r, err)
 			return
 		}
-		changes[chosen.setting] = *chosen.model
+		if chosen.model != nil {
+			model = *chosen.model
+			changes[chosen.setting] = model
+		}
+		if !s.modelIsUsable(w, r, chosen.setting, model) {
+			return
+		}
+		thinkingSetting := llm.ThinkingSetting(chosen.setting)
+		before, _, err := s.store.Setting(r.Context(), thinkingSetting)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		level, ok := s.thinkingFor(w, r, model, chosen.thinking, before)
+		if !ok {
+			return
+		}
+		changes[thinkingSetting] = level
 	}
 	if request.ClassifierStrictness != nil {
 		if !outside.IsStrictness(*request.ClassifierStrictness) {

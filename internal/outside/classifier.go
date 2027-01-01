@@ -190,6 +190,10 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 	if err != nil {
 		return Verdict{}, err
 	}
+	level, _, err := c.settings.Setting(ctx, llm.ThinkingSetting(ModelSetting))
+	if err != nil {
+		return Verdict{}, err
+	}
 	paragraphs, err := rules.Instructions(question.AnyTopic)
 	if err != nil {
 		return Verdict{}, err
@@ -204,6 +208,7 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 	}
 	answer, err := llm.Text(c.models.Stream(ctx, llm.Request{
 		Model:           model,
+		Thinking:        level,
 		Session:         question.Session,
 		System:          strings.Join(instructions, "\n\n"),
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(asked)}},

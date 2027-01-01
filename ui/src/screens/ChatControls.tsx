@@ -10,7 +10,7 @@ import type { ChatChoices, Jobs, JobsState, Settings } from "../core/jobs";
 import { BrainSlashIcon } from "../parts/BrainSlashIcon";
 import { Panel } from "../parts/Panel";
 import { Switch } from "../parts/Switch";
-import { ModelPicker } from "./ModelPicker";
+import { ModelPicker, modelWords } from "./ModelPicker";
 
 export type Change = (choices: ChatChoices) => Promise<string | undefined>;
 
@@ -18,6 +18,7 @@ interface ChatModelProps {
   jobs: Jobs;
   state: JobsState;
   model: string;
+  level: string;
   onBar?: boolean;
   onChange: Change;
 }
@@ -26,13 +27,14 @@ export function ChatModel({
   jobs,
   state,
   model,
+  level,
   onBar,
   onChange,
 }: ChatModelProps) {
   return (
     <Panel
       name="Model for this chat"
-      hover={`Model for this chat: ${model}`}
+      hover={`Model for this chat: ${modelWords(model, level)}`}
       onBar={onBar}
       width="form"
       face={
@@ -55,13 +57,9 @@ export function ChatModel({
           providersSaved={state.providersSaved}
           user="this chat uses"
           current={model}
-          onSave={async (chosen) => {
-            const refused = await onChange({ model: chosen });
-            if (refused === undefined) {
-              close();
-            }
-            return refused;
-          }}
+          level={level}
+          onSave={(chosen, thinking) => onChange({ model: chosen, thinking })}
+          onDone={close}
         />
       )}
     </Panel>
