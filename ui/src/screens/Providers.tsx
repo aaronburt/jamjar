@@ -158,7 +158,7 @@ export function ProviderList({
     >
       {saved.length === 0 ? (
         <p className="text-ui text-ink-muted">
-          No provider is turned on yet. Jobs need at least one.
+          No provider is turned on yet. Chats need at least one.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -204,7 +204,7 @@ export function ProviderList({
           {removing.needs === "key"
             ? "JamJar can’t show you its key again. "
             : ""}
-          Jobs that use its models will fail until you turn it on again.
+          Chats that use its models will fail until you turn it on again.
         </Dialog>
       ) : null}
     </section>

@@ -25,8 +25,8 @@ export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
         atSettings={at === "settings"}
       />
       <nav
-        aria-label="Jobs"
-        className="hidden w-full max-w-sidebar flex-none flex-col gap-5 overflow-y-auto bg-surface px-5 py-6 wide:flex"
+        aria-label="Chats"
+        className="relative hidden w-full max-w-sidebar flex-none flex-col gap-5 overflow-y-auto bg-surface px-5 py-6 wide:flex"
       >
         <div className="flex items-center justify-between gap-3 px-3">
           <span className="font-display text-title-sm">JamJar</span>
@@ -43,7 +43,7 @@ export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
           current={at === "start"}
           className={`${startLink} ${at === "start" ? "bg-page" : ""}`}
         >
-          Start a job
+          Start a chat
         </Link>
         <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
       </nav>
@@ -54,7 +54,7 @@ export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
 
 export function Page({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto px-5 py-6 wide:p-12">
+    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto px-5 py-6 wide:p-12">
       <div className="flex w-full max-w-measure flex-col gap-6">{children}</div>
     </main>
   );

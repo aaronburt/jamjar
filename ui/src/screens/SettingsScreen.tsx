@@ -93,17 +93,17 @@ export function SettingsScreen({
           onSaved={() => setSaved("Saved.")}
         />
       </Section>
-      <Section title="Jobs">
+      <Section title="Chats">
         <ModelPicker
           {...picking}
           label="Default model"
-          user="jobs use"
+          user="chats use"
           current={settings.default_model}
-          hint="Every new job uses it. A job already started keeps the model it began with."
+          hint="Every new chat uses it. A chat already started keeps the model it began with."
           onSave={(default_model) => saveInPlace({ default_model })}
         />
         <NumberField
-          label="Jobs working at once"
+          label="Chats working at once"
           value={settings.jobs_at_once}
           least={1}
           most={10}
@@ -111,12 +111,12 @@ export function SettingsScreen({
           onSave={(jobs_at_once) => saveInPlace({ jobs_at_once })}
         />
         <NumberField
-          label="Pause a job after"
+          label="Pause a chat after"
           value={settings.pause_after}
           least={10}
           most={500}
           unit="model calls"
-          hint="The job waits for your reply, then carries on with a fresh count."
+          hint="The chat waits for your reply, then carries on with a fresh count."
           onSave={(pause_after) => saveInPlace({ pause_after })}
         />
       </Section>
@@ -147,7 +147,7 @@ export function SettingsScreen({
           />
           <p className="text-small text-ink-muted">
             {hasClassifier
-              ? "A server you switch off cannot be called, even by a job that is already working."
+              ? "A server you switch off cannot be called, even by a chat that is already working."
               : "This is off because the safety check has no model. Choose one above."}
           </p>
         </div>

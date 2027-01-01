@@ -26,7 +26,7 @@ const (
 
 	pausedNote = "Paused after %d model calls. Reply to continue."
 	cutOffNote = "The model's reply was cut off at 8,192 tokens."
-	faultNote  = "JamJar hit an unexpected fault while running this job."
+	faultNote  = "JamJar hit an unexpected fault while running this chat."
 	askingNote = "Waiting for you to allow or deny a web call."
 )
 

@@ -17,7 +17,7 @@ export function problemWords(problem: JobProblem): string {
     case "invalid_request":
       return "JamJar could not accept that. Check it and try again.";
     case "job_already_ended":
-      return "This job has already ended.";
+      return "This chat has already ended.";
     case "check_not_waiting":
       return "This call is no longer waiting for an answer.";
     case "unreachable":
@@ -55,11 +55,11 @@ export function StartScreen({
   return (
     <Page>
       <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
-        Start a job
+        Start a chat
       </h1>
       {state.reading === "failed" ? (
         <>
-          <Banner headline="JamJar could not read your jobs and settings.">
+          <Banner headline="JamJar could not read your chats and settings.">
             Check that it is running, then try again.
           </Banner>
           <Button type="button" onPress={() => void jobs.load()}>
@@ -70,7 +70,7 @@ export function StartScreen({
       {model === "" && !hasProvider ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            First turn on the provider whose models your jobs run on. You can
+            First turn on the provider whose models your chats run on. You can
             add more in Settings.
           </p>
           <ProviderForm
@@ -83,16 +83,16 @@ export function StartScreen({
       {model === "" && hasProvider ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            Now choose the model your jobs run on.
+            Now choose the model your chats run on.
           </p>
           <ModelPicker
             jobs={jobs}
             providers={state.providers}
             providersSaved={state.providersSaved}
             label="Default model"
-            user="jobs use"
+            user="chats use"
             current=""
-            hint="Every new job runs on it."
+            hint="Every new chat runs on it."
             action="Save this model"
             onSave={async (chosen) => {
               const outcome = await jobs.saveSettings({
@@ -115,7 +115,7 @@ export function StartScreen({
           <MessageBox
             tall
             label="What should JamJar do?"
-            action="Start this job"
+            action="Start this chat"
             hint={`Runs on ${model}, the default model.`}
             onSend={async (message) => {
               const outcome = await jobs.start(message);

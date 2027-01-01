@@ -85,7 +85,7 @@ signedInTest.describe("with no model for the safety check", () => {
   signedInTest.use({ checked: false });
 
   signedInTest(
-    "choosing one lets jobs use the web at once",
+    "choosing one lets chats use the web at once",
     async ({ page }) => {
       await page.goto("/settings");
       const web = page.getByRole("switch", { name: /Web search/ });

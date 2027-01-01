@@ -33,7 +33,7 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   if (jobs.length === 0) {
     return (
       <p className="px-3 text-small text-ink-muted">
-        No jobs yet. Jobs you start are listed here, newest first.
+        No chats yet. Chats you start are listed here, newest first.
       </p>
     );
   }
@@ -43,7 +43,7 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
         {jobs.map((job) => (
           <li key={job.id}>
             <Link
-              to={`/jobs/${job.id}`}
+              to={`/chats/${job.id}`}
               jam={job.jam}
               current={job.id === currentID}
               className={`flex items-center gap-3 rounded-xl p-2 pr-5 text-ink no-underline hover:bg-surface-hover ${job.id === currentID ? "bg-page" : ""}`}
@@ -70,7 +70,7 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
           busy={busy}
           onPress={() => void showOlder(onOlder)}
         >
-          Show older jobs
+          Show older chats
         </Button>
       ) : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
@@ -99,24 +99,24 @@ export function JobBar({
   );
   return (
     <nav
-      aria-label="Jobs"
+      aria-label="Chats"
       className="flex flex-none items-center justify-between gap-3 bg-surface px-5 py-2 wide:hidden"
     >
       <Link
-        to="/jobs"
+        to="/chats"
         className="inline-flex min-h-control flex-none items-center rounded-sm text-ui font-semibold no-underline"
       >
-        All jobs
+        All chats
       </Link>
       {active.length > 0 ? (
         <ul
-          aria-label="Other jobs in progress"
+          aria-label="Other chats in progress"
           className="flex overflow-x-auto"
         >
           {active.map((job) => (
             <li key={job.id}>
               <Link
-                to={`/jobs/${job.id}`}
+                to={`/chats/${job.id}`}
                 jam={job.jam}
                 className="inline-flex size-control items-center justify-center rounded-pill"
               >

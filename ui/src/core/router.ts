@@ -21,13 +21,13 @@ export function screenAt(path: string): Screen {
   if (path === "/") {
     return { name: "start" };
   }
-  if (path === "/jobs") {
+  if (path === "/chats") {
     return { name: "jobs" };
   }
   if (path === "/settings") {
     return { name: "settings" };
   }
-  const job = /^\/jobs\/([1-9]\d*)$/.exec(path);
+  const job = /^\/chats\/([1-9]\d*)$/.exec(path);
   if (job) {
     return { name: "job", id: Number(job[1]) };
   }
