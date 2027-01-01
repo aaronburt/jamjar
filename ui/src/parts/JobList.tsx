@@ -81,19 +81,25 @@ function Rows({ name, jobs, currentID }: RowsProps) {
   );
 }
 
+function linksIn(list: HTMLElement | null): HTMLAnchorElement[] {
+  return [...(list?.querySelectorAll("a") ?? [])];
+}
+
 export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   const list = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
 
   const showOlder = async (read: () => Promise<string | undefined>) => {
-    const shown = jobs.length;
+    const shown = new Set(linksIn(list.current).map((link) => link.href));
     setBusy(true);
     const refused = await read();
     setBusy(false);
     setProblem(refused);
     if (refused === undefined) {
-      list.current?.querySelectorAll("a")[shown]?.focus();
+      linksIn(list.current)
+        .find((link) => !shown.has(link.href))
+        ?.focus();
     }
   };
 

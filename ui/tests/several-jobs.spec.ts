@@ -164,23 +164,42 @@ signedInTest(
   },
 );
 
-signedInTest("older jobs are loaded on request", async ({ page, standIn }) => {
-  for (let number = 1; number <= 51; number++) {
-    standIn.replies.push({ pieces: ["Hello."] });
-    await page.request.post("/api/jobs", {
-      data: { message: `Job ${number}` },
-    });
-  }
-  await page.goto("/chats");
-  const main = page.getByRole("main");
-  await expect(main.getByRole("listitem")).toHaveCount(50);
-  await expectAccessible(page);
+async function countDone(page: Page): Promise<number> {
+  const read = async (address: string) => {
+    const answer = await page.request.get(address);
+    return ((await answer.json()) as { jobs: { id: string; status: string }[] })
+      .jobs;
+  };
+  const newest = await read("/api/jobs");
+  const older = await read(`/api/jobs?before=${newest.at(-1)?.id}`);
+  return [...newest, ...older].filter(({ status }) => status === "done").length;
+}
 
-  await main.getByRole("button", { name: "Show older chats" }).click();
+signedInTest(
+  "older jobs are loaded on request, and one that changed first is not listed twice",
+  async ({ page, standIn }) => {
+    const late = gate();
+    standIn.replies.push({ pieces: ["Hello."], beforeEnd: late.closed });
+    await startChat(page, "Job 1");
+    await expect.poll(() => standIn.asked.length).toBe(1);
+    for (let number = 2; number <= 52; number++) {
+      standIn.replies.push({ pieces: ["Hello."] });
+      await startChat(page, `Job ${number}`);
+    }
+    await expect.poll(() => countDone(page), { timeout: 15_000 }).toBe(51);
+    await page.goto("/chats");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("listitem")).toHaveCount(50);
+    await expectAccessible(page);
+    late.open();
+    await expect(main.getByRole("link", { name: /^Job 1 Done/ })).toBeVisible();
 
-  await expect(main.getByRole("listitem")).toHaveCount(51);
-  await expect(main.getByRole("link", { name: /^Job 1 Done/ })).toBeFocused();
-  await expect(
-    main.getByRole("button", { name: "Show older chats" }),
-  ).toBeHidden();
-});
+    await main.getByRole("button", { name: "Show older chats" }).click();
+
+    await expect(main.getByRole("listitem")).toHaveCount(52);
+    await expect(main.getByRole("link", { name: /^Job 2 Done/ })).toBeFocused();
+    await expect(
+      main.getByRole("button", { name: "Show older chats" }),
+    ).toBeHidden();
+  },
+);
