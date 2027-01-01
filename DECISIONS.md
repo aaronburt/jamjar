@@ -246,6 +246,17 @@ Ask level: Strict
 - Revisit when: The link ever crosses machines, or the key proves hard to keep from jobs.
 - Check: none
 
+### D24 Secrets live in the settings file only
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Model providers (D8) and MCP servers (D9) need API keys. Jammy stores them encrypted in its database under a master key from the settings file.
+- Decision: Provider keys and other secrets are kept only in the .env settings file beside docker-compose.yml. Nothing secret is stored in the database.
+- Options considered: Encrypted in the database (manage keys in the page, backups reveal nothing; master key to guard; migration to undo). Settings file only (no encryption code; edit and restart to change, plain text; migration to undo). Docker secret files (out of container details; more setup files; migration to undo).
+- Consequences: No encryption code and a database that can be copied freely. Changing a key means editing the file and restarting, keys sit in plain text there and show in Docker's container details, and providers cannot be added from the page.
+- Revisit when: The owner wants to add or rotate keys from the web page.
+- Check: none
+
 ## Proposed
 
 ## Delegations
