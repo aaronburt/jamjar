@@ -301,6 +301,17 @@ Ask level: Strict
 - Revisit when: The owner wants one install with no proxy at all.
 - Check: none
 
+### D29 Keep a session record per signed-in device in the database
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: After sign-in (D6, D10) the browser must prove itself on every request. Jammy keeps a record per signed-in device that the owner can end from the page.
+- Decision: The browser holds a random session number in a cookie and the server looks it up in a sessions table on each request.
+- Options considered: Session records in the database (each device listed and ended at once; one lookup per request; one forced sign-out to undo). Signed tokens with no records (no lookup; a stolen token works until it expires; one forced sign-out to undo).
+- Consequences: A stolen session dies the moment the owner ends it. One more table is read on every request.
+- Revisit when: The per-request lookup becomes a measurable cost.
+- Check: none
+
 ## Proposed
 
 ## Delegations
