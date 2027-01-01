@@ -411,6 +411,17 @@ Ask level: Strict
 - Revisit when: The library stops being maintained.
 - Check: none
 
+### D39 Use the go-webauthn library for passkeys
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Passkeys (D10) follow the WebAuthn standard, whose server-side checks are intricate and security-critical. Jammy uses go-webauthn.
+- Decision: The server uses github.com/go-webauthn/webauthn for passkey registration and sign-in checks.
+- Options considered: go-webauthn (tested checks, proven in Jammy; one more dependency with smaller ones of its own; moderate to undo). Writing it ourselves (no dependency; hundreds of lines where a mistake is a sign-in bypass; moderate to undo).
+- Consequences: The standard's checks are done by tested code. Licence is BSD 3-clause per its page (copy dated 2026-11-08). The web addresses and the page's side are still ours to write.
+- Revisit when: The library stops being maintained or drops support for the Go version in use.
+- Check: none
+
 ## Proposed
 
 ## Delegations
