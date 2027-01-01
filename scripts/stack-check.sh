@@ -47,6 +47,11 @@ same "health address" ok "$answer"
 same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false}' \
   "$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)"
 
+page=$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/)
+program=$(grep --only-matching '/assets/[^"]*\.js' <<<"$page" || true)
+same "the core serves the built page's program" "200 text/javascript; charset=utf-8" \
+  "$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code} %{content_type}' "http://127.0.0.1:8080$program")"
+
 for container in jamjar-core jamjar-sandbox; do
   expect "$container" "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
   expect "$container" "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'

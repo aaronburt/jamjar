@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -50,6 +51,7 @@ type Config struct {
 	Providers []string
 	Jobs      JobRunner
 	Live      *live.Hub
+	Page      fs.FS
 	Now       func() time.Time
 
 	LiveCheckEvery time.Duration
@@ -110,6 +112,11 @@ func New(config Config) (http.Handler, error) {
 		return nil, fmt.Errorf("trust public address: %w", err)
 	}
 
+	built, err := readPage(config.Page)
+	if err != nil {
+		return nil, err
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /api/session", s.getSession)
@@ -125,7 +132,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))
-	return s.refuseOtherWebsites(mux), nil
+	mux.Handle("/", built)
+	return withSecurityHeaders(s.refuseOtherWebsites(mux)), nil
 }
 
 func origin(publicURL *url.URL) string {

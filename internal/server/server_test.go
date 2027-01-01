@@ -78,6 +78,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 		Store:     database,
 		Logger:    logger,
 		PublicURL: parsed,
+		Page:      testPage,
 		Providers: []string{"anthropic", "openai"},
 		Jobs:      h.jobs,
 		Live:      h.live,

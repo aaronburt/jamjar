@@ -1,0 +1,71 @@
+import { expect, test } from "vitest";
+import { createRouter, screenAt, type Place } from "./router";
+
+function fakePlace(path: string) {
+  const entries = [path];
+  let listener: (() => void) | undefined;
+  const place: Place = {
+    path: () => entries[entries.length - 1] ?? "/",
+    push: (next) => entries.push(next),
+    onBackOrForward: (heard) => {
+      listener = heard;
+    },
+  };
+  return {
+    place,
+    entries,
+    back: () => {
+      entries.pop();
+      listener?.();
+    },
+  };
+}
+
+test("each address has its screen and any other address has the not-found screen", () => {
+  expect(screenAt("/")).toEqual({ name: "start" });
+  expect(screenAt("/nowhere")).toEqual({ name: "not-found" });
+  expect(screenAt("//")).toEqual({ name: "not-found" });
+});
+
+test("going to an address adds it to the browser's history and tells listeners", () => {
+  const { place, entries } = fakePlace("/");
+  const router = createRouter(place);
+  const seen: string[] = [];
+  router.subscribe(() => seen.push(router.screen().name));
+
+  router.go("/nowhere");
+
+  expect(entries).toEqual(["/", "/nowhere"]);
+  expect(seen).toEqual(["not-found"]);
+});
+
+test("going to the address already shown adds nothing to the history", () => {
+  const { place, entries } = fakePlace("/");
+  const router = createRouter(place);
+
+  router.go("/");
+
+  expect(entries).toEqual(["/"]);
+});
+
+test("the back button shows the earlier screen", () => {
+  const { place, back } = fakePlace("/");
+  const router = createRouter(place);
+  router.go("/nowhere");
+
+  back();
+
+  expect(router.screen()).toEqual({ name: "start" });
+});
+
+test("a listener that has unsubscribed hears nothing more", () => {
+  const { place } = fakePlace("/");
+  const router = createRouter(place);
+  let heard = 0;
+  const unsubscribe = router.subscribe(() => heard++);
+
+  unsubscribe();
+  router.go("/nowhere");
+
+  expect(heard).toBe(0);
+});

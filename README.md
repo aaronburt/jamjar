@@ -2,7 +2,7 @@
 
 A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. There is no page yet: everything goes through the addresses below.
+So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page so far has the password screen; jobs still go through the addresses below.
 
 ## Run
 
@@ -20,13 +20,7 @@ If Docker says an address range overlaps, change the two `subnet` lines in `dock
 
 ## Sign-in
 
-Until a password is set, whoever reaches JamJar first sets it, so set yours straight after the first start:
-
-```sh
-curl -X PUT http://127.0.0.1:8080/api/password \
-  -H 'Content-Type: application/json' \
-  -d '{"new_password":"at least fifteen characters"}'
-```
+Until a password is set, whoever reaches JamJar first sets it, so open <http://localhost:8080> and set yours straight after the first start.
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
@@ -99,6 +93,19 @@ go test -race -count=1 -exec sudo ./internal/sandboxd
 ```
 
 The last line runs the sandbox helper's tests as root, because they switch between job users; without root they are skipped.
+
+The page is in `ui` and needs Node 26. Its browser tests start the real core with a throwaway database, so they need Go too:
+
+```sh
+cd ui
+npm ci
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npx playwright install chromium
+npm run test:browser
+```
 
 To check the running containers, their lock-down settings and what the sandbox can reach (needs Docker and `jq`, and writes `.env` if it is missing):
 
