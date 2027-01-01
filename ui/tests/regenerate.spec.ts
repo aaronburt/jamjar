@@ -68,7 +68,11 @@ signedInTest(
 
 signedInTest(
   "a reply is copied with its formatting and as Markdown",
-  async ({ page, standIn, context }) => {
+  async ({ page, standIn, context, browserName }) => {
+    signedInTest.skip(
+      browserName !== "chromium",
+      "Only Chromium lets a test read the clipboard.",
+    );
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const reply =
       "## Jams\n\n**Plum** is best.\n\n| Jam | Jars |\n| --- | ---: |\n| Plum | 3 |";
