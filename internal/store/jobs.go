@@ -21,24 +21,29 @@ const (
 	RoleAgent = "agent"
 	RoleTool  = "tool"
 
-	jobColumns = "id, title, status, model, created_at, updated_at"
+	jobColumns     = "id, title, status, status_note, model, created_at, updated_at"
+	messageColumns = "id, job_id, role, content_text, content_json, input_tokens, output_tokens, created_at"
 )
 
 type Job struct {
-	ID        int64
-	Title     string
-	Status    string
-	Model     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         int64
+	Title      string
+	Status     string
+	StatusNote string
+	Model      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type Message struct {
-	ID        int64
-	JobID     int64
-	Role      string
-	Text      string
-	CreatedAt time.Time
+	ID           int64
+	JobID        int64
+	Role         string
+	Text         string
+	Content      string
+	InputTokens  *int
+	OutputTokens *int
+	CreatedAt    time.Time
 }
 
 type StopOutcome int
@@ -111,8 +116,7 @@ func (s *Store) ListJobs(ctx context.Context, beforeID int64, limit int) ([]Job,
 }
 
 func (s *Store) JobMessages(ctx context.Context, jobID int64) ([]Message, error) {
-	rows, err := s.db.QueryContext(ctx,
-		"SELECT id, role, content_text, created_at FROM messages WHERE job_id = ? ORDER BY id", jobID)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE job_id = ? ORDER BY id", jobID)
 	if err != nil {
 		return nil, fmt.Errorf("read job messages: %w", err)
 	}
@@ -120,12 +124,8 @@ func (s *Store) JobMessages(ctx context.Context, jobID int64) ([]Message, error)
 
 	messages := []Message{}
 	for rows.Next() {
-		message := Message{JobID: jobID}
-		var createdAt string
-		if err := rows.Scan(&message.ID, &message.Role, &message.Text, &createdAt); err != nil {
-			return nil, fmt.Errorf("read job messages: %w", err)
-		}
-		if message.CreatedAt, err = time.Parse(time.RFC3339, createdAt); err != nil {
+		message, err := scanMessage(rows.Scan)
+		if err != nil {
 			return nil, fmt.Errorf("read job messages: %w", err)
 		}
 		messages = append(messages, message)
@@ -140,9 +140,10 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, text string, a
 	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
 			`UPDATE jobs SET updated_at = ?,
+				status_note = CASE WHEN status IN (?, ?) THEN status_note ELSE '' END,
 				status = CASE WHEN status IN (?, ?) THEN status ELSE ? END
 			WHERE id = ?`,
-			formatTime(at), StatusQueued, StatusRunning, StatusQueued, jobID)
+			formatTime(at), StatusQueued, StatusRunning, StatusQueued, StatusRunning, StatusQueued, jobID)
 		if err != nil {
 			return err
 		}
@@ -166,7 +167,7 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, text string, a
 func (s *Store) StopJob(ctx context.Context, jobID int64, at time.Time) (job Job, outcome StopOutcome, err error) {
 	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"UPDATE jobs SET status = ?, updated_at = ? WHERE id = ? AND status IN (?, ?, ?)",
+			"UPDATE jobs SET status = ?, status_note = '', updated_at = ? WHERE id = ? AND status IN (?, ?, ?)",
 			StatusStopped, formatTime(at), jobID, StatusQueued, StatusRunning, StatusWaiting)
 		if err != nil {
 			return err
@@ -236,7 +237,7 @@ func insertOwnerMessage(ctx context.Context, tx *sql.Tx, jobID int64, text strin
 	if err != nil {
 		return Message{}, err
 	}
-	return Message{ID: id, JobID: jobID, Role: RoleOwner, Text: text, CreatedAt: storedTime(at)}, nil
+	return Message{ID: id, JobID: jobID, Role: RoleOwner, Text: text, Content: string(content), CreatedAt: storedTime(at)}, nil
 }
 
 func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
@@ -253,7 +254,7 @@ func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
 	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.Title, &job.Status, &job.Model, &createdAt, &updatedAt); err != nil {
+	if err := scan(&job.ID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
 	}
 	var err error
@@ -264,6 +265,28 @@ func scanJob(scan func(dest ...any) error) (Job, error) {
 		return Job{}, err
 	}
 	return job, nil
+}
+
+func scanMessage(scan func(dest ...any) error) (Message, error) {
+	var message Message
+	var inputTokens, outputTokens sql.NullInt64
+	var createdAt string
+	if err := scan(&message.ID, &message.JobID, &message.Role, &message.Text, &message.Content, &inputTokens, &outputTokens, &createdAt); err != nil {
+		return Message{}, err
+	}
+	if inputTokens.Valid {
+		tokens := int(inputTokens.Int64)
+		message.InputTokens = &tokens
+	}
+	if outputTokens.Valid {
+		tokens := int(outputTokens.Int64)
+		message.OutputTokens = &tokens
+	}
+	var err error
+	if message.CreatedAt, err = time.Parse(time.RFC3339, createdAt); err != nil {
+		return Message{}, err
+	}
+	return message, nil
 }
 
 func storedTime(at time.Time) time.Time {

@@ -17,19 +17,22 @@ import (
 )
 
 type jobBody struct {
-	ID        int64  `json:"id"`
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	Model     string `json:"model"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Status     string `json:"status"`
+	StatusNote string `json:"status_note"`
+	Model      string `json:"model"`
+	CreatedAt  string `json:"created_at"`
+	UpdatedAt  string `json:"updated_at"`
 }
 
 type messageBody struct {
-	ID        int64  `json:"id"`
-	Role      string `json:"role"`
-	Text      string `json:"text"`
-	CreatedAt string `json:"created_at"`
+	ID           int64  `json:"id"`
+	Role         string `json:"role"`
+	Text         string `json:"text"`
+	InputTokens  *int   `json:"input_tokens"`
+	OutputTokens *int   `json:"output_tokens"`
+	CreatedAt    string `json:"created_at"`
 }
 
 type jobResponse struct {
@@ -239,4 +242,61 @@ func TestAJobKeepsTheModelItStartedWithWhenTheDefaultChanges(t *testing.T) {
 	first := decode[jobResponse](t, h.do(http.MethodGet, "/api/jobs/1", "", cookie)).Job
 	assert.Equal(t, "openai/test-model", first.Model)
 	assert.Equal(t, "anthropic/other-model", second.Model)
+}
+
+func TestStartingAJobOrAddingAMessageWakesTheAgentLoop(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+
+	job := h.startJob(cookie, "Sort the photos")
+
+	assert.Equal(t, 1, h.jobs.woken())
+
+	response := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/messages", job.ID), withMessage("by year"), cookie)
+
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	assert.Equal(t, 2, h.jobs.woken())
+	assert.Empty(t, h.jobs.cancelledJobs())
+}
+
+func TestStoppingAJobCancelsItInTheAgentLoop(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := h.startJob(cookie, "Sort the photos")
+
+	first := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/stop", job.ID), "", cookie)
+	second := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/stop", job.ID), "", cookie)
+
+	require.Equal(t, http.StatusOK, first.Code, first.Body.String())
+	require.Equal(t, http.StatusConflict, second.Code, second.Body.String())
+	assert.Equal(t, []int64{job.ID}, h.jobs.cancelledJobs())
+}
+
+func TestAJobAnswersWithItsStatusNoteAndAgentMessagesWithTheirTokenCounts(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := h.startJob(cookie, "Sort the photos")
+	ctx := context.Background()
+	_, claimed, err := h.store.ClaimQueuedJob(ctx, h.now)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	_, err = h.store.AddAgentMessage(ctx, job.ID, "Sorted.", `{"text":"Sorted.","tool_calls":[]}`, 120, 7, h.now)
+	require.NoError(t, err)
+	_, err = h.store.EndRun(ctx, job.ID, store.StatusWaiting, "Paused after 50 model calls. Reply to continue.", 2, h.now)
+	require.NoError(t, err)
+
+	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.NotContains(t, strings.SplitN(response.Body.String(), `"role":"agent"`, 2)[0], "input_tokens")
+	body := decode[jobResponse](t, response)
+	assert.Equal(t, "waiting", body.Job.Status)
+	assert.Equal(t, "Paused after 50 model calls. Reply to continue.", body.Job.StatusNote)
+	require.Len(t, body.Messages, 2)
+	assert.Nil(t, body.Messages[0].InputTokens)
+	assert.Nil(t, body.Messages[0].OutputTokens)
+	require.NotNil(t, body.Messages[1].InputTokens)
+	require.NotNil(t, body.Messages[1].OutputTokens)
+	assert.Equal(t, 120, *body.Messages[1].InputTokens)
+	assert.Equal(t, 7, *body.Messages[1].OutputTokens)
 }

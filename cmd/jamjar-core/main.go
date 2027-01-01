@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/server"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -57,16 +58,29 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databa
 	}
 	defer models.Close()
 
+	jobs := agent.New(agent.Config{Store: database, Model: models, Logger: logger, Now: time.Now})
 	handler, err := server.New(server.Config{
 		Store:     database,
 		Logger:    logger,
 		PublicURL: publicURL,
 		Providers: models.Providers(),
+		Jobs:      jobs,
 		Now:       time.Now,
 	})
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+
+	jobsContext, stopJobs := context.WithCancel(ctx)
+	jobsStopped := make(chan error, 1)
+	go func() { jobsStopped <- jobs.Run(jobsContext) }()
+	defer func() {
+		stopJobs()
+		if jobsErr := <-jobsStopped; jobsErr != nil {
+			err = errors.Join(err, fmt.Errorf("agent loop: %w", jobsErr))
+		}
+	}()
+
 	httpServer := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: shutdownTimeout,
@@ -78,6 +92,8 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, databa
 	select {
 	case err := <-serveFailed:
 		return fmt.Errorf("serve: %w", err)
+	case stopped := <-jobsStopped:
+		jobsStopped <- stopped
 	case <-ctx.Done():
 	}
 

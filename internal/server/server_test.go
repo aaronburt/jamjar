@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,10 +24,41 @@ const (
 	secondPassword = "staple tractor umbrella"
 )
 
+type fakeJobs struct {
+	mu        sync.Mutex
+	wakes     int
+	cancelled []int64
+}
+
+func (f *fakeJobs) Wake() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.wakes++
+}
+
+func (f *fakeJobs) Cancel(jobID int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cancelled = append(f.cancelled, jobID)
+}
+
+func (f *fakeJobs) woken() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.wakes
+}
+
+func (f *fakeJobs) cancelledJobs() []int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int64(nil), f.cancelled...)
+}
+
 type harness struct {
 	t       *testing.T
 	handler http.Handler
 	store   *store.Store
+	jobs    *fakeJobs
 	now     time.Time
 }
 
@@ -37,12 +69,13 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	t.Cleanup(func() { _ = database.Close() })
 	parsed, err := ParsePublicURL(publicURL)
 	require.NoError(t, err)
-	h := &harness{t: t, store: database, now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, store: database, jobs: &fakeJobs{}, now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
 	h.handler, err = New(Config{
 		Store:     database,
 		Logger:    slog.New(slog.NewJSONHandler(io.Discard, nil)),
 		PublicURL: parsed,
 		Providers: []string{"anthropic", "openai"},
+		Jobs:      h.jobs,
 		Now:       func() time.Time { return h.now },
 	})
 	require.NoError(t, err)

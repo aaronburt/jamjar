@@ -2,10 +2,12 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"iter"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -16,6 +18,9 @@ import (
 const (
 	RoleUser      = "user"
 	RoleAssistant = "assistant"
+	RoleTool      = "tool"
+
+	toolTypeFunction = "function"
 )
 
 var (
@@ -34,14 +39,32 @@ type Provider struct {
 	BaseURL string
 }
 
+type ToolCall struct {
+	ID        string
+	Name      string
+	Arguments string
+}
+
 type Message struct {
-	Role string
-	Text string
+	Role       string
+	Text       string
+	ToolCalls  []ToolCall
+	ToolCallID string
+	IsError    bool
+}
+
+type Tool struct {
+	Name        string
+	Description string
+	Parameters  json.RawMessage
 }
 
 type Request struct {
-	Model    string
-	Messages []Message
+	Model           string
+	System          string
+	Messages        []Message
+	Tools           []Tool
+	MaxOutputTokens int
 }
 
 type Piece struct {
@@ -52,6 +75,17 @@ type Piece struct {
 type End struct {
 	InputTokens  int
 	OutputTokens int
+	ToolCalls    []ToolCall
+	CutOff       bool
+}
+
+type Error struct {
+	Message   string
+	Retryable bool
+}
+
+func (e *Error) Error() string {
+	return "model provider: " + e.Message
 }
 
 type Client struct {
@@ -120,12 +154,15 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			return
 		}
 
+		chatRequest, err := chatRequest(provider, model, request)
+		if err != nil {
+			yield(Piece{}, err)
+			return
+		}
+
 		streamContext, cancel := context.WithCancel(ctx)
 		defer cancel()
-		stream, failure := c.bifrost.ChatCompletionStreamRequest(
-			schemas.NewBifrostContext(streamContext, schemas.NoDeadline),
-			&schemas.BifrostChatRequest{Provider: schemas.ModelProvider(provider), Model: model, Input: chatMessages(request.Messages)},
-		)
+		stream, failure := c.bifrost.ChatCompletionStreamRequest(schemas.NewBifrostContext(streamContext, schemas.NoDeadline), chatRequest)
 		if failure != nil {
 			yield(Piece{}, providerError(ctx, failure))
 			return
@@ -137,6 +174,7 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 		}()
 
 		var end End
+		var calls toolCalls
 		for chunk := range stream {
 			if chunk.BifrostError != nil {
 				yield(Piece{}, providerError(ctx, chunk.BifrostError))
@@ -150,7 +188,14 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 				end = End{InputTokens: response.Usage.PromptTokens, OutputTokens: response.Usage.CompletionTokens}
 			}
 			for _, choice := range response.Choices {
-				if choice.ChatStreamResponseChoice == nil || choice.Delta == nil || choice.Delta.Content == nil || *choice.Delta.Content == "" {
+				if choice.FinishReason != nil && *choice.FinishReason == string(schemas.BifrostFinishReasonLength) {
+					end.CutOff = true
+				}
+				if choice.ChatStreamResponseChoice == nil || choice.Delta == nil {
+					continue
+				}
+				calls.add(choice.Delta.ToolCalls)
+				if choice.Delta.Content == nil || *choice.Delta.Content == "" {
 					continue
 				}
 				if !yield(Piece{Text: *choice.Delta.Content}, nil) {
@@ -162,16 +207,105 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			yield(Piece{}, err)
 			return
 		}
+		end.ToolCalls = calls.inOrder()
 		yield(Piece{End: &end}, nil)
 	}
 }
 
-func chatMessages(messages []Message) []schemas.ChatMessage {
-	converted := make([]schemas.ChatMessage, 0, len(messages))
-	for _, message := range messages {
-		converted = append(converted, schemas.ChatMessage{
+type toolCalls struct {
+	byIndex map[uint16]*ToolCall
+	order   []uint16
+}
+
+func (c *toolCalls) add(deltas []schemas.ChatAssistantMessageToolCall) {
+	for _, delta := range deltas {
+		call, started := c.byIndex[delta.Index]
+		if !started {
+			if c.byIndex == nil {
+				c.byIndex = map[uint16]*ToolCall{}
+			}
+			call = &ToolCall{}
+			c.byIndex[delta.Index] = call
+			c.order = append(c.order, delta.Index)
+		}
+		if delta.ID != nil && *delta.ID != "" {
+			call.ID = *delta.ID
+		}
+		if delta.Function.Name != nil && *delta.Function.Name != "" {
+			call.Name = *delta.Function.Name
+		}
+		call.Arguments += delta.Function.Arguments
+	}
+}
+
+func (c *toolCalls) inOrder() []ToolCall {
+	if len(c.order) == 0 {
+		return nil
+	}
+	calls := make([]ToolCall, 0, len(c.order))
+	for _, index := range c.order {
+		calls = append(calls, *c.byIndex[index])
+	}
+	return calls
+}
+
+func chatRequest(provider, model string, request Request) (*schemas.BifrostChatRequest, error) {
+	messages := make([]schemas.ChatMessage, 0, len(request.Messages)+1)
+	if request.System != "" {
+		messages = append(messages, schemas.ChatMessage{
+			Role:    schemas.ChatMessageRoleSystem,
+			Content: &schemas.ChatMessageContent{ContentStr: &request.System},
+		})
+	}
+	for _, message := range request.Messages {
+		converted := schemas.ChatMessage{
 			Role:    schemas.ChatMessageRole(message.Role),
 			Content: &schemas.ChatMessageContent{ContentStr: &message.Text},
+		}
+		switch message.Role {
+		case RoleAssistant:
+			if len(message.ToolCalls) > 0 {
+				converted.ChatAssistantMessage = &schemas.ChatAssistantMessage{ToolCalls: chatToolCalls(message.ToolCalls)}
+			}
+		case RoleTool:
+			converted.ChatToolMessage = &schemas.ChatToolMessage{ToolCallID: &message.ToolCallID}
+			if message.IsError {
+				converted.ChatToolMessage.IsError = &message.IsError
+			}
+		}
+		messages = append(messages, converted)
+	}
+
+	chat := &schemas.BifrostChatRequest{Provider: schemas.ModelProvider(provider), Model: model, Input: messages}
+	if request.MaxOutputTokens == 0 && len(request.Tools) == 0 {
+		return chat, nil
+	}
+	chat.Params = &schemas.ChatParameters{}
+	if request.MaxOutputTokens > 0 {
+		chat.Params.MaxCompletionTokens = &request.MaxOutputTokens
+	}
+	for _, tool := range request.Tools {
+		var parameters schemas.ToolFunctionParameters
+		if err := json.Unmarshal(tool.Parameters, &parameters); err != nil {
+			return nil, fmt.Errorf("tool %s: parameters are not a JSON schema: %w", tool.Name, err)
+		}
+		chat.Params.Tools = append(chat.Params.Tools, schemas.ChatTool{
+			Type:     schemas.ChatToolTypeFunction,
+			Function: &schemas.ChatToolFunction{Name: tool.Name, Description: &tool.Description, Parameters: &parameters},
+		})
+	}
+	return chat, nil
+}
+
+func chatToolCalls(calls []ToolCall) []schemas.ChatAssistantMessageToolCall {
+	converted := make([]schemas.ChatAssistantMessageToolCall, 0, len(calls))
+	for index, call := range calls {
+		callType := toolTypeFunction
+		converted = append(converted, schemas.ChatAssistantMessageToolCall{
+			Index:    uint16(index),
+			Type:     &callType,
+			ID:       &call.ID,
+			Function: schemas.ChatAssistantMessageToolCallFunction{Name: &call.Name, Arguments: call.Arguments},
 		})
 	}
 	return converted
@@ -181,10 +315,18 @@ func providerError(ctx context.Context, failure *schemas.BifrostError) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	message := "the request failed with no message"
 	if failure.Error != nil && failure.Error.Message != "" {
-		return fmt.Errorf("model provider: %s", failure.Error.Message)
+		message = failure.Error.Message
 	}
-	return errors.New("model provider: the request failed with no message")
+	return &Error{Message: message, Retryable: worthRetrying(failure.StatusCode)}
+}
+
+func worthRetrying(status *int) bool {
+	if status == nil {
+		return true
+	}
+	return *status == http.StatusRequestTimeout || *status == http.StatusTooManyRequests || *status >= http.StatusInternalServerError
 }
 
 type account struct {

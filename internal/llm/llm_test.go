@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -243,4 +244,167 @@ func TestSplitModelSeparatesProviderFromModelAtTheFirstSlash(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "openai", provider)
 	assert.Equal(t, "org/test-model", model)
+}
+
+var openAIToolReply = []string{
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","content":"Checking."},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"run_command","arguments":""}}]},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"comm"}}]},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"and\":\"ls\"}"}}]},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"run_command","arguments":"{\"command\":\"pwd\"}"}}]},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+	`data: [DONE]`,
+}
+
+var anthropicToolReply = []string{
+	"event: message_start\n" + `data: {"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"test-model","content":[],"stop_reason":null,"usage":{"input_tokens":5,"output_tokens":0}}}`,
+	"event: content_block_start\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Checking."}}`,
+	"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":0}`,
+	"event: content_block_start\n" + `data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"run_command","input":{}}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"comm"}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"and\":\"ls\"}"}}`,
+	"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":1}`,
+	"event: content_block_start\n" + `data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_2","name":"run_command","input":{}}}`,
+	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"command\":\"pwd\"}"}}`,
+	"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":2}`,
+	"event: message_delta\n" + `data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":2}}`,
+	"event: message_stop\n" + `data: {"type":"message_stop"}`,
+}
+
+var geminiToolReply = []string{
+	`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Checking."}]},"index":0}]}`,
+	`data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"run_command","args":{"command":"ls"}}},{"functionCall":{"name":"run_command","args":{"command":"pwd"}}}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}`,
+}
+
+func replyWithTools(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/chat/completions"):
+		writeEvents(w, openAIToolReply...)
+	case strings.HasSuffix(r.URL.Path, "/messages"):
+		writeEvents(w, anthropicToolReply...)
+	default:
+		writeEvents(w, geminiToolReply...)
+	}
+}
+
+func toolRequest(model string) Request {
+	return Request{
+		Model:           model,
+		System:          "Work carefully.",
+		MaxOutputTokens: 8192,
+		Tools: []Tool{{
+			Name:        "run_command",
+			Description: "Run a shell command.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`),
+		}},
+		Messages: []Message{
+			{Role: RoleUser, Text: "What is here?"},
+			{Role: RoleAssistant, Text: "Looking.", ToolCalls: []ToolCall{{ID: "call_0", Name: "run_command", Arguments: `{"command":"whoami"}`}}},
+			{Role: RoleTool, ToolCallID: "call_0", Text: "jamjar-result"},
+		},
+	}
+}
+
+func finish(t *testing.T, client *Client, request Request) (text string, end *End, err error) {
+	t.Helper()
+	for piece, pieceErr := range client.Stream(context.Background(), request) {
+		if pieceErr != nil {
+			return text, end, pieceErr
+		}
+		text += piece.Text
+		end = piece.End
+	}
+	return text, end, nil
+}
+
+func TestStreamSendsToolsAndEarlierToolUseAndCollectsTheToolCallsAskedFor(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = replyWithTools
+	client := newClient(t, allThree(provider.server.URL))
+
+	for _, name := range []string{"openai", "anthropic", "gemini"} {
+		text, end, err := finish(t, client, toolRequest(name+"/test-model"))
+
+		require.NoError(t, err, name)
+		assert.Equal(t, "Checking.", text, name)
+		require.NotNil(t, end, name)
+		assert.Equal(t, 5, end.InputTokens, name)
+		assert.Equal(t, 2, end.OutputTokens, name)
+		assert.False(t, end.CutOff, name)
+		require.Len(t, end.ToolCalls, 2, name)
+		assert.NotEmpty(t, end.ToolCalls[0].ID, name)
+		assert.NotEmpty(t, end.ToolCalls[1].ID, name)
+		assert.NotEqual(t, end.ToolCalls[0].ID, end.ToolCalls[1].ID, name)
+		assert.Equal(t, "run_command", end.ToolCalls[0].Name, name)
+		assert.Equal(t, "run_command", end.ToolCalls[1].Name, name)
+		assert.JSONEq(t, `{"command":"ls"}`, end.ToolCalls[0].Arguments, name)
+		assert.JSONEq(t, `{"command":"pwd"}`, end.ToolCalls[1].Arguments, name)
+	}
+
+	requests := provider.requests()
+	require.Len(t, requests, 3)
+	for _, request := range requests {
+		for _, sent := range []string{"Work carefully.", "What is here?", "Looking.", "whoami", "call_0", "jamjar-result", "Run a shell command.", "8192"} {
+			assert.Contains(t, request.body, sent, request.path)
+		}
+	}
+}
+
+func TestStreamSaysWhenAReplyWasCutOffAtTheLengthLimit(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeEvents(w, openAIReply[0], strings.Replace(openAIReply[2], `"stop"`, `"length"`, 1), openAIReply[3], openAIReply[4])
+	}
+	client := newClient(t, allThree(provider.server.URL))
+
+	text, end, err := collect(t, client, context.Background(), "openai/test-model")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Hel", text)
+	require.NotNil(t, end)
+	assert.True(t, end.CutOff)
+}
+
+func TestStreamSaysWhetherAFailureIsWorthRetrying(t *testing.T) {
+	status := http.StatusOK
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		fmt.Fprint(w, `{"error":{"message":"the provider said no","type":"some_error"}}`)
+	}
+	client := newClient(t, allThree(provider.server.URL))
+
+	for code, retryable := range map[int]bool{
+		http.StatusTooManyRequests:     true,
+		http.StatusInternalServerError: true,
+		http.StatusServiceUnavailable:  true,
+		http.StatusUnauthorized:        false,
+		http.StatusBadRequest:          false,
+		http.StatusNotFound:            false,
+	} {
+		status = code
+		_, _, err := collect(t, client, context.Background(), "openai/test-model")
+
+		var failure *Error
+		require.ErrorAs(t, err, &failure, "status %d", code)
+		assert.Equal(t, retryable, failure.Retryable, "status %d", code)
+		assert.Equal(t, "the provider said no", failure.Message, "status %d", code)
+	}
+}
+
+func TestStreamCallsAProviderThatCannotBeReachedWorthRetrying(t *testing.T) {
+	provider := newStandIn(t)
+	client := newClient(t, allThree(provider.server.URL))
+	provider.server.Close()
+
+	_, _, err := collect(t, client, context.Background(), "openai/test-model")
+
+	var failure *Error
+	require.ErrorAs(t, err, &failure)
+	assert.True(t, failure.Retryable)
 }
