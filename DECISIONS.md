@@ -829,6 +829,17 @@ Ask level: Strict
 - Revisit when: Questions get missed once the job list exists.
 - Check: The agent loop's tests.
 
+### D77 A failed model call is retried three times, then the job fails
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Providers sometimes answer with a rate limit, a server error or a dropped connection. The model client makes one attempt (D73), so the agent loop needs a rule.
+- Decision: The agent loop retries a failed model call three times, waiting 2, then 8, then 30 seconds, and then fails the job. Errors a retry cannot fix, such as a wrong key or an unknown model name, fail the job at once. The reason is kept with the job.
+- Options considered: Retry three times (rides out brief trouble; a retried call may be billed again; one place to undo). Fail at once (simplest, never pays twice; one rate limit ends a long job). Keep retrying until stopped (no job lost to an outage; a job can hold a running slot for hours).
+- Consequences: A job loses under a minute before failing. A retry asks for the whole reply again, so pieces of a half-streamed reply are dropped.
+- Revisit when: Long unattended jobs fail on outages longer than a minute.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
