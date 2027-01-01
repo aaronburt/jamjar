@@ -675,6 +675,17 @@ Ask level: Strict
 - Revisit when: Passkeys are added with the page (D60).
 - Check: none yet; the sign-in tests will cover it.
 
+### D63 How the password and sessions are stored
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in's exact sizes, names and its one new library were approved as a list so none is implied. Until passkeys arrive the password is used alone.
+- Decision: The password is at least 15 and at most 256 characters, with no rules about character types. It is stored in the standard Argon2id text form, with a 16-byte random salt and a 32-byte result, in a one-row table owner (password_hash, password_set_at). Argon2id comes from golang.org/x/crypto (BSD-3-Clause). A session number is 32 random bytes; its cookie, jamjar_session, is hidden from scripts, sent only from JamJar's own pages, and HTTPS-only when the public address is https. The database keeps only a SHA-256 of the number, in a table sessions (id_hash, created_at, last_used_at, expires_at, user_agent). The public address is JAMJAR_PUBLIC_URL in the settings file; Compose passes it in and falls back to http://localhost:8080. The SQL file is 002_sign_in.sql.
+- Options considered: Approve as listed (each value follows NIST or OWASP guidance read on 2027-01-01, or is a plain name). Change some first.
+- Consequences: A copied database holds nothing that signs anyone in directly. Renaming a table or the cookie later needs a new SQL file or a forced sign-out.
+- Revisit when: Passkeys arrive (D60), when the 15 character minimum could drop to NIST's 8 for a password used with a second factor.
+- Check: the sign-in tests in internal/auth, internal/store and internal/server
+
 ## Proposed
 
 ## Delegations
