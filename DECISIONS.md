@@ -1335,6 +1335,17 @@ Ask level: Strict
 - Revisit when: The check fails for reasons that are not JamJar's.
 - Check: scripts/stack-check.sh.
 
+### D125 The first MCP server searches the web and reads pages
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: Everything outside the sandbox is reached through MCP servers behind the classifier (D9), and milestone 2 ships the first one.
+- Decision: JamJar's first built-in MCP server offers two things: searching the web, and reading a page in full.
+- Options considered: Search and read pages (proper research; the most to build). Search only (quickest and safest; jobs cannot open a link). Read pages only (no search provider; the owner supplies every link).
+- Consequences: A job can find something and then read it. Reading pages needs a guard so it cannot open addresses on the owner's own network.
+- Revisit when: Jobs need to act on pages, not only read them.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
