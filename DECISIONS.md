@@ -1291,6 +1291,17 @@ Ask level: Strict
 - Revisit when: A colour is added, or models often leave the description out.
 - Check: The database and command tool tests.
 
+### D121 How the first job screen works
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The job list and the settings screen come in later milestones, so the first job screen has to cover their gaps, and the core did not yet send a job's steps to the page.
+- Decision: Starting a job opens it at /jobs/ and its number. With no default model set, the Start screen first asks for one, written as provider/model. The jobs panel lists the newest 50, without loading older ones. Thinking is saved but not shown. Replies show as plain text with line breaks. Mark as done is left out for now. An agent message gains steps, each with id, description and command; a command's result gains step_id and failed. In the page's tests a scripted stand-in plays the model and the sandbox.
+- Options considered: Approve as listed (jobs usable from the page soonest; replies look plain at first). Change some (the rest goes ahead meanwhile).
+- Consequences: A reply with a table or bold text shows its symbols. Mark as done (D117) still needs an address and rules in the core.
+- Revisit when: Plain replies are hard to read, or the settings screen arrives.
+- Check: The job screen's browser tests and the server's job tests.
+
 ## Proposed
 
 ## Delegations
