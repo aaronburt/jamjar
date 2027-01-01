@@ -8,7 +8,7 @@ interface ButtonProps {
   unavailable?: boolean;
   pressed?: boolean;
   controls?: string;
-  kind?: "primary" | "secondary" | "quiet";
+  kind?: "primary" | "secondary" | "quiet" | "on-jam" | "on-jam-outline";
   wide?: boolean;
   onPress?: () => void;
 }
@@ -21,6 +21,9 @@ const kinds = {
   secondary: "border-ink bg-transparent text-ink hover:bg-surface-hover",
   quiet:
     "border-transparent bg-transparent text-ink underline decoration-2 underline-offset-4 hover:bg-surface-hover",
+  "on-jam": "border-on-jam bg-on-jam text-jam-solid",
+  "on-jam-outline":
+    "border-on-jam bg-transparent text-on-jam hover:bg-jam-shade",
 };
 
 export function Button({

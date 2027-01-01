@@ -1,6 +1,7 @@
 import { CheckIcon, MinusIcon, XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import type { ShownStep, Turn } from "../core/jobs";
+import { verdictLine } from "../core/words";
 import { Spinner } from "./Spinner";
 
 const marks: Record<ShownStep["state"], { word: string; icon: ReactNode }> = {
@@ -21,6 +22,16 @@ const marks: Record<ShownStep["state"], { word: string; icon: ReactNode }> = {
     ),
   },
   working: { word: "Working:", icon: <Spinner /> },
+  waiting: {
+    word: "Waiting for you:",
+    icon: (
+      <MinusIcon
+        weight="bold"
+        className="size-5 text-ink-muted"
+        aria-hidden="true"
+      />
+    ),
+  },
   next: {
     word: "Next:",
     icon: (
@@ -43,9 +54,9 @@ const marks: Record<ShownStep["state"], { word: string; icon: ReactNode }> = {
   },
 };
 
-function outputSummary(output: string | undefined): string {
+function outputSummary(output: string | undefined, web: boolean): string {
   if (output === undefined) {
-    return "Command";
+    return web ? "The call" : "Command";
   }
   const lines = output.replace(/\n$/, "").split("\n").length;
   return `Output, ${lines} ${lines === 1 ? "line" : "lines"}`;
@@ -55,6 +66,7 @@ function StepLine({ step }: { step: ShownStep }) {
   const { word, icon } = marks[step.state];
   const spoken = step.state === "done" || step.state === "working";
   const name = step.description.trim() || step.command;
+  const verdict = step.check && verdictLine(step.check);
   return (
     <li className="flex gap-3">
       <span className="mt-1 flex-none">{icon}</span>
@@ -63,9 +75,12 @@ function StepLine({ step }: { step: ShownStep }) {
           <strong className={spoken ? "sr-only" : "font-bold"}>{word}</strong>{" "}
           {name}
         </span>
+        {verdict ? (
+          <span className="text-small text-ink-muted">{verdict}</span>
+        ) : null}
         <details>
           <summary className="inline-flex min-h-control cursor-pointer items-center rounded-sm text-small text-ink-muted underline underline-offset-4">
-            {outputSummary(step.output)}
+            {outputSummary(step.output, step.check !== undefined)}
           </summary>
           <section
             tabIndex={0}
@@ -73,7 +88,9 @@ function StepLine({ step }: { step: ShownStep }) {
             className="mt-2 overflow-x-auto rounded-md bg-surface px-5 py-4"
           >
             <pre className="font-mono text-output text-ink">
-              <span className="text-ink-muted">{`$ ${step.command}\n`}</span>
+              <span className="text-ink-muted">
+                {step.check ? `${step.command}\n` : `$ ${step.command}\n`}
+              </span>
               {step.output}
             </pre>
           </section>

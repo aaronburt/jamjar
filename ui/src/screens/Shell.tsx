@@ -1,31 +1,46 @@
 import type { ReactNode } from "react";
 import type { Job } from "../core/jobs";
-import { JobBar, JobList } from "../parts/JobList";
+import type { Screen } from "../core/router";
+import { JobBar, JobList, settingsLink } from "../parts/JobList";
 import { Link } from "../parts/Link";
 
 interface ShellProps {
   jobs: Job[];
   currentID?: number;
-  atStart?: boolean;
+  at: Screen["name"];
   children: ReactNode;
 }
 
 export const startLink =
   "flex min-h-control flex-none items-center justify-center rounded-pill border-2 border-ink px-5 text-ui font-bold text-ink no-underline hover:bg-surface-hover";
 
-export function Shell({ jobs, currentID, atStart, children }: ShellProps) {
+export function Shell({ jobs, currentID, at, children }: ShellProps) {
   return (
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
-      <JobBar jobs={jobs} currentID={currentID} />
+      <JobBar
+        jobs={jobs}
+        currentID={currentID}
+        showSettings={at !== "job"}
+        atSettings={at === "settings"}
+      />
       <nav
         aria-label="Jobs"
         className="hidden w-full max-w-sidebar flex-none flex-col gap-5 overflow-y-auto bg-surface px-5 py-6 wide:flex"
       >
-        <span className="px-3 font-display text-title-sm">JamJar</span>
+        <div className="flex items-center justify-between gap-3 px-3">
+          <span className="font-display text-title-sm">JamJar</span>
+          <Link
+            to="/settings"
+            current={at === "settings"}
+            className={`${settingsLink} ${at === "settings" ? "font-bold" : ""}`}
+          >
+            Settings
+          </Link>
+        </div>
         <Link
           to="/"
-          current={atStart}
-          className={`${startLink} ${atStart ? "bg-page" : ""}`}
+          current={at === "start"}
+          className={`${startLink} ${at === "start" ? "bg-page" : ""}`}
         >
           Start a job
         </Link>

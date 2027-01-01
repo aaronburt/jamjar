@@ -1,18 +1,21 @@
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import {
   conversation,
+  waitingCheck,
+  type Check,
   type Job,
   type Jobs,
   type JobsState,
   type OpenJob,
 } from "../core/jobs";
-import { isEnded, statusLine } from "../core/words";
+import { isEnded, requestWords, statusLine } from "../core/words";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Conversation } from "../parts/Conversation";
 import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
 import { MessageBox } from "../parts/MessageBox";
+import { RequestBlock } from "../parts/RequestBlock";
 import { problemWords } from "./StartScreen";
 
 interface JobScreenProps {
@@ -27,14 +30,22 @@ const nearTheEnd = 48;
 
 function useStayingAtTheEnd() {
   const region = useRef<HTMLDivElement>(null);
+  const request = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   useLayoutEffect(() => {
-    if (region.current && atEnd.current) {
-      region.current.scrollTop = region.current.scrollHeight;
+    if (!region.current || !atEnd.current) {
+      return;
+    }
+    region.current.scrollTop = region.current.scrollHeight;
+    const asked = request.current?.getBoundingClientRect();
+    const shown = region.current.getBoundingClientRect();
+    if (asked && asked.top < shown.top) {
+      region.current.scrollTop -= shown.top - asked.top;
     }
   });
   return {
     region,
+    request,
     onScroll() {
       if (region.current) {
         const { scrollHeight, scrollTop, clientHeight } = region.current;
@@ -54,9 +65,11 @@ export function JobScreen({
   const now = useNow();
   const [stopping, setStopping] = useState(false);
   const [stopProblem, setStopProblem] = useState<string>();
+  const [answerProblem, setAnswerProblem] = useState<string>();
   const live = state.live[job.id];
-  const turns = conversation(open.messages, job, live);
-  const { region, onScroll } = useStayingAtTheEnd();
+  const turns = conversation(open.messages, open.checks, job, live);
+  const asking = waitingCheck(open.checks, job);
+  const { region, request, onScroll } = useStayingAtTheEnd();
   const latestReply = open.messages.findLast(
     (message) => message.role === "agent" && message.text !== "",
   );
@@ -71,6 +84,14 @@ export function JobScreen({
         ? undefined
         : problemWords(outcome.problem),
     );
+  };
+
+  const answer = async (check: Check, chosen: "allowed" | "denied") => {
+    const outcome = await jobs.answer(check, job.id, chosen);
+    setAnswerProblem(outcome.ok ? undefined : problemWords(outcome.problem));
+    if (outcome.ok) {
+      region.current?.focus();
+    }
   };
 
   return (
@@ -121,6 +142,11 @@ export function JobScreen({
               {stopProblem}
             </Banner>
           ) : null}
+          {answerProblem ? (
+            <Banner headline="JamJar could not take that answer.">
+              {answerProblem}
+            </Banner>
+          ) : null}
           {state.connectionLost ? (
             <output className="block rounded-md bg-ink px-5 py-3 text-ui text-on-ink">
               <strong className="font-bold">
@@ -140,7 +166,16 @@ export function JobScreen({
       >
         <div className="flex w-full max-w-measure flex-col gap-6">
           <Conversation turns={turns} />
-          {job.status_note ? (
+          {asking ? (
+            <div ref={request}>
+              <RequestBlock
+                key={asking.id}
+                check={asking}
+                onAnswer={(chosen) => answer(asking, chosen)}
+              />
+            </div>
+          ) : null}
+          {job.status_note && !asking ? (
             job.status === "failed" ? (
               <Banner headline="This job failed.">{job.status_note}</Banner>
             ) : (
@@ -152,7 +187,11 @@ export function JobScreen({
         </div>
       </section>
       <output className="sr-only">
-        {latestReply ? `JamJar said: ${latestReply.text}` : ""}
+        {asking
+          ? `This job is waiting for you. ${requestWords(asking).question}`
+          : latestReply
+            ? `JamJar said: ${latestReply.text}`
+            : ""}
       </output>
       <div className="flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-5 py-4 wide:px-12">
         <div className="w-full max-w-measure">

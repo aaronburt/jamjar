@@ -1,7 +1,9 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,6 +15,9 @@ type checkJSON struct {
 	ID        int64  `json:"id"`
 	MessageID int64  `json:"message_id"`
 	StepID    string `json:"step_id"`
+	Tool      string `json:"tool"`
+	Call      string `json:"call"`
+	Reason    string `json:"reason"`
 	Verdict   string `json:"verdict"`
 	Note      string `json:"note"`
 	Waiting   bool   `json:"waiting"`
@@ -20,17 +25,24 @@ type checkJSON struct {
 	CreatedAt string `json:"created_at"`
 }
 
-func toCheckJSON(check store.Check) checkJSON {
+func toCheckJSON(check store.Check) (checkJSON, error) {
+	var arguments map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(check.Arguments), &arguments); err != nil {
+		return checkJSON{}, fmt.Errorf("read the arguments of check %d: %w", check.ID, err)
+	}
 	return checkJSON{
 		ID:        check.ID,
 		MessageID: check.MessageID,
 		StepID:    check.CallID,
+		Tool:      check.Tool,
+		Call:      inWords(arguments),
+		Reason:    check.Reason,
 		Verdict:   check.Verdict,
 		Note:      check.Note,
 		Waiting:   check.Pending,
 		Answer:    check.Answer,
 		CreatedAt: check.CreatedAt.UTC().Format(time.RFC3339),
-	}
+	}, nil
 }
 
 func (s *server) postCheckAnswer(w http.ResponseWriter, r *http.Request) {

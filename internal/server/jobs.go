@@ -112,15 +112,18 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 func toStepJSON(id, tool string, arguments map[string]json.RawMessage) stepJSON {
 	step := stepJSON{ID: id, Description: textOrNothing(arguments["description"]), Command: textOrNothing(arguments["command"])}
 	if reason := textOrNothing(arguments[outside.ReasonArgument]); reason != "" && step.Command == "" {
-		words := []string{tool}
-		for _, name := range slices.Sorted(maps.Keys(arguments)) {
-			if name != outside.ReasonArgument {
-				words = append(words, textOrNothing(arguments[name]))
-			}
-		}
-		step.Description, step.Command = reason, strings.Join(words, " ")
+		delete(arguments, outside.ReasonArgument)
+		step.Description, step.Command = reason, tool+" "+inWords(arguments)
 	}
 	return step
+}
+
+func inWords(arguments map[string]json.RawMessage) string {
+	words := make([]string, 0, len(arguments))
+	for _, name := range slices.Sorted(maps.Keys(arguments)) {
+		words = append(words, textOrNothing(arguments[name]))
+	}
+	return strings.Join(words, " ")
 }
 
 func textOrNothing(argument json.RawMessage) string {
@@ -205,7 +208,12 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 	}
 	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
 	for _, check := range checks {
-		envelope.Checks = append(envelope.Checks, toCheckJSON(check))
+		answer, err := toCheckJSON(check)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		envelope.Checks = append(envelope.Checks, answer)
 	}
 	for _, message := range messages {
 		answer, err := toMessageJSON(message)

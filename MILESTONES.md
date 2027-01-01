@@ -48,8 +48,8 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 ### Work
 - [x] MCP client in the agent loop, through the official Go library, with the gate in front of every call (D9, D13, D37, D135)
 - [x] Classifier: a separate model named in the settings file judges each call from the owner's words, the call and the stated reason (D25, D27, D30, D36, D129, D135)
-- [ ] Refusals: one guided retry, then the job stalls until the owner allows or denies it in the page (D31)
-- [ ] Settings in the database, changed in the page: classifier strictness starting on balanced, and a switch per MCP server (D32, D46, D47)
+- [x] Refusals: one guided retry, then the job stalls until the owner allows or denies it in the page (D31)
+- [x] Settings in the database, changed in the page: classifier strictness starting on balanced, and a switch per MCP server (D32, D46, D47)
 - [x] First built-in MCP server in its own locked-down container, reachable only by the core (D14, D50, D125 to D134)
 
 ### Tracks

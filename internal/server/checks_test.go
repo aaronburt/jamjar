@@ -15,6 +15,9 @@ type checkBody struct {
 	ID        int64  `json:"id"`
 	MessageID int64  `json:"message_id"`
 	StepID    string `json:"step_id"`
+	Tool      string `json:"tool"`
+	Call      string `json:"call"`
+	Reason    string `json:"reason"`
 	Verdict   string `json:"verdict"`
 	Note      string `json:"note"`
 	Waiting   bool   `json:"waiting"`
@@ -48,7 +51,7 @@ func TestAJobShowsItsWebCallsAndTheirVerdicts(t *testing.T) {
 
 	assert.Equal(t, []stepBody{{ID: "c1", Description: "Find shoes", Command: "web_search cheap shoes"}}, body.Messages[1].Steps)
 	assert.Equal(t, []checkBody{{
-		ID: 1, MessageID: 2, StepID: "c1", Verdict: "refused", Note: "Search for the weather.", Waiting: true, CreatedAt: "2027-01-01T12:00:00Z",
+		ID: 1, MessageID: 2, StepID: "c1", Tool: "web_search", Call: "cheap shoes", Reason: "Find shoes", Verdict: "refused", Note: "Search for the weather.", Waiting: true, CreatedAt: "2027-01-01T12:00:00Z",
 	}}, body.Checks)
 }
 
@@ -66,7 +69,7 @@ func TestAnsweringACallQueuesTheJobAndTellsEveryPage(t *testing.T) {
 	assert.Equal(t, "queued", job.Status)
 	assert.Equal(t, woken+1, h.jobs.woken())
 	assert.Equal(t, liveBody{Type: "check", JobID: 1, Check: &checkBody{
-		ID: 1, MessageID: 2, StepID: "c1", Verdict: "refused", Note: "Search for the weather.", Answer: "allowed", CreatedAt: "2027-01-01T12:00:00Z",
+		ID: 1, MessageID: 2, StepID: "c1", Tool: "web_search", Call: "cheap shoes", Reason: "Find shoes", Verdict: "refused", Note: "Search for the weather.", Answer: "allowed", CreatedAt: "2027-01-01T12:00:00Z",
 	}}, readLive(t, conn))
 	assert.Equal(t, liveBody{Type: "job", Job: &job}, readLive(t, conn))
 	requireError(t, h.do(http.MethodPost, "/api/jobs/1/checks/1", `{"answer":"denied"}`, cookie), http.StatusConflict, "check_not_waiting")

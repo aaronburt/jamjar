@@ -24,7 +24,7 @@ export function FieldError({ id, children }: FieldErrorProps) {
 }
 
 const inputLook =
-  "block h-control w-full min-w-0 flex-1 rounded-pill border-2 border-outline bg-page px-5 text-body text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
+  "block h-control w-full min-w-0 rounded-pill border-2 border-outline bg-page px-5 text-body text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
 
 interface TextFieldProps {
   label: string;
@@ -33,6 +33,7 @@ interface TextFieldProps {
   error?: string;
   inputRef?: Ref<HTMLInputElement>;
   onChange: (value: string) => void;
+  onLeave?: () => void;
 }
 
 export function TextField({
@@ -42,6 +43,7 @@ export function TextField({
   error,
   inputRef,
   onChange,
+  onLeave,
 }: TextFieldProps) {
   const id = useId();
   return (
@@ -64,6 +66,7 @@ export function TextField({
         aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         className={inputLook}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onLeave}
       />
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
     </div>
