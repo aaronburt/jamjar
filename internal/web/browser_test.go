@@ -3,12 +3,14 @@ package web_test
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -27,11 +29,14 @@ func startBrowser(t *testing.T) string {
 		t.Skipf("no browser: set %s to a Chromium program", browserVariable)
 	}
 	command := exec.Command(program, "--headless", "--no-sandbox", "--remote-debugging-port=0", "--user-data-dir="+t.TempDir())
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	output, err := command.StderrPipe()
 	require.NoError(t, err)
 	require.NoError(t, command.Start())
+	everyProcessEnded := make(chan struct{})
 	t.Cleanup(func() {
-		_ = command.Process.Kill()
+		assert.NoError(t, syscall.Kill(-command.Process.Pid, syscall.SIGKILL))
+		<-everyProcessEnded
 		_ = command.Wait()
 	})
 	listening := regexp.MustCompile(`ws://(127\.0\.0\.1:\d+)/`)
@@ -39,12 +44,13 @@ func startBrowser(t *testing.T) string {
 	for lines.Scan() {
 		if found := listening.FindStringSubmatch(lines.Text()); found != nil {
 			go func() {
-				for lines.Scan() {
-				}
+				defer close(everyProcessEnded)
+				_, _ = io.Copy(io.Discard, output)
 			}()
 			return "http://" + found[1]
 		}
 	}
+	close(everyProcessEnded)
 	t.Fatal("the browser did not start")
 	return ""
 }
