@@ -983,6 +983,17 @@ Ask level: Strict
 - Revisit when: A job needs a command longer than 120 seconds or a background process, or milestone 5 chooses sandbox software.
 - Check: The helper's tests.
 
+### D91 JamJar requires Docker 28 or newer
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The sandbox may talk only to the core (D9, D15). Docker's usual private network gives the server an address on it, so a container can reach services listening on the server itself. Docker 28 added the gateway mode "isolated", which leaves that address out (Docker's port publishing page and the v28.0.0 release notes, read on this date).
+- Decision: The sandbox's network uses the isolated gateway mode, and JamJar requires Docker Engine 28 or newer.
+- Options considered: Require Docker 28 (the sandbox reaches nothing on the server; hosts with older Docker update first; one setting to undo). Accept any recent Docker (installs in more places; jobs can try the server's own services).
+- Consequences: Compose refuses to start on older Docker, so the gap cannot be left open by accident. Every later private network copies this setting.
+- Revisit when: A host that matters cannot run Docker 28.
+- Check: The stack check tries the server's address from inside the sandbox, and it must fail.
+
 ## Proposed
 
 ## Delegations
