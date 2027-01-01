@@ -87,7 +87,7 @@ func TestModelsReportsARefusalAndAProviderThatIsNotTurnedOn(t *testing.T) {
 }
 
 func TestEveryApprovedProviderHasANameForTheOwner(t *testing.T) {
-	for name := range approvedSettingLines {
+	for _, name := range approvedProviders {
 		assert.NotEmpty(t, DisplayName(name), name)
 	}
 	assert.Equal(t, "OpenCode Go", DisplayName("opencode-go"))

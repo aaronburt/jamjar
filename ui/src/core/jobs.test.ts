@@ -90,7 +90,11 @@ test("loading reads the newest jobs and the settings", async () => {
 
   await jobs.load();
 
-  expect(calls.map((call) => call[1])).toEqual(["/api/jobs", "/api/settings"]);
+  expect(calls.map((call) => call[1])).toEqual([
+    "/api/jobs",
+    "/api/settings",
+    "/api/providers",
+  ]);
   expect(store.get().jobs.map((each) => each.id)).toEqual([2, 1]);
   expect(store.get().settings).toEqual(settings);
 });
@@ -275,19 +279,15 @@ test("a changed setting is sent alone and kept", async () => {
 
 test("a provider's models are read, and a list that fails is missing", async () => {
   const { jobs, calls } = jobsAnswering((_, address) => {
-    if (address === "/api/providers") {
-      return { providers: [{ id: "openai", name: "OpenAI" }] };
-    }
     if (address === "/api/providers/openai/models") {
       return { models: ["first"] };
     }
     throw new ApiError(502, "models_unavailable");
   });
 
-  expect(await jobs.providers()).toEqual([{ id: "openai", name: "OpenAI" }]);
   expect(await jobs.models("openai")).toEqual(["first"]);
   expect(await jobs.models("gemini")).toBeUndefined();
-  expect(calls).toHaveLength(3);
+  expect(calls).toHaveLength(2);
 });
 
 const step = (id: string, description = `Step ${id}`) => ({
@@ -461,4 +461,22 @@ test("answering a call sends the answer to that call", async () => {
     ["POST", "/api/jobs/1/checks/3", { answer: "denied" }],
   ]);
   expect(store.get().jobs[0]?.status).toBe("queued");
+});
+
+test("saving and removing a provider keep the list the server answers", async () => {
+  const openai = { id: "openai", name: "OpenAI", needs: "key" as const };
+  const { jobs, store, calls } = jobsAnswering((method) => ({
+    providers: [{ ...openai, state: method === "PUT" ? "on" : "off" }],
+  }));
+
+  expect(await jobs.saveProvider("openai", "sk")).toEqual({ ok: true });
+  expect(store.get().providers).toEqual([{ ...openai, state: "on" }]);
+  expect(await jobs.removeProvider("openai")).toEqual({ ok: true });
+  expect(store.get().providers).toEqual([{ ...openai, state: "off" }]);
+
+  expect(calls).toEqual([
+    ["PUT", "/api/providers/openai", { value: "sk" }],
+    ["DELETE", "/api/providers/openai", undefined],
+  ]);
+  expect(store.get().providersSaved).toBe(2);
 });

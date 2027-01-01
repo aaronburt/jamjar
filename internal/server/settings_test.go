@@ -78,8 +78,20 @@ func TestABadClassifierSettingChangesNothing(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
 
-	for _, body := range []string{`{"web_access":false,"classifier_strictness":"none"}`, `{"classifier_model":"openai/test-model"}`, `{"web_access":"off"}`} {
+	for _, body := range []string{`{"web_access":false,"classifier_strictness":"none"}`, `{"web_access":false,"classifier_model":"small"}`, `{"web_access":"off"}`} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", body, cookie), http.StatusBadRequest, "invalid_request")
 	}
 	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+}
+
+func TestTheClassifierModelIsSetLikeTheDefaultModel(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"classifier_model":"small"}`, cookie), http.StatusBadRequest, "invalid_request")
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"classifier_model":"gemini/small"}`, cookie), http.StatusBadRequest, "provider_not_configured")
+	changed := h.do(http.MethodPut, "/api/settings", `{"classifier_model":"openai/small"}`, cookie)
+
+	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"openai/small","classifier_strictness":"balanced","web_access":true}}`, changed.Body.String())
 }

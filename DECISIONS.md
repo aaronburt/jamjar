@@ -246,17 +246,6 @@ Ask level: Strict
 - Revisit when: The link ever crosses machines, or the key proves hard to keep from jobs.
 - Check: none
 
-### D24 Secrets live in the settings file only
-- Date: 2027-01-01
-- Decided by: user
-- Area: security and privacy
-- Context: Model providers (D8) and MCP servers (D9) need API keys. Jammy stores them encrypted in its database under a master key from the settings file.
-- Decision: Provider keys and other secrets are kept only in the .env settings file beside docker-compose.yml. Nothing secret is stored in the database.
-- Options considered: Encrypted in the database (manage keys in the page, backups reveal nothing; master key to guard; migration to undo). Settings file only (no encryption code; edit and restart to change, plain text; migration to undo). Docker secret files (out of container details; more setup files; migration to undo).
-- Consequences: No encryption code and a database that can be copied freely. Changing a key means editing the file and restarting, keys sit in plain text there and show in Docker's container details, and providers cannot be added from the page.
-- Revisit when: The owner wants to add or rotate keys from the web page.
-- Check: none
-
 ### D25 The MCP call classifier is part of the first version
 - Date: 2027-01-01
 - Decided by: user
@@ -1533,6 +1522,114 @@ Ask level: Strict
 - Revisit when: Something outside JamJar needs to know an address.
 - Check: The stack check reads the sandbox's range from Docker and proves the server cannot be reached through it.
 
+### D143 A working job acts on a new message after its current step
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D26 lets the owner steer a job at any time. The agent often plans several steps in one reply, and until now it read new messages only once all of them had finished.
+- Decision: When the owner writes to a working job, the running step finishes, the planned steps after it are dropped, and the agent reads the message before doing anything else.
+- Options considered: After the current step (soon; no command half done; a long command delays it). After all planned steps (no work; may keep going the wrong way). Straight away (quickest; can leave files half written).
+- Consequences: Each dropped step is told to the agent as not run, so it can plan it again.
+- Revisit when: Waiting for long commands becomes a nuisance.
+- Check: internal/agent/agent_test.go and the container check.
+
+### D144 The agent marks a job as waiting when it has a question
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Under D76 a job that ends by asking something shows as done, so its question can be missed in the job list.
+- Decision: The agent can mark its job as waiting for the owner when it asks a question. This adds to D76, which still holds for a reply with no tool call.
+- Options considered: Agent marks it as waiting (questions stand out; relies on the agent remembering). Keep showing it as done (nothing to build; questions stay hidden).
+- Consequences: A model that forgets leaves the job showing as done, as before.
+- Revisit when: Models often forget.
+- Check: internal/agent/agent_test.go.
+
+### D145 Small details of running several jobs
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D51 and D78 left two numbers fixed in code until Settings existed, and the approved screens left gaps.
+- Decision: Jobs working at once is 1 to 10, starting at 3; lowering it lets working jobs finish. Pause a job after is 10 to 500 model calls, starting at 50. Both save on leaving the box. A queued job's screen says the limit is reached and that it starts when another finishes. Mark as done shows on working, waiting, failed and stopped jobs, and stops a working job first; a job marked done can be continued with a new message. The list has a button that loads 50 older jobs. After a lost connection the page reads its jobs again.
+- Options considered: Approve as listed (matches the drawings; easy to change). Change some.
+- Consequences: More jobs at once share the sandbox's memory and raise model spending faster.
+- Revisit when: Ten jobs at once is too few.
+- Check: The store, server and page tests, and the container check.
+
+### D146 The agent asks the owner through ask_owner
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D144 lets the agent mark a job as waiting, which needs a tool and new words in the standing instructions of D83.
+- Decision: The instructions say "When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question."; the rest of D83 stands. The tool is described "Ask the owner a question and wait for the reply. Use it only when you cannot go on without an answer."
+- Consequences: The question shows as JamJar's message, the job shows Waiting for you and the message box reads "Reply to this job". Steps dropped by a message or a question show "Not run" in grey.
+- Revisit when: Models finish with a question in plain text instead of calling the tool.
+- Check: TestTheStandingInstructionsAreTheApprovedWords and TestTheAskOwnerToolIsDescribedInTheApprovedWords.
+
+### D147 Provider keys and choices are set in the page and stored encrypted
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D24 kept keys in the .env settings file, so adding one meant editing a file and restarting. The owner asked for "API keys stored in the DB but encrypted at rest using an env key that you can derive, same with the classifer model and other choices", "So it can be modifed while running".
+- Decision: Provider keys are stored in the database, encrypted at rest with a key derived from one in the settings file. Keys, the classifier model and the other choices are changed in the page and take effect with no restart.
+- Consequences: Replaces D24. Changes D27, D49, D87, D95, D96, D114, D122, D135 and D140 wherever they place a provider's key or address, or the classifier's model, in the settings file. Anyone holding both the settings file and the database can read the keys, and anyone who gets into the page can replace them.
+- Revisit when: Keys must be safe from someone who can read both files.
+- Check: internal/secrets, internal/providers and internal/server tests, and the container check.
+
+### D148 The saved provider keys have a master key of their own
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The key that protects the saved provider keys (D147) could be new or the sandbox key that setup already writes (D23).
+- Decision: Setup writes a new random master key into the settings file. The encryption key is derived from it with HKDF-SHA256, and each provider key is sealed with AES-256-GCM.
+- Options considered: Its own new key (one job per key; existing installs run setup again). Reuse the sandbox key (nothing new to set; the sandbox helper would hold it, and replacing it loses every saved key).
+- Consequences: The sandbox never holds anything that opens a provider key. Both pieces come with Go, so there is no new dependency.
+- Revisit when: The master key needs replacing without typing the provider keys again.
+- Check: internal/secrets tests.
+
+### D149 Only the public address and the generated keys stay in the settings file
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D147 moves choices into the page. Sign-in cookies and passkeys depend on the public address (D55), and containers need the generated keys before JamJar starts.
+- Decision: Every provider key, the addresses of Ollama, vLLM and SGLang, and the classifier's model move to the page. The public address and the random keys setup writes stay in the settings file.
+- Options considered: All but the public address (a wrong address can always be fixed in the file; changing it needs a restart). The public address too (nothing to edit by hand; a typo locks the owner out).
+- Consequences: D55 stands. Putting JamJar behind a proxy still means editing one line.
+- Revisit when: The owner needs more than one address (D55).
+- Check: The container check sets everything else through the page's addresses.
+
+### D150 With a wrong master key JamJar starts and asks for the provider keys again
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: If the master key (D148) is lost or changed, the saved provider keys cannot be opened.
+- Decision: JamJar starts anyway. Each provider it can't read is marked in Settings and its key is typed again there. The unreadable keys are kept until replaced.
+- Options considered: Start and ask again (fixed entirely in the page; a mistyped master key shows only in Settings and the log). Refuse to start (impossible to miss; down until fixed, and a lost key needs a command).
+- Consequences: Restoring the old master key brings the saved keys back. Jobs on an unreadable provider fail until then.
+- Revisit when: Owners miss the mark in Settings.
+- Check: internal/providers tests.
+
+### D151 Provider lines in the settings file are no longer read
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D147 moves provider keys into the page, and some settings files may already hold one.
+- Decision: JamJar ignores provider keys, model server addresses and JAMJAR_CLASSIFIER_MODEL in the settings file, and setup no longer writes those lines. Each is set in the page.
+- Options considered: Drop them, page only (one place for keys; a filled-in key is pasted again). Copy them in once (nothing to paste again; more code, and the plain text copy stays).
+- Consequences: Keys no longer show in Docker's container details. The container check sets its key through the page's addresses.
+- Revisit when: Someone needs to install JamJar without opening the page.
+- Check: The container check.
+
+### D152 Small details of keys in the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D147 to D151 left open how keys look and behave in the page.
+- Decision: The line is JAMJAR_MASTER_KEY, written by setup, and JamJar won't start without it. Settings gets a Model providers part: pick a provider, paste its key or address, save; saving again replaces it. A saved key is never shown again, only that one is saved; an address is shown. Removing a provider asks to confirm. A new key is used from the next model call. Saving doesn't test a key; a wrong one shows when its models are listed. The safety check's model is picked like the default model, and until then jobs can't use the web. The first start asks for a provider, then a model.
+- Options considered: Approve as listed (a fresh install is set up in the page after one command). Change some.
+- Consequences: Removing a provider is the page's first confirming dialog.
+- Revisit when: Wrong keys regularly go unnoticed.
+- Check: internal/providers, internal/server and ui/tests/providers.spec.ts.
+
 ## Proposed
 
 ## Delegations
@@ -1542,5 +1639,6 @@ Ask level: Strict
 
 ## Superseded
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
+- D24 Secrets live in the settings file only. Replaced by D147, 2027-01-01.
 - D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
 - D84 Agent and tool messages are stored in JamJar's own shape. Replaced by D102, 2027-01-01.

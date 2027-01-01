@@ -55,6 +55,9 @@ export interface Settings {
 export interface Provider {
   id: string;
   name: string;
+  needs: "key" | "address";
+  state: "off" | "on" | "unreadable";
+  address?: string;
 }
 
 export interface LiveText {
@@ -85,6 +88,8 @@ export interface JobsState {
   jobs: Job[];
   reading: "reading" | "ready" | "failed";
   settings?: Settings;
+  providers: Provider[];
+  providersSaved: number;
   open?: OpenJob;
   live: Record<number, LiveText>;
   connectionLost: boolean;
@@ -93,6 +98,8 @@ export interface JobsState {
 export const emptyJobs: JobsState = {
   jobs: [],
   reading: "reading",
+  providers: [],
+  providersSaved: 0,
   live: {},
   connectionLost: false,
 };
@@ -110,8 +117,6 @@ export type JobOutcome = { ok: true } | { ok: false; problem: JobProblem };
 export type StartOutcome =
   { ok: true; id: number } | { ok: false; problem: JobProblem };
 
-type SettingsChange = Partial<Omit<Settings, "classifier_model">>;
-
 export interface Jobs {
   load(): Promise<void>;
   open(id: number): Promise<void>;
@@ -126,8 +131,9 @@ export interface Jobs {
     jobID: number,
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
-  saveSettings(settings: SettingsChange): Promise<JobOutcome>;
-  providers(): Promise<Provider[] | undefined>;
+  saveSettings(settings: Partial<Settings>): Promise<JobOutcome>;
+  saveProvider(id: string, value: string): Promise<JobOutcome>;
+  removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
   clear(): void;
 }
@@ -235,18 +241,37 @@ export function createJobs(
     });
   };
 
+  const changeProvider = (
+    method: "PUT" | "DELETE",
+    id: string,
+    body?: { value: string },
+  ) =>
+    attempt(async () => {
+      const { providers } = await call<{ providers: Provider[] }>(
+        method,
+        `/api/providers/${id}`,
+        body,
+      );
+      change({
+        providers,
+        providersSaved: store.get().providersSaved + 1,
+      });
+    });
+
   return {
     load: () =>
       reading(async () => {
         try {
-          const [list, settings] = await Promise.all([
+          const [list, settings, { providers }] = await Promise.all([
             call<{ jobs: Job[] }>("GET", "/api/jobs"),
             call<{ settings: Settings }>("GET", "/api/settings"),
+            call<{ providers: Provider[] }>("GET", "/api/providers"),
           ]);
           keepRead(list.jobs);
           change({
             reading: "ready",
             settings: settings.settings,
+            providers,
           });
         } catch {
           change({ reading: "failed" });
@@ -385,14 +410,8 @@ export function createJobs(
         );
         change({ settings: answer.settings });
       }),
-    providers: () =>
-      unlessItFails(async () => {
-        const answer = await call<{ providers: Provider[] }>(
-          "GET",
-          "/api/providers",
-        );
-        return answer.providers;
-      }),
+    saveProvider: (id, value) => changeProvider("PUT", id, { value }),
+    removeProvider: (id) => changeProvider("DELETE", id),
     models: (provider) =>
       unlessItFails(async () => {
         const answer = await call<{ models: string[] }>(

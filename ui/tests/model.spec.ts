@@ -2,6 +2,7 @@ import {
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
+  expectReadyToType,
   signedInTest,
 } from "./core";
 
@@ -19,8 +20,10 @@ signedInTest(
       (_, index) => `maker/model-${index}`,
     );
     await page.goto("/settings");
-    const model = page.getByRole("combobox", { name: "Model" });
-    await expect(model).toBeEnabled();
+    const model = page
+      .getByRole("group", { name: "Default model" })
+      .getByRole("combobox");
+    await expectReadyToType(model);
     await expect(model).toHaveValue("test-model");
     expect((await model.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
@@ -45,8 +48,10 @@ signedInTest(
 
 signedInTest("leaving a half typed name changes nothing", async ({ page }) => {
   await page.goto("/settings");
-  const model = page.getByRole("combobox", { name: "Model" });
-  await expect(model).toBeEnabled();
+  const model = page
+    .getByRole("group", { name: "Default model" })
+    .getByRole("combobox");
+  await expectReadyToType(model);
 
   await model.fill("oth");
   await model.press("Tab");
@@ -57,8 +62,10 @@ signedInTest("leaving a half typed name changes nothing", async ({ page }) => {
 
 signedInTest("Enter picks the only match left", async ({ page }) => {
   await page.goto("/settings");
-  const model = page.getByRole("combobox", { name: "Model" });
-  await expect(model).toBeEnabled();
+  const model = page
+    .getByRole("group", { name: "Default model" })
+    .getByRole("combobox");
+  await expectReadyToType(model);
 
   await model.fill("oth");
   await model.press("Enter");
@@ -70,8 +77,10 @@ signedInTest("Enter picks the only match left", async ({ page }) => {
 
 signedInTest("a name that is not listed can be typed", async ({ page }) => {
   await page.goto("/settings");
-  const model = page.getByRole("combobox", { name: "Model" });
-  await expect(model).toBeEnabled();
+  const model = page
+    .getByRole("group", { name: "Default model" })
+    .getByRole("combobox");
+  await expectReadyToType(model);
 
   await model.fill("brand-new");
   await expect(
@@ -90,7 +99,9 @@ signedInTest(
   async ({ page, standIn }) => {
     standIn.models.names = undefined;
     await page.goto("/settings");
-    const model = page.getByRole("textbox", { name: "Model" });
+    const model = page
+      .getByRole("group", { name: "Default model" })
+      .getByRole("textbox");
     await expect(model).toHaveAccessibleDescription(
       "vLLM did not give its list of models. Type the model's name.",
     );
@@ -111,14 +122,18 @@ signedInTest.describe("with two providers", () => {
     "changing the provider saves nothing until a model is picked",
     async ({ page, complaints }) => {
       await page.goto("/settings");
-      const provider = page.getByRole("button", { name: /Provider/ });
+      const provider = page
+        .getByRole("group", { name: "Default model" })
+        .getByRole("button", { name: /Provider/ });
       await expect(provider).toContainText("vLLM");
       await provider.press("Enter");
       await expect(page.getByRole("option")).toHaveText(["Ollama", "vLLM"]);
       await expectAccessible(page);
       await page.getByRole("option", { name: "Ollama" }).click();
-      const model = page.getByRole("combobox", { name: "Model" });
-      await expect(model).toBeEnabled();
+      const model = page
+        .getByRole("group", { name: "Default model" })
+        .getByRole("combobox");
+      await expectReadyToType(model);
       await expect(model).toHaveValue("");
       await expect(model).toHaveAccessibleDescription(
         /Until you do, jobs use vllm\/test-model/,

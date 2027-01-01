@@ -7,7 +7,7 @@ import {
 } from "./core";
 import { gate } from "./stand-in";
 
-test("the first job asks for a default model, then starts", async ({
+test("the first start asks for a provider, then a model, then a job", async ({
   page,
   standIn,
   complaints,
@@ -17,6 +17,14 @@ test("the first job asks for a default model, then starts", async ({
   });
   standIn.replies.push({ pieces: ["Hello."] });
   await page.goto("/");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /Provider to turn on/ }).click();
+  await page.getByRole("option", { name: "vLLM" }).click();
+  await page.getByLabel("vLLM address").fill(standIn.address);
+  await expectAccessible(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Save this address" }).click();
+
   const model = page.getByRole("combobox", { name: "Model" });
   await expect(model).toBeEnabled();
   await expectAccessible(page);

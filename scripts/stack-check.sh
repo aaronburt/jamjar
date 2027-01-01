@@ -35,10 +35,7 @@ same "setup run twice keeps the settings" "$first_settings" "$(sha256sum .env)"
 same "settings file is private" 600 "$(stat --format %a .env)"
 
 real_model=opencode-go/deepseek-v4.1-flash
-real_key=$(docker compose config --format json | jq --raw-output '.services["jamjar-core"].environment.OPENCODE_API_KEY')
-if [[ -n "$real_key" ]]; then
-  export JAMJAR_CLASSIFIER_MODEL=$real_model
-fi
+real_key=${OPENCODE_API_KEY:-}
 docker compose up --build --detach
 
 answer=""
@@ -142,7 +139,8 @@ same "the sandbox cannot reach the server by its own address" blocked "$(reach "
 
 cookies=$(mktemp)
 heard=$(mktemp)
-trap 'kill "$server_service"; rm "$cookies" "$heard"' EXIT
+saved=$(mktemp)
+trap 'kill "$server_service"; rm "$cookies" "$heard" "$saved"' EXIT
 
 api() {
   local method=$1 path=$2
@@ -165,18 +163,30 @@ wait_for_job() {
 
 how_it_ended='.job | .status + (if .status_note == "" then "" else ": " + .status_note end)'
 
+found_in() {
+  if grep --quiet --text --fixed-strings -- "$2" "$1"; then echo found; else echo "not found"; fi
+}
+
 run_real_job() {
   local model=$real_model answer job id live
   if [[ -z "$real_key" ]]; then
-    same "a real job can run" "a key in OPENCODE_API_KEY" "none: add it as a GitHub Actions secret, or to .env on your own machine"
+    same "a real job can run" "a key in OPENCODE_API_KEY" "none: add it as a GitHub Actions secret, or set it in your shell"
     return
   fi
   answer=$(jq --null-input --arg password "$(od -An -v -N 32 -t x1 /dev/urandom | tr --delete ' \n')" '{new_password: $password}' |
     api PUT /password --data @-)
   same "the first visitor sets the password" null "$(jq --compact-output .error <<<"$answer")"
+  same "a provider key is saved from the page" on \
+    "$(jq --null-input --arg value "$real_key" '{value: $value}' | api PUT "/providers/${model%%/*}" --data @- |
+      jq --raw-output --arg id "${model%%/*}" '(.providers[]? | select(.id == $id) | .state) // .error.message')"
+  docker run --rm --volumes-from jamjar-core:ro --entrypoint /bin/bash "$image" -c 'cat /data/jamjar.db*' >"$saved"
+  same "the saved provider is in the database, and its key is not there as text" "found, not found" \
+    "$(found_in "$saved" "${model%%/*}"), $(found_in "$saved" "$real_key")"
+  same "the saved key is not in the core's container details" "not found" \
+    "$(docker inspect jamjar-core >"$saved" && found_in "$saved" "$real_key")"
   same "the provider lists the model" true \
     "$(api GET "/providers/${model%%/*}/models" | jq --arg model "${model#*/}" '(.models // []) | index($model) != null')"
-  answer=$(api PUT /settings --data "{\"default_model\":\"$model\"}")
+  answer=$(api PUT /settings --data "{\"default_model\":\"$model\",\"classifier_model\":\"$model\"}")
   same "the default model is set" "$model" "$(jq --raw-output '.settings.default_model // .error.message' <<<"$answer")"
 
   awk '$6 == "jamjar_session" {print $6 "=" $7}' "$cookies" | python3 scripts/read-live.py localhost 8080 >"$heard" &

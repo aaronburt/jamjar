@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/providers"
 )
 
 type fakeModels struct {
@@ -26,13 +28,68 @@ func (f *fakeModels) Models(_ context.Context, provider string) ([]string, error
 	return models, nil
 }
 
-func TestTheProvidersTurnedOnAreListedWithTheirNames(t *testing.T) {
+type fakeKeeper struct {
+	saved map[string]string
+}
+
+func (f *fakeKeeper) List() []providers.Provider {
+	return []providers.Provider{
+		{ID: "openai", State: providers.On},
+		{ID: "gemini", State: providers.Unreadable},
+		{ID: "ollama", State: providers.On, Address: "http://10.0.0.5:11434"},
+	}
+}
+
+func (f *fakeKeeper) Save(_ context.Context, id, value string) error {
+	switch {
+	case id == "made-up":
+		return providers.ErrUnknown
+	case value == "":
+		return providers.ErrValue
+	}
+	f.saved[id] = value
+	return nil
+}
+
+func (f *fakeKeeper) Remove(_ context.Context, id string) error {
+	if _, saved := f.saved[id]; !saved {
+		return providers.ErrUnknown
+	}
+	delete(f.saved, id)
+	return nil
+}
+
+const providersShown = `{"providers":[
+	{"id":"gemini","name":"Google Gemini","needs":"key","state":"unreadable"},
+	{"id":"ollama","name":"Ollama","needs":"address","state":"on","address":"http://10.0.0.5:11434"},
+	{"id":"openai","name":"OpenAI","needs":"key","state":"on"}
+]}`
+
+func TestProvidersAreListedWithWhatTheyNeedAndNoKey(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 
 	response := h.do(http.MethodGet, "/api/providers", "", h.setFirstPassword())
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	assert.JSONEq(t, `{"providers":[{"id":"anthropic","name":"Anthropic"},{"id":"openai","name":"OpenAI"}]}`, response.Body.String())
+	assert.JSONEq(t, providersShown, response.Body.String())
+}
+
+func TestAProviderIsSavedAndRemoved(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+
+	saved := h.do(http.MethodPut, "/api/providers/openai", `{"value":"sk-secret"}`, cookie)
+	require.Equal(t, http.StatusOK, saved.Code, saved.Body.String())
+	assert.JSONEq(t, providersShown, saved.Body.String())
+	assert.Equal(t, map[string]string{"openai": "sk-secret"}, h.keeper.saved)
+
+	removed := h.do(http.MethodDelete, "/api/providers/openai", "", cookie)
+	require.Equal(t, http.StatusOK, removed.Code, removed.Body.String())
+	assert.Empty(t, h.keeper.saved)
+
+	requireError(t, h.do(http.MethodPut, "/api/providers/made-up", `{"value":"a"}`, cookie), http.StatusNotFound, "provider_unknown")
+	requireError(t, h.do(http.MethodPut, "/api/providers/openai", `{"value":""}`, cookie), http.StatusBadRequest, "invalid_request")
+	requireError(t, h.do(http.MethodDelete, "/api/providers/made-up", "", cookie), http.StatusNotFound, "provider_unknown")
 }
 
 func TestAProvidersModelsAreListed(t *testing.T) {
@@ -57,5 +114,8 @@ func TestProvidersNeedASession(t *testing.T) {
 	h.setFirstPassword()
 
 	requireError(t, h.do(http.MethodGet, "/api/providers", "", nil), http.StatusUnauthorized, "not_signed_in")
+	requireError(t, h.do(http.MethodPut, "/api/providers/openai", `{"value":"sk"}`, nil), http.StatusUnauthorized, "not_signed_in")
+	requireError(t, h.do(http.MethodDelete, "/api/providers/openai", "", nil), http.StatusUnauthorized, "not_signed_in")
+	assert.Empty(t, h.keeper.saved)
 	requireError(t, h.do(http.MethodGet, "/api/providers/openai/models", "", nil), http.StatusUnauthorized, "not_signed_in")
 }

@@ -102,6 +102,8 @@ export function SignedIn({
           return (
             <SettingsScreen
               settings={state.settings}
+              providers={state.providers}
+              providersSaved={state.providersSaved}
               jobs={jobs}
               titleRef={titleRef}
             />
