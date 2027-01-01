@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aaronburt/jamjar/internal/providers"
+	"github.com/aaronburt/jamjar/internal/thinking"
 )
 
 type fakeModels struct {
@@ -26,6 +27,18 @@ func (f *fakeModels) Models(_ context.Context, provider string) ([]string, error
 		return nil, errors.New("the provider said no")
 	}
 	return models, nil
+}
+
+func (f *fakeModels) Thinking(_ context.Context, model string) (thinking.Choice, error) {
+	switch model {
+	case "openai/thinker":
+		return thinking.Choice{Levels: []string{"none", "low", "high"}, Default: "high"}, nil
+	case "anthropic/thinker":
+		return thinking.Choice{Levels: []string{"high", "max"}}, nil
+	case "openai/unsure":
+		return thinking.Choice{Levels: []string{"low"}}, errors.New("the provider said no")
+	}
+	return thinking.Choice{}, nil
 }
 
 type fakeKeeper struct {

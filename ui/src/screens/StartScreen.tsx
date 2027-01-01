@@ -160,6 +160,7 @@ export function StartScreen({
               jobs={jobs}
               state={state}
               model={choices.model ?? model}
+              level={choices.thinking ?? settings.default_model_thinking}
               onChange={onChoose}
             />
           </>
@@ -232,9 +233,10 @@ export function StartScreen({
             current=""
             hint="Every new chat runs on it."
             action="Save this model"
-            onSave={async (chosen) => {
+            onSave={async (chosen, thinking) => {
               const outcome = await jobs.saveSettings({
                 default_model: chosen,
+                default_model_thinking: thinking,
               });
               return outcome.ok ? undefined : problemWords(outcome.problem);
             }}

@@ -91,7 +91,7 @@ func chatting(settings map[string]string, messages ...store.Message) *fakeStore 
 	}
 }
 
-var chosen = map[string]string{ModelSetting: "openai/small"}
+var chosen = map[string]string{ModelSetting: "openai/small", llm.ThinkingSetting(ModelSetting): "low"}
 
 func TestTheModelSeesTheFirstAndNewestMessagesAndNamesTheChat(t *testing.T) {
 	chats := chatting(chosen,
@@ -104,6 +104,7 @@ func TestTheModelSeesTheFirstAndNewestMessagesAndNamesTheChat(t *testing.T) {
 
 	require.Len(t, model.requests, 1)
 	assert.Equal(t, "openai/small", model.requests[0].Model)
+	assert.Equal(t, "low", model.requests[0].Thinking)
 	assert.Equal(t, "chat-7", model.requests[0].Session)
 	assert.Empty(t, model.requests[0].Tools)
 	assert.JSONEq(t, `{"title":"hi","first_message":"hi","newest_messages":[{"from":"agent","text":"Hello."},{"from":"owner","text":"Find trains to Whitby"}]}`, model.requests[0].Messages[0].Text)

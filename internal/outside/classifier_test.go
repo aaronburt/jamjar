@@ -26,7 +26,7 @@ func (f fakeSettings) Setting(_ context.Context, key string) (string, bool, erro
 }
 
 func withModel(changed fakeSettings) fakeSettings {
-	settings := fakeSettings{ModelSetting: "openai/small"}
+	settings := fakeSettings{ModelSetting: "openai/small", llm.ThinkingSetting(ModelSetting): "low"}
 	maps.Copy(settings, changed)
 	return settings
 }
@@ -76,6 +76,7 @@ func TestTheClassifierSeesTheOwnersWordsAndTheAgentsClaim(t *testing.T) {
 	require.Len(t, model.requests, 1)
 	request := model.requests[0]
 	assert.Equal(t, "openai/small", request.Model)
+	assert.Equal(t, "low", request.Thinking)
 	assert.Equal(t, "jamjar-job-1", request.Session)
 	assert.Empty(t, request.Tools)
 	require.Len(t, request.Messages, 1)

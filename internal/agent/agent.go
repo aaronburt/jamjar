@@ -424,6 +424,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 	}
 	request := llm.Request{
 		Model:           job.Model,
+		Thinking:        job.Thinking,
 		Session:         job.PublicID,
 		System:          instructions,
 		Messages:        conversation,

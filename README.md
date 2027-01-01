@@ -65,6 +65,10 @@ Chats run on one default model, named as provider/model, such as `opencode-go/de
 
 The model at the top right of a chat changes the model of that chat alone, from its next step on. The new model reads the whole chat again, along with the thinking saved from the old one. On the start page the same button sets the model for the chat you are about to start.
 
+Under the model is a choice named Thinking, for models that let you set how hard they think. It offers the levels that model takes, starts on the model's own default, and has its own setting for each chat, new chats, the safety check, chat titles and the home page heading. A model that is known to think, but without known levels, offers low, medium and high, and its provider may refuse one. For the safety check, titles and heading, a high level can use up the small room they have for an answer.
+
+The levels come from a list inside JamJar, `internal/thinking/list.json`, taken from Bifrost's public one. To renew it, run the workflow named thinking-levels by hand under Actions on GitHub. It checks the new list, puts it with its hash on a branch, and links to the pull request for you to review and merge. JamJar checks the hash when it is built and when it starts, and never contacts Bifrost's site itself. `go run ./cmd/thinking-list` does the same renewal on your own machine.
+
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the chat's later calls. The addresses below do not return it.
 
 Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings, under Chats: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.

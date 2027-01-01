@@ -15,6 +15,7 @@ export interface Job {
   status: JobStatus;
   status_note: string;
   model: string;
+  thinking: string;
   safety_check: boolean;
   web: boolean;
   commands: boolean;
@@ -112,7 +113,9 @@ export interface NumberSetting {
 
 export interface Settings {
   default_model: string;
+  default_model_thinking: string;
   classifier_model: string;
+  classifier_model_thinking: string;
   classifier_strictness: "lenient" | "balanced" | "strict";
   web_access: boolean;
   fold_steps: boolean;
@@ -120,6 +123,7 @@ export interface Settings {
   classifier_strict_about: string;
   check_commands: boolean;
   title_model: string;
+  title_model_thinking: string;
   automatic_summaries: boolean;
   owner_name: string;
   instructions: string;
@@ -128,6 +132,7 @@ export interface Settings {
   default_title_instructions: string;
   service_name: string;
   heading_model: string;
+  heading_model_thinking: string;
   suggested_heading: boolean;
   heading_morning: string;
   heading_afternoon: string;
@@ -243,8 +248,14 @@ export type Uploader = (
   signal: AbortSignal,
 ) => Promise<Response>;
 
+export interface Thinking {
+  levels: string[];
+  default: string;
+}
+
 export interface ChatChoices {
   model?: string;
+  thinking?: string;
   safety_check?: boolean;
   web?: boolean;
   commands?: boolean;
@@ -292,6 +303,7 @@ export interface Jobs {
   saveProvider(id: string, value: string): Promise<JobOutcome>;
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
+  thinking(model: string): Promise<Thinking | undefined>;
   instructions(): Promise<Instruction[] | undefined>;
   changeMemory(change: NoteChange): Promise<JobOutcome>;
   search(asked: string): Promise<Found[] | undefined>;
@@ -680,6 +692,13 @@ export function createJobs(
         );
         return answer.models;
       }),
+    thinking: (model) =>
+      unlessItFails(() =>
+        call<Thinking>(
+          "GET",
+          `/api/thinking?model=${encodeURIComponent(model)}`,
+        ),
+      ),
     instructions: () =>
       unlessItFails(async () => {
         const answer = await call<{ instructions: Instruction[] }>(

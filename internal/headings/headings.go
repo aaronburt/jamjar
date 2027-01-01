@@ -246,8 +246,13 @@ func (k *Keeper) write(ctx context.Context, now occasion) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	level, _, err := k.config.Store.Setting(ctx, llm.ThinkingSetting(ModelSetting))
+	if err != nil {
+		return "", err
+	}
 	answer, err := llm.Text(k.config.Model.Stream(ctx, llm.Request{
 		Model:           now.model,
+		Thinking:        level,
 		Session:         uuid.NewV7().String(),
 		System:          instructionsText,
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(text)}},

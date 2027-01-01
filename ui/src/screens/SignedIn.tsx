@@ -106,9 +106,13 @@ export function SignedIn({
   };
 
   const starting = screen.name === "start";
+  const shownChat = state.jobs.find((each) => each.id === openID);
   const shownModel = starting
     ? (choices.model ?? state.settings?.default_model)
-    : state.jobs.find((each) => each.id === openID)?.model;
+    : shownChat?.model;
+  const shownLevel = starting
+    ? (choices.thinking ?? state.settings?.default_model_thinking)
+    : shownChat?.thinking;
 
   const address = addressOf(screen);
   const [chatsAt, setChatsAt] = useState(address ?? "/");
@@ -245,6 +249,7 @@ export function SignedIn({
             jobs={jobs}
             state={state}
             model={shownModel}
+            level={shownLevel ?? ""}
             onBar
             onChange={
               starting

@@ -3,7 +3,7 @@ import type { Jobs, Provider } from "../core/jobs";
 import { FieldError } from "../parts/Field";
 import { ListRow } from "../parts/ListRow";
 import { Panel } from "../parts/Panel";
-import { ModelPicker } from "./ModelPicker";
+import { ModelPicker, modelWords, type SaveModel } from "./ModelPicker";
 
 interface ModelRowProps {
   jobs: Jobs;
@@ -12,14 +12,15 @@ interface ModelRowProps {
   title: string;
   user: string;
   current: string;
-  onSave: (model: string) => Promise<string | undefined>;
+  level: string;
+  onSave: SaveModel;
 }
 
 export function ModelRow({
   title,
   current,
+  level,
   providers,
-  onSave,
   ...picking
 }: ModelRowProps) {
   const [maker] = current.split("/", 1);
@@ -38,7 +39,7 @@ export function ModelRow({
     >
       <Panel
         name={title}
-        hover={`${title}: ${current === "" ? shown : current}`}
+        hover={`${title}: ${current === "" ? shown : modelWords(current, level)}`}
         stretched
         width="form"
         face={
@@ -59,13 +60,8 @@ export function ModelRow({
             {...picking}
             providers={providers}
             current={current}
-            onSave={async (model) => {
-              const refused = await onSave(model);
-              if (refused === undefined) {
-                close();
-              }
-              return refused;
-            }}
+            level={level}
+            onDone={close}
           />
         )}
       </Panel>
