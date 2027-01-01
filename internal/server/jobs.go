@@ -20,6 +20,7 @@ type jobJSON struct {
 	Status     string `json:"status"`
 	StatusNote string `json:"status_note"`
 	Model      string `json:"model"`
+	Jam        string `json:"jam"`
 	CreatedAt  string `json:"created_at"`
 	UpdatedAt  string `json:"updated_at"`
 }
@@ -50,6 +51,7 @@ func toJobJSON(job store.Job) jobJSON {
 		Status:     job.Status,
 		StatusNote: job.StatusNote,
 		Model:      job.Model,
+		Jam:        job.Jam,
 		CreatedAt:  job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:  job.UpdatedAt.UTC().Format(time.RFC3339),
 	}
