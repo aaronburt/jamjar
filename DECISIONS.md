@@ -290,6 +290,17 @@ Ask level: Strict
 - Revisit when: The chosen judge proves too weak, too slow or too costly.
 - Check: none
 
+### D28 Listen on loopback only; the owner's proxy adds HTTPS
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Passkeys (D10) need HTTPS on a domain name or localhost. Jammy listens only on the server's loopback address and leaves HTTPS to a reverse proxy or VPN.
+- Decision: JamJar publishes its web port on the server's loopback address only. HTTPS and remote access come from the owner's own reverse proxy or VPN.
+- Options considered: Loopback with the owner's proxy (nothing exposed by default, no certificate code; setup needs a proxy or VPN; easy to undo). Built-in HTTPS (one install gives an HTTPS address; needs a domain, open web ports and a library, clashes with an existing proxy; easy to undo).
+- Consequences: No certificate handling or extra open ports in the trusted program. Remote use and passkeys are not available until a proxy or VPN is in place.
+- Revisit when: The owner wants one install with no proxy at all.
+- Check: none
+
 ## Proposed
 
 ## Delegations
