@@ -807,6 +807,17 @@ Ask level: Strict
 - Revisit when: The library tree causes a security problem, or the core's size or memory use starts to matter on a real server.
 - Check: none
 
+### D75 Small details inside the model access code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building model access to D73 settled eight small details that were not on a card; they were listed in pull request 7 and approved together.
+- Decision: Settings are sent as settings holding default_model, with empty text until one is set. A default_model that is empty or not in provider/model form answers invalid_request; an unknown provider answers provider_not_configured, like one with no key. The model name starts after the first slash and may contain slashes. The core refuses to start if handed a provider outside the three of D70. A provider's own error text is passed to the agent loop, which decides what the owner sees. A fatal report from Bifrost is logged as an error and cannot stop the core. Model calls go out directly and ignore proxy settings in the environment. The model client carries text only; tool calls and a system prompt come with the agent loop.
+- Options considered: Approve as listed (the code stays as built; each is easy to change until the page exists). Change some (code and tests changed before recording).
+- Consequences: Later settings join the same settings wrapper. A server that must reach providers through a proxy cannot do so yet.
+- Revisit when: The agent loop adds tool calls to the model client, or someone needs a proxy.
+- Check: The tests in internal/llm and internal/server.
+
 ## Proposed
 
 ## Delegations
