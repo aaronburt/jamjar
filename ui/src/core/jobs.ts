@@ -1,4 +1,5 @@
 import { ApiError, readAnswer, type Api } from "./api";
+import { emptyMemory, noteCall, type Memory, type NoteChange } from "./memory";
 import type { Store } from "./store";
 
 export type JobStatus =
@@ -17,6 +18,7 @@ export interface Job {
   safety_check: boolean;
   web: boolean;
   commands: boolean;
+  memory: boolean;
   jam: string;
   created_at: string;
   updated_at: string;
@@ -37,6 +39,7 @@ export interface Step {
   id: string;
   description: string;
   command: string;
+  note?: boolean;
 }
 
 export interface AddedFile {
@@ -86,6 +89,8 @@ export interface Settings {
   title_model: string;
   automatic_summaries: boolean;
   owner_name: string;
+  instructions: string;
+  default_instructions: string;
 }
 
 export interface Provider {
@@ -111,7 +116,14 @@ export type LiveEvent =
       source: LiveText["source"];
       text: string;
       start?: boolean;
-    };
+    }
+  | { type: "notes" };
+
+export interface Found {
+  job: Job;
+  message_id?: number;
+  snippet: string;
+}
 
 export interface OpenJob {
   id: string;
@@ -127,6 +139,7 @@ export interface JobsState {
   settings?: Settings;
   providers: Provider[];
   providersSaved: number;
+  memory: Memory;
   open?: OpenJob;
   live: Record<string, LiveText>;
   connectionLost: boolean;
@@ -137,6 +150,7 @@ export const emptyJobs: JobsState = {
   reading: "reading",
   providers: [],
   providersSaved: 0,
+  memory: emptyMemory,
   live: {},
   connectionLost: false,
 };
@@ -150,6 +164,9 @@ export type JobProblem =
   | "file_too_large"
   | "file_not_found"
   | "commands_off"
+  | "memory_full"
+  | "note_known"
+  | "note_not_found"
   | "failed"
   | "unreachable";
 
@@ -172,6 +189,7 @@ export interface ChatChoices {
   safety_check?: boolean;
   web?: boolean;
   commands?: boolean;
+  memory?: boolean;
 }
 
 export interface Instruction {
@@ -216,6 +234,8 @@ export interface Jobs {
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
   instructions(): Promise<Instruction[] | undefined>;
+  changeMemory(change: NoteChange): Promise<JobOutcome>;
+  search(asked: string): Promise<Found[] | undefined>;
   clear(): void;
 }
 
@@ -249,6 +269,9 @@ function problemOf(error: unknown): JobProblem {
     case "check_not_waiting":
     case "file_not_found":
     case "commands_off":
+    case "memory_full":
+    case "note_known":
+    case "note_not_found":
       return error.code;
   }
   return "failed";
@@ -281,6 +304,8 @@ export function createJobs(
 ): Jobs {
   const heardWhileReading = new Map<string, Job>();
   let readings = 0;
+  let memoryAsked = 0;
+  let memoryKept = 0;
   let readBackTo: string | undefined;
 
   const change = (part: Partial<JobsState>) =>
@@ -363,6 +388,16 @@ export function createJobs(
   const end = (id: string, how: "stop" | "done") =>
     attempt(() => changeJob("POST", `/api/jobs/${id}/${how}`));
 
+  const keepMemory = async (...request: Parameters<Api["call"]>) => {
+    memoryAsked++;
+    const asked = memoryAsked;
+    const memory = await call<Memory>(...request);
+    if (asked > memoryKept) {
+      memoryKept = asked;
+      change({ memory });
+    }
+  };
+
   const changeProvider = (
     method: "PUT" | "DELETE",
     id: string,
@@ -388,6 +423,7 @@ export function createJobs(
             readBack(),
             call<{ settings: Settings }>("GET", "/api/settings"),
             call<{ providers: Provider[] }>("GET", "/api/providers"),
+            keepMemory("GET", "/api/notes"),
           ]);
           keepRead(list.jobs);
           change({
@@ -483,6 +519,9 @@ export function createJobs(
           }
           return;
         }
+        case "notes":
+          void attempt(() => keepMemory("GET", "/api/notes"));
+          return;
         case "live": {
           const { live } = store.get();
           const before = event.start ? "" : (live[event.job_id]?.text ?? "");
@@ -573,6 +612,15 @@ export function createJobs(
           "/api/safety-check/instructions",
         );
         return answer.instructions;
+      }),
+    changeMemory: (asked) => attempt(() => keepMemory(...noteCall(asked))),
+    search: (asked) =>
+      unlessItFails(async () => {
+        const answer = await call<{ results: Found[] }>(
+          "GET",
+          `/api/search?q=${encodeURIComponent(asked)}`,
+        );
+        return answer.results;
       }),
     clear() {
       readBackTo = undefined;

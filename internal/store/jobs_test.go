@@ -19,7 +19,7 @@ const versionSeven = `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 
 func newJob(t *testing.T, s *Store, title string) Job {
 	t.Helper()
-	job, _, err := s.CreateJob(context.Background(), NewJob{Title: title, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: NewMessage{Text: "first message"}}, noon)
+	job, _, err := s.CreateJob(context.Background(), NewJob{Title: title, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: NewMessage{Text: "first message"}}, noon)
 	require.NoError(t, err)
 	return job
 }
@@ -28,10 +28,10 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 
-	job, message, err := s.CreateJob(ctx, NewJob{Title: "Sort the photos", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: NewMessage{Text: "Sort the photos\nby year"}}, noon)
+	job, message, err := s.CreateJob(ctx, NewJob{Title: "Sort the photos", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: NewMessage{Text: "Sort the photos\nby year"}}, noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
 	assert.Equal(t, Message{ID: 1, JobID: 1, JobPublicID: job.PublicID, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestChatsCreatedAtOnceGetDifferentRandomIDs(t *testing.T) {
 	for range together {
 		all.Go(func() {
 			<-start
-			job, _, err := s.CreateJob(context.Background(), NewJob{Title: "at once", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: NewMessage{Text: "hello"}}, noon)
+			job, _, err := s.CreateJob(context.Background(), NewJob{Title: "at once", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: NewMessage{Text: "hello"}}, noon)
 			assert.NoError(t, err)
 			created <- job
 		})

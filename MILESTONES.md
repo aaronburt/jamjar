@@ -106,6 +106,21 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] A chat that can't run commands browses any topic, checked for leaks, and takes no files (D187, D188)
 - [x] The safety check menu in Settings: the owner's own instructions and the switch for judging commands (D192 to D196, D199, D215). Settings split into sections comes first (D206, D207, D208).
 
+## M7 Memory, own instructions and search
+- Goal: What the owner approves once is known in every chat, the model follows the owner's own instructions, and any old chat can be found by its words.
+- Depends on: M3. Built before M5 and M6 by the owner's choice (D219).
+- Exit check: `scripts/stack-check.sh` passes: a note suggested in one chat is absent from another until approved, present after, and gone once deleted. The Go tests and the page checks for instructions and search pass.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] One shared memory in the database, given to the model in every chat (D177)
+- [x] Notes suggested by the agent wait for the owner's yes while the chat carries on (D174)
+- [x] A Memory section in Settings to read, add, edit and delete notes, with the smaller rules: size limits, where a note came from, what happens when it is full (D179)
+- [x] A memory switch on each chat (D185, D189)
+- [x] The owner's own instructions, in place of the built-in text (D220 to D223)
+- [x] Searching all chats (D224, D225)
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
 - Depends on: M1
@@ -134,20 +149,6 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [ ] The smaller rules of wake-ups: time zone, missed and overlapping runs, pausing after three failures, marking new results (D180)
 - [ ] A schedules switch on each chat (D185, D189)
 - [ ] A chat history tool that gives a chat its own messages with their times, and today's date in every model call (D201 to D205)
-
-## M7 Memory
-- Goal: What the owner approves once is known in every chat.
-- Depends on: M3. Built after M6 by the owner's choice.
-- Exit check: `scripts/stack-check.sh` passes: a note proposed in one chat is absent from another until approved, present after, and gone once deleted.
-- Status: Not started
-- Placed by: user
-
-### Work
-- [ ] One shared memory in the database, given to the model in every chat (D177)
-- [ ] Notes proposed by the agent wait for the owner's yes while the chat carries on (D174)
-- [ ] A page to read, add, edit and delete notes (D179)
-- [ ] The smaller rules of memory: size limits, where a note came from, what happens when it is full (D179)
-- [ ] A memory switch on each chat (D185, D189)
 
 ## Later: closing ways around JamJar's limits
 Asked for, not designed yet, and not given a milestone number. The owner placed it around milestone 8 or 9 on 2027-01-01, and chose to wait because other things worth blocking may turn up. They are added to this list.

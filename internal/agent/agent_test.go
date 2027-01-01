@@ -128,7 +128,7 @@ func (w *world) stop() {
 
 func (w *world) newJob(text string) store.Job {
 	w.t.Helper()
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: text}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text}}, noon)
 	require.NoError(w.t, err)
 	w.runner.Wake()
 	return job
@@ -213,14 +213,14 @@ func TestAPlainReplyIsStoredAndEndsTheJobAsDone(t *testing.T) {
 	requests := w.model.seen()
 	require.Len(t, requests, 1)
 	assert.Equal(t, testModel, requests[0].Model)
-	assert.Equal(t, standingInstructions, requests[0].System)
+	assert.Equal(t, StandingInstructions, requests[0].System)
 	assert.Equal(t, 8192, requests[0].MaxOutputTokens)
 	assert.Empty(t, requests[0].Tools)
 	assert.Equal(t, []llm.Message{{Role: llm.RoleUser, Text: "Say hello"}}, requests[0].Messages)
 }
 
 func TestTheStandingInstructionsAreTheApprovedWords(t *testing.T) {
-	assert.Equal(t, "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do.", standingInstructions)
+	assert.Equal(t, "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do.", StandingInstructions)
 }
 
 func TestToolsAskedForRunInOrderAndTheirResultsGoBackToTheModel(t *testing.T) {
@@ -405,7 +405,7 @@ func TestAfterARestartARunningJobCarriesOnAndAnInterruptedCommandIsNotRunAgain(t
 		return Result{}, nil
 	}))
 	ctx := context.Background()
-	job, _, err := w.store.CreateJob(ctx, store.NewJob{Title: "Tidy up", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: "Tidy up"}}, noon)
+	job, _, err := w.store.CreateJob(ctx, store.NewJob{Title: "Tidy up", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: "Tidy up"}}, noon)
 	require.NoError(t, err)
 	_, claimed, err := w.store.ClaimQueuedJob(ctx, noon)
 	require.NoError(t, err)
@@ -431,7 +431,7 @@ func TestAfterARestartARunningJobCarriesOnAndAnInterruptedCommandIsNotRunAgain(t
 func TestAToolCallLeftUnfinishedBeforeTheOwnersReplyIsReportedToTheModelAsUnfinished(t *testing.T) {
 	w := newWorld(t, plain("Understood."), echoTool())
 	ctx := context.Background()
-	job, _, err := w.store.CreateJob(ctx, store.NewJob{Title: "Tidy up", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: "Tidy up"}}, noon)
+	job, _, err := w.store.CreateJob(ctx, store.NewJob{Title: "Tidy up", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: "Tidy up"}}, noon)
 	require.NoError(t, err)
 	_, _, err = w.store.ClaimQueuedJob(ctx, noon)
 	require.NoError(t, err)
@@ -492,7 +492,7 @@ func TestAMessageAddedWhileTheLastReplyWasBeingWrittenKeepsTheJobGoing(t *testin
 		}
 		return reply{text: "Done that too."}
 	})
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: "Do it", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: "Do it"}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: "Do it", Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: "Do it"}}, noon)
 	require.NoError(t, err)
 	jobID = job.ID
 
@@ -568,7 +568,7 @@ func TestAtMostThreeJobsRunAtOnceOldestFirst(t *testing.T) {
 	})
 	var jobs []store.Job
 	for _, text := range []string{"one", "two", "three", "four"} {
-		job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: text}}, noon)
+		job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: text}}, noon)
 		require.NoError(t, err)
 		jobs = append(jobs, job)
 	}

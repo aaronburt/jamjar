@@ -254,3 +254,36 @@ export function verdictLine(check: Check): string | undefined {
     ? "Allowed by the safety check."
     : "Refused by the safety check.";
 }
+
+export function shortDay(moment: Date, now: Date): string {
+  return moment.toDateString() === now.toDateString()
+    ? "Today"
+    : dayOf(moment, now);
+}
+
+export function foundTime(updatedAt: string, now: Date): string {
+  const moment = new Date(updatedAt);
+  return moment.toDateString() === now.toDateString()
+    ? clockTime(moment)
+    : dayOf(moment, now);
+}
+
+export interface Piece {
+  text: string;
+  found: boolean;
+}
+
+export function markedPieces(text: string, asked: string): Piece[] {
+  const lookedFor = asked
+    .split(/\s+/)
+    .filter(Boolean)
+    .toSorted((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[$()*+./?[\\\]^{|}-]/g, "\\$&"));
+  if (lookedFor.length === 0) {
+    return [{ text, found: false }];
+  }
+  return text
+    .split(new RegExp(`(${lookedFor.join("|")})`, "giu"))
+    .map((piece, place) => ({ text: piece, found: place % 2 === 1 }))
+    .filter((piece) => piece.text !== "");
+}

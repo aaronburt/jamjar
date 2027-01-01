@@ -21,7 +21,10 @@ import (
 const (
 	maxOutputTokens = 8192
 
-	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
+	MaxInstructions     = 4000
+	InstructionsSetting = "instructions"
+
+	StandingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
 	cutOffNote        = "The model's reply was cut off at 8,192 tokens."
@@ -33,6 +36,7 @@ const (
 	ownerNameInstruction   = " The owner's name is %s."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
+	memoryOffInstruction   = " Memory is switched off for this chat, so you cannot see or suggest notes."
 	switchedOffInstruction = " Only the owner can switch it back on. If the work needs it, say so and do what you can without it."
 )
 
@@ -53,6 +57,7 @@ type Store interface {
 	OwnerSpokeSince(ctx context.Context, jobID, messageID int64) (bool, error)
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
 	NumberSetting(ctx context.Context, key string, unset int) (int, error)
+	Memory(ctx context.Context) (store.Memory, error)
 }
 
 type Model interface {
@@ -413,7 +418,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		MaxOutputTokens: maxOutputTokens,
 	}
 	for _, tool := range r.tools {
-		if !job.Commands && tool.Name == outside.CommandTool {
+		if (!job.Commands && tool.Name == outside.CommandTool) || (!job.Memory && tool.Name == SuggestNote) {
 			continue
 		}
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
@@ -450,7 +455,10 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 		}
 		webOn = open
 	}
-	instructions := standingInstructions
+	instructions, err := CurrentInstructions(ctx, r.store)
+	if err != nil {
+		return "", err
+	}
 	name, _, err := r.store.Setting(ctx, OwnerNameSetting)
 	if err != nil {
 		return "", err
@@ -464,10 +472,30 @@ func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error
 	if !job.Commands {
 		instructions += commandsOffInstruction
 	}
-	if !webOn || !job.Commands {
+	if !job.Memory {
+		instructions += memoryOffInstruction
+	}
+	if !webOn || !job.Commands || !job.Memory {
 		instructions += switchedOffInstruction
 	}
-	return instructions, nil
+	if !job.Memory {
+		return instructions, nil
+	}
+	memory, err := r.store.Memory(ctx)
+	if err != nil {
+		return "", err
+	}
+	return instructions + notesBlock(memory.Notes), nil
+}
+
+func CurrentInstructions(ctx context.Context, settings interface {
+	Setting(ctx context.Context, key string) (value string, set bool, err error)
+}) (string, error) {
+	own, _, err := settings.Setting(ctx, InstructionsSetting)
+	if err != nil || own == "" {
+		return StandingInstructions, err
+	}
+	return own, nil
 }
 
 func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {

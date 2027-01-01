@@ -31,6 +31,17 @@ func (s *Store) SetSetting(ctx context.Context, key, value string, at time.Time)
 	return nil
 }
 
+type Limit struct {
+	Setting string
+	Start   int
+	Least   int
+	Most    int
+}
+
+func (s *Store) Limit(ctx context.Context, limit Limit) (int, error) {
+	return s.NumberSetting(ctx, limit.Setting, limit.Start)
+}
+
 func (s *Store) NumberSetting(ctx context.Context, key string, unset int) (int, error) {
 	value, set, err := s.Setting(ctx, key)
 	if err != nil || !set {

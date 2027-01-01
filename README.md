@@ -69,6 +69,14 @@ A chat starts out named after the first line of your message. Choose a model for
 
 A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
+## Memory, instructions and search
+
+Memory is a list of short notes that every chat is given. Read, add, edit and delete them in Settings, under Memory. A chat can suggest a note, a change to one or its removal, and nothing counts until you approve it, in the chat or under Memory. A note holds up to 500 characters and all of them together 8 KB. Notes are sent to a chat's model with every call, unless you switch memory off behind that chat's shield.
+
+What JamJar tells every model about how to work is in Settings, under Instructions. You can rewrite it, up to 4,000 characters, and put the built-in text back. Chats follow the new text from their next step. The safety check reads neither your notes nor these instructions.
+
+The magnifying glass above your chats searches their titles, your messages and JamJar's replies, and opens a chat at the message it found.
+
 ## Live updates
 
 A signed-in page follows every chat over one WebSocket at `/api/live`. It carries each chat and message in the same JSON as the chat addresses, which still say `job`, and the text of a reply or a command's output while it is still being written. The channel only sends; starting, answering and stopping a chat stay ordinary requests.

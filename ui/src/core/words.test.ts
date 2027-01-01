@@ -3,10 +3,13 @@ import type { Check } from "./jobs";
 import {
   deviceName,
   foldedWords,
+  foundTime,
+  markedPieces,
   momentWords,
   queueLine,
   requestWords,
   sizeWords,
+  shortDay,
   sinceWords,
   statusLine,
   timeBeside,
@@ -197,3 +200,22 @@ test.each([
     expect(timeBeside(status, moment, now)).toBe(words);
   },
 );
+
+test("the words looked for are marked wherever they are", () => {
+  expect(markedPieces("Two Dryers (new)", "dryer (new")).toEqual([
+    { text: "Two ", found: false },
+    { text: "Dryer", found: true },
+    { text: "s ", found: false },
+    { text: "(new", found: true },
+    { text: ")", found: false },
+  ]);
+  expect(markedPieces("Dryers", "")).toEqual([
+    { text: "Dryers", found: false },
+  ]);
+});
+
+test("a found chat shows the time today and the day before that", () => {
+  expect(foundTime(at(2027, 0, 1, 10, 8), now)).toBe("10:08");
+  expect(foundTime(at(2026, 11, 28, 10, 8), now)).toBe("28 December 2026");
+  expect(shortDay(new Date(at(2027, 0, 1, 10, 8)), now)).toBe("Today");
+});

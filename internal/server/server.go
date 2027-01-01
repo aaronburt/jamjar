@@ -47,8 +47,14 @@ type Store interface {
 	MarkJobDone(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
 	AnswerCheck(ctx context.Context, jobID, checkID int64, answer string, at time.Time) (store.Job, store.Check, error)
+	Memory(ctx context.Context) (store.Memory, error)
+	AddNote(ctx context.Context, text string, at time.Time) error
+	ChangeNote(ctx context.Context, id int64, text string, at time.Time) error
+	DeleteNote(ctx context.Context, id int64, at time.Time) error
+	AnswerNoteRequest(ctx context.Context, id int64, allowed bool, at time.Time) error
+	Search(ctx context.Context, asked string, limit int) ([]store.Found, error)
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
-	NumberSetting(ctx context.Context, key string, unset int) (int, error)
+	Limit(ctx context.Context, limit store.Limit) (int, error)
 	SetSetting(ctx context.Context, key, value string, at time.Time) error
 }
 
@@ -188,6 +194,12 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("GET /api/safety-check/instructions", s.requireSession(s.getSafetyCheckInstructions))
+	mux.HandleFunc("GET /api/notes", s.requireSession(s.getNotes))
+	mux.HandleFunc("POST /api/notes", s.requireSession(s.postNote))
+	mux.HandleFunc("PUT /api/notes/{id}", s.requireSession(s.putNote))
+	mux.HandleFunc("DELETE /api/notes/{id}", s.requireSession(s.deleteNote))
+	mux.HandleFunc("POST /api/note-requests/{id}", s.requireSession(s.postNoteAnswer))
+	mux.HandleFunc("GET /api/search", s.requireSession(s.getSearch))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))
 	mux.Handle("/", built)
 	return withSecurityHeaders(s.refuseOtherWebsites(mux)), nil

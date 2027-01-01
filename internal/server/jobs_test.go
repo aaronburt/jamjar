@@ -25,6 +25,7 @@ type jobBody struct {
 	SafetyCheck bool   `json:"safety_check"`
 	Web         bool   `json:"web"`
 	Commands    bool   `json:"commands"`
+	Memory      bool   `json:"memory"`
 	Jam         string `json:"jam"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
@@ -117,7 +118,7 @@ func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", SafetyCheck: true, Web: true, Commands: true, Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", SafetyCheck: true, Web: true, Commands: true, Memory: true, Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
 	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, job.ID)
 }
 
@@ -157,7 +158,7 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
 	for number := range 52 {
-		_, _, err := h.store.CreateJob(context.Background(), store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: "text"}}, h.now)
+		_, _, err := h.store.CreateJob(context.Background(), store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: "text"}}, h.now)
 		require.NoError(t, err)
 	}
 
@@ -179,7 +180,7 @@ func TestTheFirstPageAlsoListsEveryJobThatNeedsTheOwner(t *testing.T) {
 	cookie := h.signedInWithAModel()
 	ctx := context.Background()
 	for number := range 51 {
-		_, _, err := h.store.CreateJob(ctx, store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: store.NewMessage{Text: "text"}}, h.now)
+		_, _, err := h.store.CreateJob(ctx, store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: store.NewMessage{Text: "text"}}, h.now)
 		require.NoError(t, err)
 	}
 	require.NoError(t, h.store.SetJobStatus(ctx, 1, store.StatusFailed, h.now))
