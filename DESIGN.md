@@ -67,7 +67,7 @@ Colours are roles. Use the role, never a value.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
 - `font-mono` with `text-output` is only for sandbox output, commands and code in a reply.
 - Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links and on the words a search found, no capitals for emphasis.
-- Running text is at most `max-w-prose` wide. A reply's tables and code blocks use the full width of the conversation.
+- A reply, with its thoughts, tables and code blocks, uses the full width of the conversation. Other running text is at most `max-w-prose` wide.
 - A reply's own headings sit below the chat's: `text-title-sm`, then `text-title-xs`, then bold and semibold `text-body`. Its italics show as `font-semibold`.
 - A link in a reply opens in a new tab, and only web and email addresses become links. A picture in a reply becomes a link. The owner's own messages are shown as typed.
 - Fonts are packed into the build. The page never loads a font from another host.

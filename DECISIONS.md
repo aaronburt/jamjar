@@ -2937,6 +2937,17 @@ Ask level: Strict
 - Revisit when: none foreseen
 - Check: internal/server/logo_test.go and ui/tests/logo.spec.ts
 
+### D275 Replies use the full width of the column
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: interfaces
+- Context: The chat's column is up to 1040 px wide, but a reply's text stopped at 700 px (D163), so the right of the column stayed empty on a computer.
+- Decision: Everything in a reply, and the model's thoughts above it, runs the full width of the chat's column. The column stays up to 1040 px. The owner's own messages keep their width.
+- Options considered: none; the owner asked for this directly.
+- Consequences: Replaces in D163 the 700 px limit on text, for replies. On a wide screen a line of a reply can hold well over 100 characters, which is harder to follow than the usual 80. Nothing changes on a phone.
+- Revisit when: Long replies are tiring to read on a wide screen.
+- Check: ui/tests/reply.spec.ts
+
 
 ## Proposed
 
