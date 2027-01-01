@@ -1302,6 +1302,17 @@ Ask level: Strict
 - Revisit when: Plain replies are hard to read, or the settings screen arrives.
 - Check: The job screen's browser tests and the server's job tests.
 
+### D122 Small details inside the provider list code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the provider list of D114 settled three small details that were not on a card; they were approved together.
+- Decision: The setup command writes all 25 provider lines into the settings file, left empty. A Hugging Face model is written huggingface/organisation/model. Using a provider that is off gives the error "model provider is not turned on in the settings file".
+- Options considered: Approve as listed (built and tested; each a small edit). Change some (pull request 11 waits for the edit).
+- Consequences: The settings file shows everything that can be turned on.
+- Revisit when: The provider list grows too long to read in the settings file.
+- Check: The model client's tests; the setup script was checked by hand.
+
 ## Proposed
 
 ## Delegations
