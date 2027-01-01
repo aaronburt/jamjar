@@ -20,15 +20,13 @@ import (
 )
 
 const (
-	maxOutputTokens = 8192
-
 	MaxInstructions     = 4000
 	InstructionsSetting = "instructions"
 
 	StandingInstructions = "You are " + defaultServiceName + ", an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
 	pausedNote        = "Paused after %d model calls. Reply to continue."
-	cutOffNote        = "The model's reply was cut off at 8,192 tokens."
+	cutOffNote        = "The model's reply was cut off at %s tokens."
 	fileNote          = "%s could not be added to this chat: %s"
 	faultNote         = "JamJar hit an unexpected fault while running this chat."
 	askingWebNote     = "Waiting for you to allow or deny a web call."
@@ -58,7 +56,7 @@ type Store interface {
 	DenyPendingChecks(ctx context.Context, jobID int64) error
 	OwnerSpokeSince(ctx context.Context, jobID, messageID int64) (bool, error)
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
-	NumberSetting(ctx context.Context, key string, unset int) (int, error)
+	Limit(ctx context.Context, limit store.Limit) (int, error)
 	Memory(ctx context.Context) (store.Memory, error)
 }
 
@@ -161,7 +159,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	finished := make(chan struct{}, JobsAtOnce.Most)
 	running := 0
 	for {
-		atOnce, err := r.store.NumberSetting(ctx, JobsAtOnce.Setting, JobsAtOnce.Start)
+		atOnce, err := r.store.Limit(ctx, JobsAtOnce)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -250,7 +248,7 @@ func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) 
 		}
 		if stopped.status == "" {
 			var pauseAfter int
-			if pauseAfter, err = r.store.NumberSetting(ctx, PauseAfter.Setting, PauseAfter.Start); err != nil {
+			if pauseAfter, err = r.store.Limit(ctx, PauseAfter); err != nil {
 				return err
 			}
 			if calls >= pauseAfter {
@@ -375,14 +373,18 @@ func (r *Runner) step(ctx context.Context, jobID int64, progress *live.Run) (sto
 	}
 	seen := lastMessageID(rows)
 
-	text, reply, err := r.ask(ctx, job, conversation, progress)
+	longest, err := r.store.Limit(ctx, ReplyLength)
+	if err != nil {
+		return stop{}, err
+	}
+	text, reply, err := r.ask(ctx, job, conversation, longest, progress)
 	switch {
 	case ctx.Err() != nil:
 		return stop{}, nil
 	case err != nil:
 		return stop{status: store.StatusFailed, note: failureNote(err), seen: seen}, nil
 	case reply.CutOff:
-		return stop{status: store.StatusFailed, note: cutOffNote, seen: seen}, nil
+		return stop{status: store.StatusFailed, note: fmt.Sprintf(cutOffNote, withThousands(int64(longest))), seen: seen}, nil
 	}
 
 	asked := parseToolCalls(reply.ToolCalls)
@@ -407,8 +409,16 @@ func lastMessageID(rows []store.Message) int64 {
 	return rows[len(rows)-1].ID
 }
 
-func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
+func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, longest int, progress *live.Run) (string, *llm.End, error) {
 	instructions, err := r.instructions(ctx, job)
+	if err != nil {
+		return "", nil, err
+	}
+	patience, err := store.ReplyWait.Seconds(ctx, r.store)
+	if err != nil {
+		return "", nil, err
+	}
+	retries, err := r.store.Limit(ctx, Retries)
 	if err != nil {
 		return "", nil, err
 	}
@@ -417,7 +427,8 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		Session:         job.PublicID,
 		System:          instructions,
 		Messages:        conversation,
-		MaxOutputTokens: maxOutputTokens,
+		MaxOutputTokens: longest,
+		Patience:        patience,
 	}
 	for _, tool := range r.tools {
 		if (!job.Commands && tool.Name == outside.CommandTool) || (!job.Memory && tool.Name == SuggestNote) {
@@ -438,11 +449,11 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 			return text, end, nil
 		}
 		var failure *llm.Error
-		if ctx.Err() != nil || attempt >= len(retryWaits) || !errors.As(err, &failure) || !failure.Retryable {
+		if ctx.Err() != nil || attempt >= retries || !errors.As(err, &failure) || !failure.Retryable {
 			return "", nil, err
 		}
 		r.logger.Warn("model call failed and will be retried", "job", job.ID, "attempt", attempt+1, "error", err)
-		if err := r.wait(ctx, retryWaits[attempt]); err != nil {
+		if err := r.wait(ctx, retryWaits[min(attempt, len(retryWaits)-1)]); err != nil {
 			return "", nil, err
 		}
 	}

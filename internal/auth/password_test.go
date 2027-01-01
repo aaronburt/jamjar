@@ -52,9 +52,9 @@ func TestVerifyPasswordFailsOnAMalformedStoredValue(t *testing.T) {
 }
 
 func TestCheckPasswordLengthCountsCharacters(t *testing.T) {
-	assert.ErrorIs(t, CheckPasswordLength(strings.Repeat("a", 14)), ErrPasswordTooShort)
-	assert.NoError(t, CheckPasswordLength(strings.Repeat("a", 15)))
-	assert.NoError(t, CheckPasswordLength(strings.Repeat("é", 15)))
-	assert.NoError(t, CheckPasswordLength(strings.Repeat("a", 256)))
-	assert.ErrorIs(t, CheckPasswordLength(strings.Repeat("a", 257)), ErrPasswordTooLong)
+	assert.ErrorIs(t, CheckPasswordLength(strings.Repeat("a", 14), 15), ErrPasswordTooShort)
+	assert.NoError(t, CheckPasswordLength(strings.Repeat("a", 15), 15))
+	assert.NoError(t, CheckPasswordLength(strings.Repeat("é", 15), 15))
+	assert.NoError(t, CheckPasswordLength(strings.Repeat("a", 256), 15))
+	assert.ErrorIs(t, CheckPasswordLength(strings.Repeat("a", 257), 15), ErrPasswordTooLong)
 }

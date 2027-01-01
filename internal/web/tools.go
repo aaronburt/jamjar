@@ -6,15 +6,17 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/aaronburt/jamjar/internal/weblimits"
 )
 
 const (
-	maxPageCharacters = 32000
-	maxTextCharacters = 24000
+	roomForLinks = 8000
 
-	searchDescription = "Search the web. Returns up to 10 results, each with a title, an address and a short extract. Use read_page to read one in full."
+	searchDescription = "Search the web. Returns the best results, each with a title, an address and a short extract. Use read_page to read one in full."
 	readDescription   = "Open one web page in a browser and read its text and links. It cannot sign in, press buttons or read PDFs."
 )
 
@@ -28,33 +30,41 @@ type readInput struct {
 
 type Config struct {
 	Version string
-	Search  func(ctx context.Context, words string) ([]Found, error)
-	Read    func(ctx context.Context, address string) (Page, error)
+	Search  func(ctx context.Context, words string, most int) ([]Found, error)
+	Read    func(ctx context.Context, address string, wait time.Duration) (Page, error)
 	Logger  *slog.Logger
 }
 
 func NewTools(config Config) http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: "jamjar-web", Version: config.Version}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "web_search", Description: searchDescription},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input searchInput) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, call *mcp.CallToolRequest, input searchInput) (*mcp.CallToolResult, any, error) {
+			limits, err := weblimits.From(call.Params.Meta)
+			if err != nil {
+				return nil, nil, err
+			}
 			if strings.TrimSpace(input.Words) == "" {
 				return nil, nil, fmt.Errorf("words must not be empty")
 			}
-			found, err := config.Search(ctx, input.Words)
+			found, err := config.Search(ctx, input.Words, limits.Results)
 			if err != nil {
 				config.Logger.WarnContext(ctx, "search failed", "error", err)
 				return nil, nil, err
 			}
-			return textResult(describeFound(found)), nil, nil
+			return textResult(describeFound(found, limits.Characters+roomForLinks)), nil, nil
 		})
 	mcp.AddTool(server, &mcp.Tool{Name: "read_page", Description: readDescription},
-		func(ctx context.Context, _ *mcp.CallToolRequest, input readInput) (*mcp.CallToolResult, any, error) {
-			page, err := config.Read(ctx, input.Address)
+		func(ctx context.Context, call *mcp.CallToolRequest, input readInput) (*mcp.CallToolResult, any, error) {
+			limits, err := weblimits.From(call.Params.Meta)
+			if err != nil {
+				return nil, nil, err
+			}
+			page, err := config.Read(ctx, input.Address, time.Duration(limits.Seconds)*time.Second)
 			if err != nil {
 				config.Logger.WarnContext(ctx, "page reading failed", "error", err)
 				return nil, nil, err
 			}
-			return textResult(describePage(page)), nil, nil
+			return textResult(describePage(page, limits.Characters)), nil, nil
 		})
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: config.Logger})
@@ -64,7 +74,7 @@ func textResult(text string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}
 }
 
-func describeFound(found []Found) string {
+func describeFound(found []Found, most int) string {
 	if len(found) == 0 {
 		return "The search found nothing."
 	}
@@ -72,10 +82,10 @@ func describeFound(found []Found) string {
 	for i, result := range found {
 		fmt.Fprintf(&text, "%d. %s\n%s\n%s\n\n", i+1, result.Title, result.Address, result.Extract)
 	}
-	return cut(strings.TrimSpace(text.String()), maxPageCharacters)
+	return cut(strings.TrimSpace(text.String()), most)
 }
 
-func describePage(page Page) string {
+func describePage(page Page, most int) string {
 	var text strings.Builder
 	fmt.Fprintf(&text, "Title: %s\nAddress: %s\n", page.Title, page.Address)
 	if page.Status >= http.StatusBadRequest {
@@ -85,14 +95,14 @@ func describePage(page Page) string {
 	if body == "" {
 		body = "(no visible text)"
 	}
-	fmt.Fprintf(&text, "\n%s\n", cut(body, maxTextCharacters))
+	fmt.Fprintf(&text, "\n%s\n", cut(body, most))
 	if len(page.Links) > 0 {
 		text.WriteString("\nLinks:\n")
 		for _, link := range page.Links {
 			fmt.Fprintf(&text, "- %s: %s\n", link.Text, link.Address)
 		}
 	}
-	return cut(strings.TrimSpace(text.String()), maxPageCharacters)
+	return cut(strings.TrimSpace(text.String()), most+roomForLinks)
 }
 
 func cut(text string, limit int) string {

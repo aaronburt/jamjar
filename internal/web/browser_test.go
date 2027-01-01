@@ -99,11 +99,11 @@ func TestPagesAreReadInARealBrowser(t *testing.T) {
 
 	guard := startGuard(t)
 	browser := startBrowser(t)
-	reader := web.NewBrowser(browser, guard, 3*time.Second)
+	reader := web.NewBrowser(browser, guard)
 
 	read := func(t *testing.T, address string) web.Page {
 		t.Helper()
-		page, err := reader.Read(t.Context(), address)
+		page, err := reader.Read(t.Context(), address, 3*time.Second)
 		require.NoError(t, err)
 		return page
 	}
@@ -139,7 +139,7 @@ func TestPagesAreReadInARealBrowser(t *testing.T) {
 		"/silent": "did not answer within 3 seconds",
 	} {
 		t.Run("cannot be read"+path, func(t *testing.T) {
-			_, err := reader.Read(t.Context(), site+path)
+			_, err := reader.Read(t.Context(), site+path, 3*time.Second)
 			assert.ErrorContains(t, err, want)
 		})
 	}
@@ -151,12 +151,12 @@ func TestPagesAreReadInARealBrowser(t *testing.T) {
 		assert.Contains(t, read(t, site+"/pulls-private").Text, "Pulls")
 		assert.Zero(t, privateVisits.Load())
 
-		_, err := reader.Read(t.Context(), strings.Replace(private, "http://", "https://", 1))
+		_, err := reader.Read(t.Context(), strings.Replace(private, "http://", "https://", 1), 3*time.Second)
 		assert.ErrorContains(t, err, "not on the public internet")
 	})
 	t.Run("only whole web addresses", func(t *testing.T) {
 		for _, address := range []string{"file:///etc/passwd", "chrome://version", "javascript:alert(1)", "example.com", "http://"} {
-			_, err := reader.Read(t.Context(), address)
+			_, err := reader.Read(t.Context(), address, 3*time.Second)
 			assert.ErrorContains(t, err, "must be whole")
 		}
 	})

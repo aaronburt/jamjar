@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -31,11 +32,14 @@ const (
 
 	deepSeek   = "deepseek"
 	noThinking = "none"
+
+	longestPatience = 30 * time.Minute
 )
 
 var (
 	ErrProviderNotConfigured = errors.New("model provider is not turned on in Settings")
 	ErrModelName             = errors.New("model must be named provider/model")
+	errSilent                = errors.New("the model went quiet")
 
 	hostedProviders = []schemas.ModelProvider{
 		schemas.Anthropic, schemas.OpenAI, schemas.Gemini, schemas.OpencodeGo, schemas.OpenRouter, schemas.DeepSeek,
@@ -103,6 +107,7 @@ type Request struct {
 	Messages        []Message
 	Tools           []Tool
 	MaxOutputTokens int
+	Patience        time.Duration
 }
 
 type Piece struct {
@@ -213,15 +218,29 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			return
 		}
 
-		streamContext, cancel := context.WithCancel(ctx)
+		if request.Patience <= 0 || request.Patience > longestPatience {
+			yield(Piece{}, fmt.Errorf("patience must be over nothing and at most %s: got %s", longestPatience, request.Patience))
+			return
+		}
+
+		streamContext, abandon := context.WithCancelCause(ctx)
+		cancel := func() { abandon(nil) }
 		defer cancel()
+		silence := time.AfterFunc(request.Patience, func() { abandon(errSilent) })
+		defer silence.Stop()
+		failed := func(failure *schemas.BifrostError) error {
+			if ctx.Err() == nil && errors.Is(context.Cause(streamContext), errSilent) {
+				return &Error{Message: fmt.Sprintf("the model said nothing for %d seconds", int(request.Patience.Seconds())), Retryable: true}
+			}
+			return providerError(ctx, failure)
+		}
 		callContext := schemas.NewBifrostContext(streamContext, schemas.NoDeadline)
 		if request.Session != "" {
 			callContext.SetValue(schemas.BifrostContextKeySessionID, request.Session)
 		}
 		stream, failure := c.bifrost.ChatCompletionStreamRequest(callContext, chatRequest)
 		if failure != nil {
-			yield(Piece{}, providerError(ctx, failure))
+			yield(Piece{}, failed(failure))
 			return
 		}
 		defer func() {
@@ -234,8 +253,9 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 		var calls toolCalls
 		var thinking strings.Builder
 		for chunk := range stream {
+			silence.Reset(request.Patience)
 			if chunk.BifrostError != nil {
-				yield(Piece{}, providerError(ctx, chunk.BifrostError))
+				yield(Piece{}, failed(chunk.BifrostError))
 				return
 			}
 			response := chunk.BifrostChatResponse
@@ -267,6 +287,10 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 		}
 		if err := ctx.Err(); err != nil {
 			yield(Piece{}, err)
+			return
+		}
+		if streamContext.Err() != nil {
+			yield(Piece{}, failed(nil))
 			return
 		}
 		end.ToolCalls = calls.inOrder()
@@ -475,6 +499,8 @@ func (a *account) GetConfigForProvider(name schemas.ModelProvider) (*schemas.Pro
 	}
 	network := schemas.DefaultNetworkConfig
 	network.BaseURL = provider.BaseURL
+	network.DefaultRequestTimeoutInSeconds = int(longestPatience.Seconds())
+	network.StreamIdleTimeoutInSeconds = int(longestPatience.Seconds())
 	network.AllowPrivateNetwork = NeedsAddress(string(name))
 	if string(name) == openCodeGo {
 		if network.BaseURL == "" {

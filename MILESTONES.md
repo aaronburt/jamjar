@@ -121,6 +121,17 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] The owner's own instructions, in place of the built-in text (D220 to D223)
 - [x] Searching all chats (D224, D225)
 
+## Every default in Settings
+- Goal: Every starting value and limit that shapes what JamJar does for the owner can be changed in Settings.
+- Depends on: M7 and the suggested home page heading. Built before M5 by the owner's choice (D248).
+- Exit check: The Go tests and the page checks for the new settings pass.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] The new settings, with the rarely changed ones folded under More (D239 to D242, D244)
+- [x] The sign-in limits, within safe ranges (D243)
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
 - Depends on: M1
@@ -133,6 +144,17 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 
 ### Tracks
 - Tracks: one track. A single piece, and the only work in this wave that changes the sandbox image.
+
+## The Server section
+- Goal: The public address and the limits of each container can be changed in Settings.
+- Depends on: M5, by the owner's choice (D248).
+- Exit check: `scripts/stack-check.sh` passes: a limit changed in Settings changes on the running container, and the helper refuses anything else.
+- Status: Not started
+- Placed by: user
+
+### Work
+- [ ] A Server section, last in Settings, with the address and the container limits (D245, D247)
+- [ ] A small helper in its own container, the only part that controls Docker (D246)
 
 ## M6 Scheduled wake-ups
 - Goal: A chat wakes at a time the owner approved, does its task with its whole conversation as context, and goes idle until the next time.
@@ -147,7 +169,8 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [ ] The agent proposes a schedule and the owner approves it; the page lists, adds, pauses and deletes schedules (D173)
 - [ ] Scheduled runs skip a web call that would wait for the owner, and say so (D176)
 - [ ] The smaller rules of wake-ups: time zone, missed and overlapping runs, pausing after three failures, marking new results (D180)
-- [ ] A schedules switch on each chat (D185, D189)
+- [ ] A schedules switch on each chat (D185, D189), and whether new chats start with it
+- [ ] The settings for compacting, schedules and looking back (D242)
 - [ ] A chat history tool that gives a chat its own messages with their times, and today's date in every model call (D201 to D205)
 
 ## Suggested home page heading

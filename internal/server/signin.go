@@ -15,11 +15,17 @@ import (
 
 const (
 	sessionCookieName    = "jamjar_session"
-	sessionLifetime      = 24 * time.Hour
 	lastUsedResolution   = time.Minute
 	maxStoredUserAgent   = 256
 	notSignedInMessage   = "Sign in first."
 	wrongPasswordMessage = "That password is not right."
+)
+
+var (
+	sessionHours     = store.Limit{Setting: "session_hours", Start: 24, Least: 1, Most: 720}
+	wrongPasswords   = store.Limit{Setting: "wrong_passwords", Start: 10, Least: 3, Most: 20}
+	passwordWait     = store.Limit{Setting: "password_wait_minutes", Start: 5, Least: 5, Most: 60}
+	shortestPassword = store.Limit{Setting: "shortest_password", Start: 15, Least: 12, Most: 64}
 )
 
 type sessionStatus struct {
@@ -189,10 +195,15 @@ func (s *server) setFirstPassword(w http.ResponseWriter, r *http.Request, passwo
 }
 
 func (s *server) hashNewPassword(w http.ResponseWriter, r *http.Request, password string) (string, bool) {
-	switch err := auth.CheckPasswordLength(password); {
+	shortest, err := s.store.Limit(r.Context(), shortestPassword)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return "", false
+	}
+	switch err := auth.CheckPasswordLength(password, shortest); {
 	case errors.Is(err, auth.ErrPasswordTooShort):
 		s.writeError(w, r, http.StatusBadRequest, "password_too_short",
-			fmt.Sprintf("The password must be at least %d characters.", auth.MinPasswordLength))
+			fmt.Sprintf("The password must be at least %d characters.", shortest))
 		return "", false
 	case errors.Is(err, auth.ErrPasswordTooLong):
 		s.writeError(w, r, http.StatusBadRequest, "password_too_long",
@@ -211,7 +222,12 @@ func (s *server) hashNewPassword(w http.ResponseWriter, r *http.Request, passwor
 }
 
 func (s *server) passwordAccepted(w http.ResponseWriter, r *http.Request, hash, password string) bool {
-	if blocked, wait := s.limiter.Blocked(); blocked {
+	most, err := s.store.Limit(r.Context(), wrongPasswords)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return false
+	}
+	if blocked, wait := s.limiter.Blocked(most); blocked {
 		seconds := int(math.Ceil(wait.Seconds()))
 		w.Header().Set("Retry-After", strconv.Itoa(seconds))
 		s.writeJSON(w, r, http.StatusTooManyRequests, errorResponse{Error: errorDetail{
@@ -227,7 +243,12 @@ func (s *server) passwordAccepted(w http.ResponseWriter, r *http.Request, hash, 
 		return false
 	}
 	if !matches {
-		s.limiter.RecordFailure()
+		minutes, err := s.store.Limit(r.Context(), passwordWait)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return false
+		}
+		s.limiter.RecordFailure(time.Duration(minutes) * time.Minute)
 		s.logger.WarnContext(r.Context(), "wrong password", "path", r.URL.Path)
 		s.writeError(w, r, http.StatusUnauthorized, "wrong_password", wrongPasswordMessage)
 		return false
@@ -241,6 +262,12 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	hours, err := s.store.Limit(r.Context(), sessionHours)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	lifetime := time.Duration(hours) * time.Hour
 	token, idHash, err := auth.NewSessionToken()
 	if err != nil {
 		s.writeInternalError(w, r, err)
@@ -254,14 +281,14 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		IDHash:     idHash,
 		CreatedAt:  now,
 		LastUsedAt: now,
-		ExpiresAt:  now.Add(sessionLifetime),
+		ExpiresAt:  now.Add(lifetime),
 		UserAgent:  string(userAgent),
 	}
 	if err := s.store.CreateSession(r.Context(), session); err != nil {
 		s.writeInternalError(w, r, err)
 		return
 	}
-	http.SetCookie(w, s.sessionCookie(token, int(sessionLifetime/time.Second)))
+	http.SetCookie(w, s.sessionCookie(token, int(lifetime/time.Second)))
 	s.writeSessionStatus(w, r, true, true)
 }
 

@@ -242,12 +242,17 @@ func (k *Keeper) write(ctx context.Context, now occasion) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	patience, err := store.ReplyWait.Seconds(ctx, k.config.Store)
+	if err != nil {
+		return "", err
+	}
 	answer, err := llm.Text(k.config.Model.Stream(ctx, llm.Request{
 		Model:           now.model,
 		Session:         uuid.NewV7().String(),
 		System:          instructionsText,
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(text)}},
 		MaxOutputTokens: maxAnswerTokens,
+		Patience:        patience,
 	}))
 	if err != nil {
 		return "", err

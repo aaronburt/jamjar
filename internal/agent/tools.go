@@ -12,11 +12,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
-const (
-	maxToolResultCharacters = 32000
-
-	badArgumentsResult = "The arguments for this tool call were not a JSON object."
-)
+const badArgumentsResult = "The arguments for this tool call were not a JSON object."
 
 type Result struct {
 	Output string
@@ -68,7 +64,11 @@ func notRun(why string) Result {
 }
 
 func (r *Runner) saveResult(ctx context.Context, jobID int64, call toolCall, result Result) error {
-	output := cutInTheMiddle(result.Output)
+	most, err := r.store.Limit(ctx, StepOutput)
+	if err != nil {
+		return err
+	}
+	output := cutInTheMiddle(result.Output, most)
 	content, err := toolContent(call, output, result)
 	if err != nil {
 		return err
@@ -118,13 +118,13 @@ func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCa
 	return Result{Output: fmt.Sprintf("There is no tool named %s.", call.Name), Failed: true}, false, nil
 }
 
-func cutInTheMiddle(output string) string {
+func cutInTheMiddle(output string, most int) string {
 	characters := []rune(output)
-	if len(characters) <= maxToolResultCharacters {
+	if len(characters) <= most {
 		return output
 	}
-	half := maxToolResultCharacters / 2
-	leftOut := withThousands(int64(len(characters) - maxToolResultCharacters))
+	half := most / 2
+	leftOut := withThousands(int64(len(characters) - most))
 	return string(characters[:half]) + "\n[" + leftOut + " characters left out]\n" + string(characters[len(characters)-half:])
 }
 

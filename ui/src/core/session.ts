@@ -7,7 +7,7 @@ import {
 } from "./passkeys";
 import type { Store } from "./store";
 
-export const minPasswordLength = 15;
+export const startingPasswordLength = 15;
 export const maxPasswordLength = 256;
 
 export type SessionState =
@@ -137,11 +137,12 @@ export function createSession(
 
 export function passwordLengthProblem(
   password: string,
+  shortest: number,
 ):
   | { problem: "password_too_short" | "password_too_long"; length: number }
   | undefined {
   const length = [...password].length;
-  if (length < minPasswordLength) {
+  if (length < shortest) {
     return { problem: "password_too_short", length };
   }
   if (length > maxPasswordLength) {

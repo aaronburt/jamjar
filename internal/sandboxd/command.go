@@ -86,7 +86,7 @@ func (h *helper) start(command sandbox.Command) (*runningCommand, error) {
 		command:   process,
 		output:    output,
 		user:      user,
-		timeout:   h.config.CommandTimeout,
+		timeout:   time.Duration(command.Seconds) * time.Second,
 		maxOutput: h.config.MaxOutput,
 	}, nil
 }

@@ -171,14 +171,14 @@ test("a core that cannot be reached is reported as unreachable", async () => {
 });
 
 test("a password is checked for length by characters, as the core counts them", () => {
-  expect(passwordLengthProblem("é".repeat(15))).toBeUndefined();
-  expect(passwordLengthProblem("😀".repeat(15))).toBeUndefined();
-  expect(passwordLengthProblem("a".repeat(256))).toBeUndefined();
-  expect(passwordLengthProblem("nine char")).toEqual({
+  expect(passwordLengthProblem("é".repeat(15), 15)).toBeUndefined();
+  expect(passwordLengthProblem("😀".repeat(15), 15)).toBeUndefined();
+  expect(passwordLengthProblem("a".repeat(256), 15)).toBeUndefined();
+  expect(passwordLengthProblem("nine char", 15)).toEqual({
     problem: "password_too_short",
     length: 9,
   });
-  expect(passwordLengthProblem("a".repeat(257))).toEqual({
+  expect(passwordLengthProblem("a".repeat(257), 15)).toEqual({
     problem: "password_too_long",
     length: 257,
   });

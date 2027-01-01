@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	maxSearchResults    = 10
 	searchTimeout       = 20 * time.Second
 	maxSearchAnswerSize = 5 << 20
 )
@@ -32,7 +31,7 @@ func NewSearcher(address string) *Searcher {
 	return &Searcher{address: address, http: &http.Client{Timeout: searchTimeout}}
 }
 
-func (s *Searcher) Search(ctx context.Context, words string) ([]Found, error) {
+func (s *Searcher) Search(ctx context.Context, words string, most int) ([]Found, error) {
 	query := url.Values{"q": {words}, "format": {"json"}}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.address+"/search?"+query.Encode(), nil)
 	if err != nil {
@@ -60,5 +59,5 @@ func (s *Searcher) Search(ctx context.Context, words string) ([]Found, error) {
 		}
 		return nil, fmt.Errorf("no search engine answered (%s)", strings.Join(silent, ", "))
 	}
-	return answer.Results[:min(len(answer.Results), maxSearchResults)], nil
+	return answer.Results[:min(len(answer.Results), most)], nil
 }
