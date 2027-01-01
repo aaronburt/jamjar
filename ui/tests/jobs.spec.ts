@@ -104,7 +104,7 @@ signedInTest(
     await expectAccessible(page);
     running.open();
 
-    await expect(main).toContainText("There is **one** photo.");
+    await expect(main).toContainText("There is one photo.");
     await expect(main).toContainText(/Done at/);
     await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
     await expect(steps).toHaveCount(0);

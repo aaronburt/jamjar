@@ -1826,7 +1826,7 @@ Ask level: Strict
 - Options considered: Files back and formatting (fills the two biggest gaps). All five extras (most to build and learn). Only files back (replies stay plain text). None for now (comparisons stay hard to read).
 - Consequences: A reply can carry text from web pages, so formatting must not allow raw HTML or load pictures from other sites. Not decided: which formatting beyond tables and bold, and which library does it. Left out for now, from the same card: rename, download or delete a chat and see its usage; web on or off for one chat; how hard the model thinks.
 - Revisit when: Replies need something formatting can't show.
-- Check: none yet; to be covered when it is built.
+- Check: ui/tests/reply.spec.ts
 
 ### D172 A schedule wakes a chat that already exists
 - Date: 2027-01-01
@@ -2256,6 +2256,28 @@ Ask level: Strict
 - Consequences: The server knows nothing of the theme.
 - Revisit when: Setting each device by itself is a chore.
 - Check: the theme's tests and the Settings browser tests.
+
+### D211 Replies are formatted with Streamdown
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: D171 left the library open. Replies showed as plain text, so their Markdown marks were visible.
+- Decision: The page formats replies with Streamdown 2.8.4, Apache-2.0 licensed, through its `streamdown/core` entry, which shows raw HTML as text.
+- Options considered: react-markdown (ignores raw HTML by default; 51 KB compressed, about 80 small packages, no release since March 2025). markdown-to-jsx (34 KB, one package; raw HTML is on unless switched off). Streamdown (tidies half-written text; 200 KB and its own styling).
+- Consequences: `streamdown/core` adds about 150 KB compressed, less than the 200 KB on the card. Its own look and its copy and download buttons are replaced by JamJar's styles. Only the Reply part uses it, so swapping it means rewriting one file.
+- Revisit when: The page opens too slowly, or its updates break the styles.
+- Check: ui/src/parts/Reply.test.ts
+
+### D212 What a formatted reply shows
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D171 settled tables and bold only.
+- Decision: Headings, bold, lists, tick lists, links, quotes, code and tables are formatted, also while a reply is written. Single line breaks are kept. Wide tables and code scroll in their own box. Italics show as semi-bold. Links open in a new tab, pictures become links, raw HTML shows as text. The owner's messages stay as typed. In the instructions of D83 and D146, "answer in plain text without calling a tool." becomes "answer without calling a tool. Your answers are shown with Markdown formatting."
+- Options considered: Approve as listed. Change some.
+- Consequences: Replaces "Replies show as plain text with line breaks" in the record on the chat page's details. Maths and coloured code stay plain.
+- Revisit when: Replies need maths, coloured code or pictures.
+- Check: ui/src/parts/Reply.test.ts and ui/tests/reply.spec.ts
 
 ## Proposed
 
