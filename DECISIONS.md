@@ -1379,6 +1379,17 @@ Ask level: Strict
 - Revisit when: The browser's memory or updates cost more than the extra pages are worth.
 - Check: none yet; the stack check of milestone 2.
 
+### D129 No classifier model means no web access
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A separate model named in the settings file checks every call outside the sandbox (D9, D27). A fresh install has none named yet.
+- Decision: Until a classifier model is named, web access stays off and the page says what is missing.
+- Options considered: Keep web access off (nothing goes out unchecked; one more setup step). Ask the owner about each call (works straight away; jobs stop at every search and page).
+- Consequences: No call ever leaves without a check. A job that needs the web cannot finish until the model is named.
+- Revisit when: People setting JamJar up miss the step often.
+- Check: none yet; the core's tests in milestone 2.
+
 ## Proposed
 
 ## Delegations
