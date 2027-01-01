@@ -675,6 +675,666 @@ Ask level: Strict
 - Revisit when: Passkeys are added with the page (D60).
 - Check: none yet; the sign-in tests will cover it.
 
+### D63 How the password and sessions are stored
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in's exact sizes, names and its one new library were approved as a list so none is implied. Until passkeys arrive the password is used alone.
+- Decision: The password is at least 15 and at most 256 characters, with no rules about character types. It is stored in the standard Argon2id text form, with a 16-byte random salt and a 32-byte result, in a one-row table owner (password_hash, password_set_at). Argon2id comes from golang.org/x/crypto (BSD-3-Clause). A session number is 32 random bytes; its cookie, jamjar_session, is hidden from scripts, sent only from JamJar's own pages, and HTTPS-only when the public address is https. The database keeps only a SHA-256 of the number, in a table sessions (id_hash, created_at, last_used_at, expires_at, user_agent). The public address is JAMJAR_PUBLIC_URL in the settings file; Compose passes it in and falls back to http://localhost:8080. The SQL file is 002_sign_in.sql.
+- Options considered: Approve as listed (each value follows NIST or OWASP guidance read on 2027-01-01, or is a plain name). Change some first.
+- Consequences: A copied database holds nothing that signs anyone in directly. Renaming a table or the cookie later needs a new SQL file or a forced sign-out.
+- Revisit when: Passkeys arrive (D60), when the 15 character minimum could drop to NIST's 8 for a password used with a second factor.
+- Check: the sign-in tests in internal/auth, internal/store and internal/server
+
+### D64 A job has one of six named statuses
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A job is a conversation with a status (D26). The status drives the queue (D51), the stall for the owner's approval (D31) and every list in the page.
+- Decision: A job's status is one of queued, running, waiting (for the owner), done, failed or stopped. A job moves from queued to running, may pause as waiting, and ends as done, failed or stopped; adding a message to an ended job queues it again.
+- Options considered: Six named statuses (every list says exactly why a job is not moving; six cases to handle everywhere; adding one later is easy, merging needs a rewrite of stored jobs). Three broad statuses with a free-text reason (fewer cases; queued or running, and done or failed, told apart only by text).
+- Consequences: The queue, the stall and failures each have their own name in the data and the page. Every place that switches on status handles six cases.
+- Revisit when: A real job state turns up that none of the six describes.
+- Check: none yet; the jobs tests will cover it.
+
+### D65 A job's conversation is stored as one row per message
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Every message, tool call and result in a job must be kept so the agent can continue and the page can show it. This is the core table beside jobs. Jammy keeps one row per message.
+- Decision: Each message in a job is one row holding who spoke, the plain text, and the full content as JSON.
+- Options considered: One row per message, as Jammy (matches what a model expects, resuming is one query; searching inside tool calls means reading JSON). Separate tables per kind (tool activity queried directly; three tables to keep in step). A log of events (replay from any point; most code, every reader rebuilds the conversation). Any change once jobs exist needs a migration script.
+- Consequences: Reading a job back in order is one query. Tool calls and results live inside the JSON, not in columns of their own.
+- Revisit when: Tool activity needs to be searched or counted across jobs.
+- Check: none yet; the jobs tests will cover it.
+
+### D66 Jobs are numbered by counting
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A job's id appears in its web address and will name its sandbox user and folder (D2). Everything sits behind sign-in, so an id need not be secret. Jammy uses 16 random hexadecimal characters.
+- Decision: A job's id is a counting number: 1, 2, 3 and so on.
+- Options considered: Counting numbers (readable in addresses, logs and folder names; ids would clash if two databases were merged). Random ids, as Jammy (cannot be guessed or clash; unreadable, no order). Time-ordered ids, UUID version 7 (never clash, sort by time; too long for a Linux user name). Changing the form later rewrites every stored job and message and renames sandbox folders.
+- Consequences: A job's sandbox user can be named after its number. Ids show how many jobs exist and cannot be merged across installs.
+- Revisit when: Jobs ever need to move between installs.
+- Check: none yet; the jobs tests will cover it.
+
+### D67 Job tables, addresses and answers
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D64 to D66 fix the shape of jobs. The exact tables, addresses and error codes were approved as a list so none is implied. Nothing runs a job yet, and there is no delete address.
+- Decision: 003_jobs.sql makes jobs (id, title, status, created_at, updated_at) and messages (id, job_id, role, content_text, content_json, created_at); deleting a job deletes its messages. A role is owner, agent or tool. A title is the first line of the first message, cut at 80 characters. POST /api/jobs starts a queued job and answers 201. GET /api/jobs lists newest first, 50 at a time, with before=id. GET /api/jobs/{id} gives a job with its messages. POST /api/jobs/{id}/messages adds the owner's message; a waiting, done, failed or stopped job becomes queued, a queued or running one keeps its status. POST /api/jobs/{id}/stop sets a queued, running or waiting job to stopped. A job is sent as id, title, status, created_at, updated_at; a message as id, role, text, created_at; times are UTC in RFC 3339 form. New error codes: job_not_found (404), job_already_ended (409), and invalid_request (400) for an empty message.
+- Options considered: Approve as listed (follows D57, D62 and D64 to D66). Change some first.
+- Consequences: The page and the agent loop are written against these tables and addresses. Renaming one later means a new SQL file or a page change.
+- Revisit when: The agent loop is built, or keeping and deleting jobs is decided.
+- Check: the jobs tests in internal/store and internal/server
+
+### D68 Small details inside the sign-in code
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: No detail is to be implied. Nine details in the sign-in pull request had not been on a card and were approved as a list.
+- Decision: Setting the password or signing in answers 200 with password_set and signed_in; signing out answers 204 even when nobody was signed in. JSON fields are password, current_password, new_password, password_set, signed_in, retry_after_seconds. An unknown address under /api answers not_found (404) when signed in. Signing in before a password is set answers invalid_request (400). Changing the password needs a session and the current password; a wrong one counts toward the shared counter and a correct one does not reset it. Beyond Go's built-in check, a state-changing request is refused when its Origin is not the public address. Passwords are checked one at a time. A session's last-used time is written at most once a minute, expired records are deleted at each sign-in, and the stored browser name is cut at 256 characters. The core refuses to start when JAMJAR_PUBLIC_URL is missing or malformed.
+- Options considered: Approve as listed (each is the stricter or plainer reading of D55 to D63). Change some first.
+- Consequences: A hostile page that points its own domain name at the server cannot claim a fresh install. Later addresses copy these answer forms.
+- Revisit when: The page needs a different answer form, or passkeys change sign-in (D60).
+- Check: the sign-in tests in internal/server
+
+### D69 Small details inside the jobs code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: No detail is to be implied. Seven details in the jobs pull request had not been on a card and were approved as a list.
+- Decision: Answers are wrapped by name: job for a started (201) or stopped (200) job, job with messages when reading one, job with message for an added message (201), and jobs for the list. A message is stored exactly as sent; spaces around it are ignored only for the title and for judging emptiness. An owner message's content_json is an object with one field, text; agent and tool forms come with the agent loop. A job id that is not a positive number answers job_not_found, and a before value that is not a job id answers invalid_request. The database refuses an unknown status or role, and messages are indexed by job. Times are stored to the whole second. The database code can set a job's status directly, for the agent loop.
+- Options considered: Approve as listed (the plainest reading of D64 to D67). Change some first.
+- Consequences: Later addresses copy the named-wrapper answer form. Sub-second ordering of messages relies on their ids, not their times.
+- Revisit when: The agent loop defines the content of agent and tool messages.
+- Check: the jobs tests in internal/store and internal/server
+
+### D71 Jobs run on one default model, set in the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Each job needs a model to run on. The classifier's model is named in the settings file (D27), while ordinary settings live in the database and are changed in the page (D47).
+- Decision: One default model is stored in the database and changed from the page with no restart. Every new job uses it, and each job records the model it ran with.
+- Options considered: One default set in the page (follows D47, nothing to type per job; two jobs cannot differ until a per-job choice is added). Default plus a choice per job (cheap and strong models side by side; one more field on the start address and screen). In the settings file (beside the classifier's model; a restart interrupts running jobs). A per-job choice later adds one field.
+- Consequences: The settings table and its address are built with model access. Changing the default never interrupts running jobs.
+- Revisit when: The owner wants different models for different jobs.
+- Check: none yet; the model access tests will cover it.
+
+### D72 Model replies reach the agent loop as they are written
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The model access code either hands the agent loop each reply piece by piece as the model writes it, or only once complete. The owner chose a WebSocket so the page can show live updates (D7).
+- Decision: Model replies are streamed: the model access code passes each piece of a reply on as it arrives.
+- Options considered: As written (words appear live, a stop can cut a long reply short; partial replies to handle on the live channel and on errors; moderate to undo). Whole replies (simplest to build and test; a long reply shows nothing until finished; moderate to undo).
+- Consequences: The page can show a reply while it is being written. The interface to the agent loop and the live channel's messages are built around pieces, and a reply cut off mid-way must be handled.
+- Revisit when: Handling partial replies costs more than live progress is worth.
+- Check: none yet; the model access tests will cover it.
+
+### D73 Model access details
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: D70 to D72 fix the shape of model access. The exact version, names and addresses were approved as a list. Bifrost core 1.22.0 links 65 further libraries, including parts of the Amazon, Microsoft and Google cloud kits. Measured once built in: the core program grows from 11 MB to 55 MB, and starting Bifrost uses about 14 MB of memory.
+- Decision: Bifrost core is pinned at 1.22.0. Keys are the settings file lines ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY, passed in by Compose; a provider with no key is off and the core starts with none. A model is named provider/model. 004_settings.sql makes settings (key, value, updated_at) and adds a model column to jobs. GET and PUT /api/settings read and change settings; the only one is default_model, whose provider must have a key or the answer is provider_not_configured (400); the model's name is not checked until used. Starting a job records the default model and is refused with no_default_model (409) until one is set; a job is sent with a model field. Model calls use Bifrost's streamed chat call with its defaults: 300 seconds per call and no automatic retries. Tests run against a stand-in provider and need no key.
+- Options considered: Approve as listed (follows D70 to D72 and Jammy's key names, Bifrost's defaults untouched). Change some first.
+- Consequences: The trusted program grows by Bifrost's whole dependency tree. Retrying failed calls and checking a real provider are still to be decided.
+- Revisit when: The agent loop is built, or Bifrost's size or dependencies cause a problem (D8).
+- Check: the model access tests in internal/llm, internal/store and internal/server
+
+### D74 Keep Bifrost at its measured size
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: D8 says to revisit Bifrost if its size becomes a problem. Built into the real core it makes the program 55 MB, up from 11 MB, and starting it uses about 14 MB of memory; the 18 MB first given for D73 was wrong.
+- Decision: JamJar keeps Bifrost core at this size.
+- Options considered: Keep Bifrost (nothing redone, tool calls from all providers in one shape; 55 MB and 65 extra libraries in the program holding the keys; one module to undo). Own code for the three providers (core near 11 MB by estimate, no outside code near the keys; three formats to maintain; replaces D8 and rewrites the model client).
+- Consequences: The core image is about five times larger than without it. Only internal/llm imports Bifrost today, so leaving it later is one module.
+- Revisit when: The library tree causes a security problem, or the core's size or memory use starts to matter on a real server.
+- Check: none
+
+### D75 Small details inside the model access code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building model access to D73 settled eight small details that were not on a card; they were listed in pull request 7 and approved together.
+- Decision: Settings are sent as settings holding default_model, with empty text until one is set. A default_model that is empty or not in provider/model form answers invalid_request; an unknown provider answers provider_not_configured, like one with no key. The model name starts after the first slash and may contain slashes. The core refuses to start if handed a provider outside the three of D70. A provider's own error text is passed to the agent loop, which decides what the owner sees. A fatal report from Bifrost is logged as an error and cannot stop the core. Model calls go out directly and ignore proxy settings in the environment. The model client carries text only; tool calls and a system prompt come with the agent loop.
+- Options considered: Approve as listed (the code stays as built; each is easy to change until the page exists). Change some (code and tests changed before recording).
+- Consequences: Later settings join the same settings wrapper. A server that must reach providers through a proxy cannot do so yet.
+- Revisit when: The agent loop adds tool calls to the model client, or someone needs a proxy.
+- Check: The tests in internal/llm and internal/server.
+
+### D76 A reply with no tool call ends the run as done
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent loop asks the model, runs any tool it asks for, and asks again. D26 and D64 say the agent can set done but not how it says so.
+- Decision: A job's run ends when the model answers without asking for a tool, and the job's status becomes done.
+- Options considered: No tool call means done (simplest, fits milestone 1's single tool; a question to the owner also shows as done; one rule to undo, no data moves). A finish tool marks done (separates jobs that need the owner; a second tool, and a forgetful model leaves jobs waiting). An ask tool marks waiting (done without extra work; a second tool, and a plain-text question still shows as done).
+- Consequences: The loop needs no tool beyond running a command. The job list cannot tell a finished job from one that asked the owner something.
+- Revisit when: Questions get missed once the job list exists.
+- Check: The agent loop's tests.
+
+### D77 A failed model call is retried three times, then the job fails
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Providers sometimes answer with a rate limit, a server error or a dropped connection. The model client makes one attempt (D73), so the agent loop needs a rule.
+- Decision: The agent loop retries a failed model call three times, waiting 2, then 8, then 30 seconds, and then fails the job. Errors a retry cannot fix, such as a wrong key or an unknown model name, fail the job at once. The reason is kept with the job.
+- Options considered: Retry three times (rides out brief trouble; a retried call may be billed again; one place to undo). Fail at once (simplest, never pays twice; one rate limit ends a long job). Keep retrying until stopped (no job lost to an outage; a job can hold a running slot for hours).
+- Consequences: A job loses under a minute before failing. A retry asks for the whole reply again, so pieces of a half-streamed reply are dropped.
+- Revisit when: Long unattended jobs fail on outages longer than a minute.
+- Check: The agent loop's tests.
+
+### D78 A run pauses after 50 model calls
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Each step of the agent loop is one paid model call, and a confused model can loop on the same command. Nothing capped a run, and up to three jobs run at once (D51).
+- Decision: A run, which is everything a job does between one owner message and the next time it stops, pauses after 50 model calls. The job becomes waiting with a note saying why, and the owner's reply starts a fresh run with a fresh count. The number becomes a setting in the page when the settings screen is built.
+- Options considered: Pause after 50 calls (caps a runaway job, easy to understand; a rough cap on money, and a big job needs a nudge). Pause at a token budget (closer to money; a sensible figure differs by model). No limit (nothing to tune; a looping model spends until stopped).
+- Consequences: One unattended run costs at most 50 calls. Long jobs stop for the owner partway.
+- Revisit when: Real jobs regularly need more than 50 calls, or call prices vary so much that a token budget fits better.
+- Check: The agent loop's tests.
+
+### D79 Running jobs are queued again when the core restarts
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent loop lives inside the core (D3), so an update, a reboot or a crash stops every running job mid-step. Every finished message is already stored (D65).
+- Decision: At start-up the core queues again every job it finds running, and each carries on from its last stored message. A command that was running when the core stopped is not run again: the loop stores a result saying it was interrupted and its outcome is unknown, and the model decides what to do.
+- Options considered: Queue them again (jobs carry on after an update; a job that itself crashes the core starts again after every restart; one start-up rule to undo). Mark them failed (a restart never restarts spending; every update leaves jobs to nudge by hand).
+- Consequences: Updating JamJar does not wait for jobs. A restart can resume model spending with nobody watching.
+- Revisit when: A job is seen crashing the core repeatedly, or unattended spending after restarts becomes a worry.
+- Check: The agent loop's tests.
+
+### D80 Token counts are two columns on each agent row
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Every model reply ends with how many tokens went in and came out, which is what the owner is billed on. Counts that are not stored when a reply is stored cannot be recovered.
+- Decision: Each agent message row carries two number columns, the tokens that went in and the tokens that came out for that reply.
+- Options considered: Two columns on each agent row (a job's total is one plain query, per-reply detail stays; a migration to undo). Inside the row's JSON (no table change, room for extra counts; totals dig into JSON). Running totals on the job (cheapest to show; per-reply detail lost). Not stored yet (nothing built early; earlier jobs never have counts).
+- Consequences: A later spending screen has counts from the first job. Counts are tokens, not money; a price needs each model's rates.
+- Revisit when: Cached or thinking tokens need tracking separately, or a spending screen is designed.
+- Check: The agent loop's tests.
+
+### D81 How the agent loop behaves
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: D76 to D79 settle the loop's big rules. Ten smaller behaviours were listed on one card and approved together before the loop's tests were written.
+- Decision: Up to three jobs run at once, oldest queued first, with three fixed in code until the settings screen exists. Before each model call the loop reads the job's messages afresh. Stopping a job cancels its model call or command at once. The model is sent every stored message; nothing is trimmed, and a job too long for its model fails with the provider's reason. A reply may be up to 8,192 tokens, and one cut off there fails the job and says so. Streamed pieces are joined and stored as one row. Several tools in one reply run one after another. A tool result over 32,000 characters is cut in the middle with a line saying how much was left out. An unknown tool or bad arguments send an error back to the model. Until the sandbox link is built, the loop runs with no tools.
+- Options considered: Approve as listed (the simplest behaviour fitting D76 to D79; each is one place to change). Change some (list revised before building).
+- Consequences: A job can be steered between steps. Long conversations fail until trimming is designed.
+- Revisit when: Jobs outgrow a model's window, or replies are cut off at 8,192 tokens in real use.
+- Check: The agent loop's tests.
+
+### D82 The agent loop's names and stored details
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D77 keeps a failed job's reason with the job, D78 pauses a job with a note saying why, D79 stores a result for an interrupted command and D80 adds token columns. Their names and fixed texts were approved together on one card.
+- Decision: 005_agent_loop.sql adds input_tokens and output_tokens to messages, empty except on agent rows, and status_note to jobs. status_note holds why a job failed or paused and is empty otherwise; job answers gain status_note and agent messages gain input_tokens and output_tokens. The pause note reads "Paused after 50 model calls. Reply to continue." A failed job's note is the provider's own reason, or a plain sentence from JamJar when the fault is ours. An interrupted command's result reads "This command was interrupted by a restart. It may or may not have finished." A job uses the model recorded on it for every call. The loop's code lives in internal/agent. An unexpected fault in one job's loop fails that job with a note and stops nothing else.
+- Options considered: Approve as listed (follows the naming of D67 and D73; the columns need a migration to undo, the rest changes easily). Change some (list revised before building).
+- Consequences: Reasons and pauses stay out of the conversation, so the model never reads them as the owner's words. The page reads one field to explain a status.
+- Revisit when: A status needs more than one line of explanation, or notes need translating.
+- Check: The agent loop's tests.
+
+### D83 The standing instructions every job starts with
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Every model call in a job begins with a fixed text telling the model what it is and how to work. It shapes how every job behaves, so the owner approved the exact words.
+- Decision: The agent loop starts every model call with this text, kept in the code: "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, or you need something from the owner, answer in plain text without calling a tool. Say plainly what you did and anything you could not do."
+- Options considered: Approve these words (short, cheap on every call; changed by a small pull request). Owner rewords it (the owner's exact words). Claude picks (text adjusted as tools arrive).
+- Consequences: The text names no tools, so it stays true as tools are added; each tool carries its own description. Its last two sentences carry D76.
+- Revisit when: A real job shows a gap the text should cover, or D76 changes.
+- Check: The agent loop's tests.
+
+### D85 Small details inside the agent loop code
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the agent loop to D76 to D84 settled small details that were not on a card; they were listed in pull request 8 and approved together. With several jobs writing at once the database had refused writes as locked.
+- Decision: Database writers wait up to five seconds for each other before failing. An agent row's JSON always has tool_calls, empty when there are none. Arguments that are not a JSON object are stored as an empty object and the model is told so; an unknown tool answers "There is no tool named X." A reply cut off at the length limit is not stored. A tool that cannot run at all fails the job with "The tool X could not run: reason", and a fault's note reads "JamJar hit an unexpected fault while running this job." A tool call left unfinished by a stop or failure gets no stored result, and the model is told "This tool call did not finish. It may or may not have run." A message added while the last reply is being written keeps the job going and resets the count of 50; retries do not count toward it. A reply or a stop clears the job's note. If the loop cannot read the queue, the core stops with an error. Job answers give each message's text only until the job screen is built.
+- Options considered: Approve as listed (the plainest behaviour fitting D76 to D84; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: Parallel jobs cannot lose a write to a locked database. The page cannot yet show tool calls from the job answers.
+- Revisit when: The job screen is designed, or writers are seen waiting the full five seconds.
+- Check: The tests in internal/agent and internal/store.
+
+### D86 The core and the sandbox helper talk in HTTP with JSON lines
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D15, D22 and D23 fix the private network, that the core connects to the helper, and the shared key, but not the message format. The agent's command tool needs the link.
+- Decision: The core sends the helper plain HTTP requests carrying the shared key, and the helper streams a command's output back as lines of JSON, ending with the exit code. Closing the request stops the command. The link is unencrypted on the private network.
+- Options considered: HTTP with JSON lines (Go's built-in tools on both sides, nothing new to depend on; output flows one way; both ends ours to rewrite). gRPC (typed contract, two-way streams; a large library and generated code in both programs). WebSocket (two-way from the start; a library in the helper beside untrusted jobs, every message still ours to design).
+- Consequences: The helper carries no third-party code. Typing into a running command later needs a second format beside this one.
+- Revisit when: Interactive commands or a terminal are wanted, or the link must cross machines.
+- Check: The link's tests.
+
+### D87 The setup command is a shell script in the repository
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D49 says one setup command writes the settings file with fresh random keys and left its form open. The sandbox link needs the first such key.
+- Decision: Setup is a shell script, run as ./scripts/setup.sh, that writes the .env settings file with the public address and random keys and leaves the provider key lines for the owner. Running it again does not replace keys that already exist.
+- Options considered: A shell script (one short readable file, works before anything is built; needs a Unix shell, so WSL or Git Bash on Windows; one file to undo). A command of the core program (runs wherever Docker does, keys from tested Go code; the image must be built first, and the owner redirects output into .env, which old PowerShell garbles).
+- Consequences: Install on Linux or macOS needs nothing but Docker and a shell. A Windows host without WSL cannot run setup.
+- Revisit when: Someone hosts JamJar on Windows without WSL, or setup needs to do more than write a file.
+- Check: The stack check runs the script before starting Compose.
+
+### D88 The sandbox container's limits and rights
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D50 locks every container down and left the sandbox's limit numbers and the helper's rights to be agreed. Jammy's sandbox allows 4 GB, 2 processors and 512 processes and keeps seven rights.
+- Decision: The sandbox has 2 GB of memory, 2 processors and at most 512 processes, shared by all jobs. All special rights are dropped except SETUID, SETGID, CHOWN and KILL, with no gaining rights later. Its file system is read-only; jobs write only in their own folder and in a shared memory-only /tmp of 256 MB. Job folders live on the Docker volume jamjar_jobs. One private network, jamjar_sandbox, with no route out, holds only the core and the sandbox. The image is Ubuntu 26.04 pinned by digest (sha256:a8417def3fc3…, confirmed against the registry on this date) with only the helper added. It restarts unless stopped by hand.
+- Options considered: Approve as listed (the tightest set that still runs a command as a job's user; each line loosens with one edit). Change some (list revised before building).
+- Consequences: The helper cannot read or change a job's files itself, only run commands as the job's user. Job folders survive restarts and updates.
+- Revisit when: A real job needs more memory or processes, or the helper needs file access for a file tool.
+- Check: The stack check confirms the lock-down settings on the running container.
+
+### D89 The link's names, key handling and network layout
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D86 chose HTTP with JSON lines for the link. D22 requires that the core listens for nothing on the sandbox's network, and D23 that every command carries the shared key.
+- Decision: The helper program is jamjar-sandboxd, in the service jamjar-sandbox, listening on port 8081 of the private network only. The key is JAMJAR_SANDBOX_KEY in the settings file, 64 random hex characters written by setup; the core sends it as a bearer header, the helper compares it in constant time and answers 401 without it, and both programs refuse to start without a key of that length. The one address is POST /commands with the job's id and the command, answered by lines of JSON: pieces of output, then a closing line with the exit code or a timed-out mark. The helper trusts the job id once the key matches. docker-compose.yml fixes 172.28.0.0/24 for the core's front side and 172.29.0.0/24 for the private sandbox network, and the core listens only on its front address. The stack check tries the internet and the core's port from inside the sandbox, and both must fail. If the helper cannot be reached, the job fails with a plain note.
+- Options considered: Approve as listed (follows D15, D22 and D23; names match those in use). Change some (list revised before building).
+- Consequences: A probe from the sandbox finds no core port. A server that already uses either network range must change two lines before Compose will start.
+- Revisit when: The fixed ranges clash on a real server, or the helper gains a second address.
+- Check: The stack check, and the link's tests.
+
+### D90 How a command runs in the sandbox
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent's one tool in milestone 1 runs a command in the sandbox as the job's own user (D2). Its name, limits and result form were approved together on one card.
+- Decision: The tool is run_command with one argument, command, described to the model as "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code." The command runs under bash in /jobs/ followed by the job's id, as a fresh shell each time. A job's user is the number 100000 plus the job's id and has no name; its folder is closed to other jobs. A command may run for 120 seconds, then it is stopped and the result says it timed out. When a command ends, everything it started is stopped. Normal and error output come back together, and the helper stops reading at 1 MB and says so. The result is the output, then "exit code N" on its own line when N is not zero, which also marks it failed; empty output reads "(no output)".
+- Options considered: Approve as listed (the simplest rules that keep jobs apart and commands bounded; every number is one edit). Change some (list revised before building).
+- Consequences: Jobs cannot leave anything running between commands. A few programs that look up the user's name complain, because job users are nameless.
+- Revisit when: A job needs a command longer than 120 seconds or a background process, or milestone 5 chooses sandbox software.
+- Check: The helper's tests.
+
+### D91 JamJar requires Docker 28 or newer
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The sandbox may talk only to the core (D9, D15). Docker's usual private network gives the server an address on it, so a container can reach services listening on the server itself. Docker 28 added the gateway mode "isolated", which leaves that address out (Docker's port publishing page and the v28.0.0 release notes, read on this date).
+- Decision: The sandbox's network uses the isolated gateway mode, and JamJar requires Docker Engine 28 or newer.
+- Options considered: Require Docker 28 (the sandbox reaches nothing on the server; hosts with older Docker update first; one setting to undo). Accept any recent Docker (installs in more places; jobs can try the server's own services).
+- Consequences: Compose refuses to start on older Docker, so the gap cannot be left open by accident. Every later private network copies this setting.
+- Revisit when: A host that matters cannot run Docker 28.
+- Check: The stack check tries the server's address from inside the sandbox, and it must fail.
+
+### D92 The end-to-end check talks to a real provider
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Milestone 1 ends with a GitHub check that starts a job, has the agent run a sandbox command and reads the output. Something has to play the model. The recommendation was a stand-in program.
+- Decision: The end-to-end check uses a real model provider, with its key stored as a GitHub secret.
+- Options considered: A stand-in model (free, no key, same answer every time; never proves a real provider works; adds a setting that redirects the OpenAI key). A real provider with a key (proves the real thing on every run; costs a little each time, can fail when the provider does).
+- Consequences: No setting to redirect provider calls is added. Pull requests from outsiders cannot use the secret once the project is public, and a red check may be the provider's fault.
+- Revisit when: The project goes public, or the check fails often for reasons that are not JamJar's.
+- Check: none
+
+### D93 The live channel carries saved rows plus live text
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D7 fixes a WebSocket for live updates but not what travels over it. The hard part is a connection that drops mid-reply, such as a phone going to sleep.
+- Decision: Each open page holds one WebSocket at /api/live that carries every job. It sends jobs and messages in the same JSON as the job addresses, plus the text of a reply while it is being written. The core keeps the unfinished text in memory and sends it in one piece on a reconnect, and the page reads the job again after a drop. The channel needs a session, checks the page's address as sign-in does, closes when the session ends, and only sends.
+- Options considered: Saved rows plus live text (one shape for the page, nothing extra stored; pieces seen only on screen are not replayed; easy to change until outsiders use it). Numbered events, stored (nothing missed; many small writes and a second history to keep or migrate). Only a nudge (smallest; replies appear whole, against D72).
+- Consequences: The sandbox link must pass command output on as it arrives. A restart of the core loses unfinished text, and D79 runs that job again.
+- Revisit when: Someone needs to replay exactly how a job unfolded.
+- Check: none yet; the live channel's tests will cover it.
+
+### D94 The end-to-end check runs on OpenCode Go with DeepSeek V4.1 Flash
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: D92 chose a real provider for the end-to-end check but not which one. The owner already pays for OpenCode Go and has far more usage there than the check needs.
+- Decision: The check talks to OpenCode Go and its model DeepSeek V4.1 Flash, the 1214 release. The owner stores the key as a GitHub secret. The check runs inside the container check, so only when the core, sandbox or container files change, and it fails and says why when the secret is missing.
+- Options considered: OpenCode Go with DeepSeek V4.1 Flash (no new bill; a fourth provider to support). Anthropic Claude Haiku 5.5 or OpenAI GPT-6 Luna (each $0.10 in and $0.50 out per million tokens; needs a key with credit). Google Gemini 3.5 Flash-Lite (free within limits; Google may use what is sent).
+- Consequences: JamJar must support OpenCode Go, which D70 left out. DeepSeek thinks by default and refuses a later call that leaves its thinking out, which D84 does not store.
+- Revisit when: The subscription ends, or OpenCode retires the model.
+- Check: none yet; the end-to-end check itself.
+
+### D95 OpenCode Go joins Anthropic, OpenAI and Gemini as a model provider
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D94 runs the end-to-end check on OpenCode Go, which D70 left out. OpenCode asks clients for a steady session name per conversation and for their own name; Bifrost 1.22.0 supports the first and has an older address built in.
+- Decision: JamJar supports Anthropic, OpenAI, Gemini and OpenCode Go for any job. OpenCode Go is named opencode-go, its key is the settings file line OPENCODE_API_KEY, and it is called at https://opencode.ai/inference/go/openai. Every call a job makes carries jamjar-job- and the job's number in x-opencode-session, and names the client jamjar. The GitHub secret is also OPENCODE_API_KEY.
+- Options considered: Approve as listed (uses the subscription the owner has, and Jammy's names; OpenCode says Go is for coding agents and watches for unusual traffic). Change some first.
+- Consequences: Replaces D70. The owner also asked that JamJar support what Bifrost supports, within reason; which providers that covers is asked separately.
+- Revisit when: OpenCode refuses JamJar's traffic, or its address changes.
+- Check: none yet; the model access tests and the end-to-end check will cover it.
+
+### D96 JamJar supports every Bifrost provider that needs only a key or an address
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The owner asked that JamJar support whatever Bifrost can, within reason. Bifrost core 1.22.0 lists 41 providers; five cannot hold a text chat, and the rest differ in how much setup each needs.
+- Decision: JamJar supports the providers that hold a text chat and need only a key, and the ones that run on the owner's own machines and need only an address, such as Ollama, vLLM and SGLang. Each is turned on by one line in the settings file.
+- Options considered: A key or an address (about 27 providers, jobs can run with no provider bill; the core may call addresses on the home network the owner typed). A key only (about 24 hosted providers, no new kind of setting). Everything with text chat (adds Azure, Amazon Bedrock and Google Vertex; each needs its own group of settings and none can be tried).
+- Consequences: Widens D95. Only OpenCode Go is tried for real by the checks; the others rest on Bifrost and on tests against a stand-in server, and some of their models cannot use tools. The exact list and setting names are approved separately.
+- Revisit when: The owner uses a cloud provider that needs more than a key, or a listed provider proves broken.
+- Check: none yet; the model access tests will cover the list.
+
+### D97 Build the page to WCAG 2.2 level AA plus two extras
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The owner asked for a web page that follows real design guidelines. WCAG is the W3C's accessibility standard; version 2.2 is current and version 3 is still a draft (W3C, read 2027-01-01). The level chosen sets contrast, sizes and keyboard rules for every component.
+- Decision: The page meets WCAG 2.2 level AA. It also has a keyboard focus ring at least 2 CSS pixels thick with 3 to 1 contrast, and touch targets of at least 44 by 44 CSS pixels on phone widths.
+- Options considered: AA plus two extras (the usual target plus two cheap protections from level AAA; every colour pair must pass a measured check; easy to loosen). AA exactly (least to check; tightening later revisits every component). AAA wherever possible (most readable; text contrast of 7 to 1 forces the chosen colours darker).
+- Consequences: Text contrast is at least 4.5 to 1 and interface parts 3 to 1 in every theme, everything works from the keyboard, and the page reflows at 320 pixels wide. Colours and components are checked against these before they merge.
+- Revisit when: WCAG 3 becomes a W3C recommendation, or someone with low vision uses JamJar daily.
+- Check: none yet; an automated accessibility check is to be chosen with the page's test tools.
+
+### D98 Design the page for phone through desktop
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The owner notices a waiting job and answers it away from the desk. Level AA already requires that nothing breaks at 320 pixels wide, so the choice was whether phone layouts are designed and checked as carefully as computer ones.
+- Decision: The page is one responsive page, and every screen is designed and checked at phone width as well as on a computer.
+- Options considered: Phone through desktop (jobs can be checked and answered well from a phone; more design and testing per screen; dropping it later is easy). Computer first, phone usable (less to design and check; proper phone layouts later mean revisiting every screen).
+- Consequences: Each screen has a phone layout in the design system and in the checks. Touch targets follow the 44 pixel rule above.
+- Revisit when: Phone use turns out to be rare enough that the extra checking is not worth it.
+- Check: none yet.
+
+### D99 Light and dark themes that follow the device
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The look the owner chose was drawn in light and dark. Which themes are kept decides how many colour pairs the design system defines and checks.
+- Decision: The page has a light and a dark theme. It follows the device's setting by default, and a switch in settings overrides it.
+- Options considered: Light and dark, follows the device (comfortable day and night without asking; every component designed and checked in both; dropping one later is easy). Light only (half the colour work; bright at night). Dark only (half the colour work; harder to read in bright light).
+- Consequences: Every colour is a named role with a light and a dark value, and both are contrast-checked. Where the override is kept is still to be decided.
+- Revisit when: Checking both themes slows work more than the second theme is worth.
+- Check: none yet; the contrast check on the colour file is to cover both themes.
+
+### D100 Write the page's styles with Tailwind 4
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The design system's colours, sizes and spacing live in code as named values, called tokens. How styles are written decides how tokens are enforced, and the page's build tool depends on it. Jammy uses Tailwind.
+- Decision: The page's styles are written with Tailwind 4 (tailwindcss 4.3.5, MIT, read from the npm registry 2027-01-01). The design system's tokens are its theme, and Tailwind's built-in colours and sizes are switched off so that only the tokens exist as classes.
+- Options considered: Plain CSS files with tokens as variables (no dependency; nothing stops a hand-typed value without an added check). Tailwind 4 (its scale is the easy path so tokens are mostly enforced, familiar from Jammy; a build dependency and long class lists in every part). Typed styles with vanilla-extract (a misspelt token fails the build; a dependency plus a build add-on, least common). Changing method once screens exist means rewriting every component's styles.
+- Consequences: Styles compile to ordinary style files at build time, so nothing needs inline styles to run. Tailwind joins the build, and a hand-typed value in square brackets is still possible unless a lint rule forbids it.
+- Revisit when: Tailwind's class lists make components hard to read, or a major version changes how themes are written.
+- Check: none yet; a lint rule against hand-typed values is to be chosen with the page's lint tools.
+
+### D101 The live channel's messages and timings
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D93 fixes what the live channel carries. Its exact messages and the numbers behind it were approved as a list.
+- Decision: Each message has a type. A job message holds the job as the job addresses give it. A message message holds job_id and the message as the job addresses give it. A live message holds job_id, text and source, which is reply or command; the first piece is marked start, which clears what was shown before. A saved message replaces its job's live text, and a model call tried again starts its text over. On connecting, a page gets the unfinished text so far of every running job; the page connects first and reads the job second. Every 30 seconds the core checks that the page is there and its session holds. A page 256 messages behind is cut off and connects again.
+- Options considered: Approve as listed (the fewest kinds of message that show replies and command output live). Change some first.
+- Consequences: A page can stay open up to 30 seconds after its session ends elsewhere. A slow page cannot hold up a job or fill the core's memory.
+- Revisit when: The page needs a kind of message this list lacks.
+- Check: The tests in internal/live, internal/server and internal/agent.
+
+### D102 Agent messages keep the model's thinking and send it back
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D65 stores one row per message with the full content as JSON. DeepSeek, the model of the end-to-end check (D94), thinks before it answers and refuses the next call of a job that uses tools unless that thinking is sent back. The earlier record, D84, left thinking out.
+- Decision: An agent row's JSON holds text, tool_calls and the model's thinking when it gave any, each call with an id, a name and its arguments as a nested object. A tool row's JSON holds tool_call_id, name, output and is_error. One model reply is one agent row even when it asks for several tools, and each result is its own tool row. The plain text column holds the reply text for an agent row and the output for a tool row. Stored thinking is sent back to the model on the job's later calls.
+- Options considered: Store it and send it back (jobs keep the model's full ability; each reply takes more space, and thinking counts toward the 8,192 tokens a reply may use). Turn thinking off (faster, nothing new stored; likely weaker on jobs with many steps, and a switch for one model family).
+- Consequences: Stored jobs grow by their thinking. Rows stay in JamJar's own shape, so replacing Bifrost or a provider leaves stored jobs untouched. Whether the page shows thinking is not decided here.
+- Revisit when: A provider needs a signature kept with its thinking, or stored thinking makes jobs too large.
+- Check: The model client's and agent loop's tests.
+
+### D103 The tools that build the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: D4 chose a React and TypeScript page, D12 builds it into the server program and D100 chose Tailwind 4. The exact tools and versions were approved as a list.
+- Decision: The page is its own package in the ui folder, installed with npm on Node 26. Vite 8.4.6 builds it, with React 19.3.1, TypeScript 7.1.2 and Tailwind's Vite plugin 4.3.5. The look's three typefaces come as Fontsource 6.0.1 packages and are packed into the build, so nothing loads from another site. Every version is fixed in a lock file and changes only by a deliberate edit. The image build gains a Node step, pinned by digest. The built page is packed into the core program, and the repository keeps a one-line placeholder page so the Go checks run without Node.
+- Options considered: Approve as listed (Tailwind builds through Vite, Jammy uses the same set, npm adds nothing to install). pnpm in place of npm (faster and stricter about dependencies; one more tool on every machine that builds JamJar; easy to swap later).
+- Consequences: Building the image needs Node; the Go checks do not. All are MIT licensed except TypeScript (Apache 2.0) and the typefaces (Open Font License).
+- Revisit when: One of these tools stops being maintained, or installs become slow enough to want pnpm.
+- Check: The image build and the page's own checks.
+
+### D104 Lint the page with oxlint and format it with Prettier
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The page needs a linter from its first file, to enforce the accessibility standard (D97) and the Tailwind tokens (D100). The usual ESLint setup was left out: typescript-eslint 8.79.0 supports TypeScript below 6.1 only, and D103 uses TypeScript 7.
+- Decision: oxlint checks the page's code, its accessibility rules and its Tailwind classes, and Prettier formats it. oxlint is 1.100.0 and Prettier 3.10.3. The Tailwind rules, including one that refuses hand-typed values in square brackets, come from eslint-plugin-better-tailwindcss 4.12.0, run through oxlint's plugin bridge.
+- Options considered: oxlint with Prettier (covers the accessibility and token rules today, one pre-release piece; easy to undo). oxlint with oxfmt (one family of tools, fastest; the formatter is also before its version 1). Biome for both (one tool; its rule against hand-typed Tailwind values is experimental and its accessibility rules are a partial rewrite).
+- Consequences: oxlint has 36 of the 39 jsx-a11y rules built in. Its makers call the plugin bridge alpha; if it breaks, the Tailwind rules stop until it is fixed. All three are MIT licensed.
+- Revisit when: oxfmt reaches version 1, the plugin bridge breaks, or ESLint supports TypeScript 7.
+- Check: The page's lint and format checks on every pull request (D45).
+
+### D105 The page switches screens and keeps its data with no libraries
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Every screen of the page is written to fit how it moves between screens and where its data lives. The page has about five screens, and the live channel (D93) already pushes every job change.
+- Decision: The page uses a small router of its own on the browser's history, plain fetch for the core's addresses, and one store that the first load fills and the live channel keeps current. Each screen has its own web address, the back button works, and moving between screens sets the page title and keyboard focus.
+- Options considered: No libraries (nothing extra to update, the smallest page, how Jammy works; more of our own code to test, moderate to undo). React Router 8.5.5 only (links and nested screens out of the box; a large library for five screens). React Router plus TanStack Query 5.109.0 (caching and retries ready made; two dependencies and two things keeping data fresh).
+- Consequences: Screens inside screens would be written by hand. Adopting a library later means rewriting screens and links.
+- Revisit when: Screens start nesting, or the store and router grow past what is comfortable to test.
+- Check: The page's own tests.
+
+### D106 Test the page with Vitest and a real browser
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The page's first code needs tests (test first). The accessibility standard (D97), phone widths (D98) and themes (D99) can only be checked in a real browser, and passkeys (D60) will need one too.
+- Decision: The page's logic is tested in Vitest 5.1.2 with no fake browser. Every screen is tested in real Chromium with Playwright 1.66.1, with axe-core 4.14.1 checking accessibility.
+- Options considered: Vitest plus a real browser (checks contrast, focus, phone widths, cookies and the live channel as a browser treats them; browser tests take seconds each and GitHub downloads Chromium; easy to undo). Add fake-browser component tests with Testing Library and jsdom (fastest feedback on one component; three more packages, and a fake browser has no layout or colour). Real browser only (one tool; slow for test-first on logic).
+- Consequences: Vitest is MIT, Playwright Apache 2.0, and axe-core Mozilla Public License 2.0, used only in checks and never shipped. How browser tests get a model that answers the same way each time is still to be approved.
+- Revisit when: Components grow complex enough to want tests of their own.
+- Check: The page's test jobs on every pull request (D45).
+
+### D107 Build dialogs, menus and selects on React Aria Components
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The page must meet WCAG 2.2 level AA on phones and computers. Dialogs, menus, selects and similar parts need focus handling, keyboard behaviour and screen reader roles that are easy to get wrong by hand, so an unstyled library supplies the behaviour and the design system supplies the look.
+- Decision: Complex parts are built on React Aria Components (react-aria-components 1.23.0, Apache-2.0, read from the npm registry 2027-01-01) and styled with the design system's Tailwind classes.
+- Options considered: React Aria Components (deepest screen reader and touch testing; about 71 KB; its own press and focus events). Radix (radix-ui 1.10.1, MIT; smallest at about 60 KB and most widely used; less thoroughly tested on touch and with screen readers). Base UI (@base-ui/react 1.10.0, MIT; newest; largest at about 96 KB). Sizes were measured for the same eleven parts, minified and compressed, React not counted. Changing library later means rewriting each complex part.
+- Consequences: Parts that can be pressed follow its press and focus events. It adds two small style elements at run time (in its press and scroll-lock code) and reads a nonce for them from a csp-nonce meta tag, so a content security policy for the page must supply that nonce or allow them.
+- Revisit when: A part the page needs is missing from it, or its size becomes a measured problem for page load.
+- Check: none yet.
+
+### D108 Use Phosphor icons in the bold weight
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Buttons and menus need a few icons such as settings, send and copy. The job lids are JamJar's own drawings and stay as they are. The card showed each set's icons in JamJar's colours; Phosphor was shown in its bold weight.
+- Decision: Icons beyond the lids come from Phosphor (@phosphor-icons/react 2.1.10, MIT, read from the npm registry 2027-01-01), in the bold weight only.
+- Options considered: Lucide (lucide-react 1.98.0, ISC; round line ends like the lids; one weight only). Phosphor (six weights including bold and filled; corners a little sharper; the rules must fix one weight). Draw our own (no dependency; every new screen waits on a drawing). Changing set later means swapping each icon by hand.
+- Consequences: Only the icons the page imports are packed into it. Using any other weight is against the design rules. The few glyphs hand-drawn in the first parts (tick, cross, alert) are replaced by Phosphor's.
+- Revisit when: An icon the page needs is missing, or the bold weight reads too heavy at the sizes used.
+- Check: none yet; a lint rule restricting icon imports to the bold weight is to be considered with the lint tools.
+
+### D109 A job takes the next jam colour in turn
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The chosen look gives every job one of five jam colours so that jobs can be told apart. Nothing said which job gets which, and a job must keep its colour for life. The colour carries no meaning; status is shown by the lid's shape and a word.
+- Decision: When a job is created it takes the next of the five jam colours in the fixed order raspberry, apricot, greengage, blackcurrant, blueberry, and that colour is saved with the job and never changes.
+- Options considered: Next colour in turn (jobs started one after another always differ; one small saved field). Worked out from the job's id (nothing to save; neighbouring jobs can match). The owner picks when starting (colours can carry the owner's meaning; one more choice on every new job, a picker and a saved field). Changing later is easy for new jobs; old jobs keep their colour.
+- Consequences: The job record gains one field holding the colour's name, and the page reads it with the job. With five colours a sixth open job repeats one.
+- Revisit when: The owner wants colours to mean something, or runs enough jobs at once that repeats confuse.
+- Check: none yet; a test that consecutive jobs get different colours belongs with the job code.
+
+### D110 The design rules live in DESIGN.md at the top of the repository
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The design rules (colour roles, type, spacing, voice, what each part is for) sat only in the design system page, which sessions writing page code do not read unless told to. The owner asked that the page is not thrown together.
+- Decision: The design rules live in DESIGN.md at the repository root, and CLAUDE.md gains one line pointing to it, so every session that writes page code reads it first.
+- Options considered: DESIGN.md at the top (read by every session the way DECISIONS.md is; the file and the design system page must be kept in step). A DESIGN.md inside the ui folder (found only by a session already looking there). Only the design system page (nothing added to the repository; not versioned with the code). Moving the file later is a small change.
+- Consequences: Changes to the rules go by pull request. The design system page stays the place to look at the parts; DESIGN.md is what code follows.
+- Revisit when: The file and the page drift apart often enough to mislead.
+- Check: none.
+
+### D111 How the core serves the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D12 packs the page into the core, and D105 gives each screen its own address. The addresses, caching and security headers were approved as a list, revised once D107 chose React Aria, which writes two small style blocks while the page runs.
+- Decision: The page answers GET at / and at every address outside /api, /assets and /healthz. Built files sit under /assets with a fingerprint in each name and may be kept for a year; the page itself is never kept; a missing file under /assets answers 404. Our own code writes nothing inline. Every answer carries the content rule default-src 'self'; style-src 'self' plus a pass-code; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'. The core puts a fresh random pass-code in the page on every load, and only style blocks carrying it are allowed. Every answer also carries X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, and Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy: same-origin. Files are sent uncompressed and JamJar sends no always-HTTPS header; both belong to the owner's proxy (D28).
+- Options considered: Approve as listed (the plainest way to serve a one-page app, with the tightest content rule the page and React Aria run under). Allow every inline style block (simpler; an injected one would pass too).
+- Consequences: The page is made afresh for each load, so it cannot be a plain stored file. A library that writes inline scripts or styles without the pass-code will not work.
+- Revisit when: The real-browser tests show the rule breaks the page, or a needed library cannot run under it.
+- Check: The server's tests and the page's real-browser tests.
+
+### D112 Small details inside the live channel code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the live channel to D93 and D101 settled small details that were not on a card; they were listed in pull request 10 and approved together.
+- Decision: A channel whose session ended closes with code 1008 and the reason not_signed_in; one cut off for falling behind, or because the core is stopping, closes with 1013 and connect_again. A page that sends anything is closed with 1008, and a check that cannot read the session closes the channel with 1011. Before connecting, refusals answer like other addresses: 401 not_signed_in and 403 cross_site_request. start appears only on the first piece, and a live message is never empty. An agent's reply or a command's result clears the job's live text; the owner's message does not. Each job message is read fresh from the database, and if that read fails every page is cut off so it reads again. A new job is announced before its first message, and a reply before the job's new status. A page that takes more than 10 seconds to accept a message is closed.
+- Options considered: Approve as listed (the plainest behaviour fitting D93 and D101; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: The job screen is written against these codes and this order.
+- Revisit when: The job screen needs a different order or another reason to reconnect.
+- Check: The tests in internal/live and internal/server.
+
+### D113 Small details inside the sandbox code
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Building the sandbox, the link and the setup command to D86 to D92 settled small details that were not on a card; they were listed in pull request 9 and approved together.
+- Decision: The core listens on the address in JAMJAR_LISTEN_ADDRESS and refuses one that covers every network. One job may run 150 processes at once, of the sandbox's 512. Files a job makes are private to it, also in /tmp. Commands see only PATH, HOME (the job's folder) and LANG. Past 1 MB, output is thrown away but the command still finishes, so its exit code is true. Two commands of one job take turns. A command killed by a signal answers 128 plus the signal's number, and unreadable bytes become the replacement character. If a command's leftovers cannot be stopped, the job fails. Shared memory and message queues are closed off or freed when a command ends. The core waits 5 seconds to reach the helper, then fails the job with the reason. Setup makes the settings file readable by the owner alone, adds only missing lines, and stops if the key line is empty. The container check lists every failure in one run.
+- Options considered: Approve as listed (the plainest behaviour fitting the earlier answers; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: Two gaps remain: a job's folder has no size limit, so a job could fill the disk, and jobs can see each other's command lines.
+- Revisit when: Either gap matters in use, or a job needs more than 150 processes.
+- Check: The tests in internal/sandboxd and internal/sandbox, and the container check.
+
+### D114 The exact providers JamJar supports and their setting names
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D96 chose every Bifrost provider that holds a text chat and needs only a key, plus those on the owner's machines that need only an address. The exact list and names, from Bifrost core 1.22.0, were approved as a list.
+- Decision: Hosted providers, each turned on by a key line: anthropic, openai, gemini, opencode-go, openrouter, deepseek, mistral, groq, xai, cohere, cerebras, fireworks, perplexity, nebius, parasail, huggingface, baseten, byteplus, minimax, kimchi, sarvam, wafer. A key line is the name in capitals plus _API_KEY; OpenCode Go keeps OPENCODE_API_KEY (D95). On the owner's machines, each turned on by an address line: ollama (OLLAMA_URL), vllm (VLLM_URL) and sgl, which is SGLang (SGLANG_URL); an address that does not start with http:// or https:// stops the core from starting. Only those three may call private addresses; hosted providers keep Bifrost's block on them. The name host.docker.internal points at the server itself. Left out: github-copilot, replicate, runware and opencode-zen.
+- Options considered: Approve as listed (every provider D96 covers, names on one pattern). Change some first. github-copilot needs a GitHub sign-in exchange, replicate and runware are built around image and one-off prediction calls, and OpenCode has moved and renamed opencode-zen while Bifrost has the old address.
+- Consequences: Only OpenCode Go is tried against the real service; the others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
+- Revisit when: A listed provider proves broken, or the owner wants one that was left out.
+- Check: The model access tests in internal/llm.
+
+### D115 Small details inside the OpenCode Go and thinking code
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Building OpenCode Go (D95) and stored thinking (D102) settled small details that were not on a card; they were listed in pull request 11 and approved together.
+- Decision: A reply's thinking is stored in a field named thinking, and left out when the model gave none. Thinking is not returned by the job addresses or the live channel, so nothing shows while the model is still thinking. Thinking goes back to the model with every earlier agent message that has it, whether or not that message called a tool. The session name is handed to Bifrost on every call, and only OpenCode receives it. The client name jamjar is sent to OpenCode Go only; other providers keep Bifrost's defaults. Thinking is left at each provider's own default, and JamJar asks for no particular amount.
+- Options considered: Approve as listed (the plainest behaviour fitting D95 and D102; only the field's name touches stored data). Change some (code and tests changed before recording).
+- Consequences: Whether the job screen shows thinking is still to be decided. No call has reached the real OpenCode Go yet; the end-to-end check (D94) is the proof.
+- Revisit when: The job screen wants to show thinking, or a provider refuses thinking sent back this way.
+- Check: The tests in internal/llm and internal/agent.
+
+### D116 The agent describes each command in plain words
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The approved screens list each step of a job in plain words, but the command tool (D90) supplied only the command, so nothing wrote those words.
+- Decision: The command tool takes a second argument: a short plain description of what the command is for, written by the agent. The page shows it as the step's line, and the real command still shows when the step's output is opened. Everything else in D90 stands.
+- Options considered: Agent describes each step (readable at a glance; one more field on the tool, and the words are the agent's own account). Show the command itself (nothing to add; steps read as shell commands).
+- Consequences: The description is the agent's claim and is shown as such, never in place of the command. The argument's name, its limit and how it is stored are still to be approved.
+- Revisit when: Descriptions prove misleading often enough that the command should lead.
+- Check: none yet; the agent loop's and the job screen's tests are to cover it.
+
+### D117 Six behaviours of the screens, as drawn
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The screen mockups had to settle six small behaviours that no record covered. The owner approved them together on one card.
+- Decision: Stop and Mark as done act at once, with no confirmation. The job heading shows the job's number and its model. Long job titles wrap in full. A job paused after 50 model calls has no Continue button and is continued by typing a reply. Settings is one page that saves each change as it is made; only the password has a button. Ending another device's session acts at once.
+- Options considered: Approve as drawn (the screens are built as the mockups show; each is a small change later). Change some (mockups revised first).
+- Consequences: Nothing on these screens asks "are you sure". A stop or an ended session cannot be taken back.
+- Revisit when: A job or session is ended by mistake often enough to want a confirmation.
+- Check: none yet; the screens' browser tests are to cover each.
+
+### D118 The job heading and message box stay fixed while the conversation scrolls
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The owner asked in a comment on the mockups whether the chat should be fixed like WhatsApp. It decides how every job screen is laid out.
+- Decision: On job screens the heading and the message box stay put and the conversation scrolls between them, opening at the newest message. The job heading is smaller to leave room.
+- Options considered: Fixed, like WhatsApp (Reply and Stop always in reach; a smaller heading and less room for the conversation on short screens). Whole page scrolls (more room to read; the message box can scroll out of reach).
+- Consequences: Job screens need a layout that still works on short screens and at 200% text size.
+- Revisit when: The fixed parts crowd the conversation on small phones.
+- Check: none yet; the job screen's browser tests are to cover it.
+
+### D119 Small details inside the page shell
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the page's frame and password screen to D103 to D111 settled seven small details that were not on a card; they were approved together.
+- Decision: Browser tests run the real core, built in a test-only way that lets them use a throwaway database; the released program cannot do this. The core will not start if its built page is missing or holds an unknown kind of file. A core built without the page starts, logs a warning and shows one line saying so. Packages the page uses cannot run their own install scripts. The lint tool's correctness, suspicious-code, accessibility and Tailwind rules all count as errors, and Prettier keeps its defaults. During a sign-in pause the time left ticks on screen and a screen reader hears it once. The words for an empty or too long password, a server error, an unreachable server and an unknown address are as in pull request 14.
+- Options considered: Approve as listed (the code stays as built and tested). Change some (edited before merging).
+- Consequences: A lint warning stops a pull request.
+- Revisit when: A dependency needs its install script, or a rule blocks good code.
+- Check: The page's tests and the server's page tests.
+
+### D120 How job colours and step descriptions are stored
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: D109 and D116 left open the names and rules the core needs for a job's colour and a command's description.
+- Decision: The job's record has a field jam, holding raspberry, apricot, greengage, blackcurrant or blueberry. The first job is raspberry and each new job takes the colour after the newest job's, in that order, then starts again; existing jobs got colours in the same order. The command tool has a field description, saved with the command and kept whole. If it is left out, the command still runs and the page shows the command. The agent is told "What this command is for, in plain words and under 80 characters, such as "List the photos by year". The owner sees it as this step's line." and, when the command is missing, "This tool needs the argument command, holding the command to run as text."
+- Options considered: Approve as listed (the simplest rules that fit D109 and D116). Change some (changed before merging).
+- Consequences: A missing description never blocks work.
+- Revisit when: A colour is added, or models often leave the description out.
+- Check: The database and command tool tests.
+
+### D121 How the first job screen works
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The job list and the settings screen come in later milestones, so the first job screen has to cover their gaps, and the core did not yet send a job's steps to the page.
+- Decision: Starting a job opens it at /jobs/ and its number. With no default model set, the Start screen first asks for one, written as provider/model. The jobs panel lists the newest 50, without loading older ones. Thinking is saved but not shown. Replies show as plain text with line breaks. Mark as done is left out for now. An agent message gains steps, each with id, description and command; a command's result gains step_id and failed. In the page's tests a scripted stand-in plays the model and the sandbox.
+- Options considered: Approve as listed (jobs usable from the page soonest; replies look plain at first). Change some (the rest goes ahead meanwhile).
+- Consequences: A reply with a table or bold text shows its symbols. Mark as done (D117) still needs an address and rules in the core.
+- Revisit when: Plain replies are hard to read, or the settings screen arrives.
+- Check: The job screen's browser tests and the server's job tests.
+
+### D122 Small details inside the provider list code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the provider list of D114 settled three small details that were not on a card; they were approved together.
+- Decision: The setup command writes all 25 provider lines into the settings file, left empty. A Hugging Face model is written huggingface/organisation/model. Using a provider that is off gives the error "model provider is not turned on in the settings file".
+- Options considered: Approve as listed (built and tested; each a small edit). Change some (pull request 11 waits for the edit).
+- Consequences: The settings file shows everything that can be turned on.
+- Revisit when: The provider list grows too long to read in the settings file.
+- Check: The model client's tests; the setup script was checked by hand.
+
+### D123 Small details inside the job screen
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the job screen to D118 and D121 settled seven small details that were not on a card; they were approved together.
+- Decision: A dropped live connection is tried again after 1, 2, 4, 8 and 16 seconds, then every 30. A working job says "Working" without minutes, because the core does not save when a run began. An ended job shows the time if it ended today, otherwise the date. Steps waiting their turn say "Next" and steps cut short say "Did not finish". A step keeps the agent's own words while it runs and afterwards. On a phone the job list has its own address, /jobs. A saved message that cannot be read gives an error instead of being skipped.
+- Options considered: Approve as listed (the code stays as built and tested). Change some (edited before merging).
+- Consequences: The mockups' minutes are not shown, and DESIGN.md's rule on step tense holds only as far as the agent's words do.
+- Revisit when: Knowing how long a job has worked matters enough to save when a run began.
+- Check: The page's tests.
+
+### D124 Small details inside the end-to-end check
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Writing the check of D92 and D94 settled six small details that were not on a card; they were approved together.
+- Decision: The job asks the agent to find the number of the user it runs commands as, save it in a file and report it. It passes only if the job finishes, the agent described a command, the file in the sandbox holds the right number, the command's output arrived on the live channel, and the last reply gives the number. It waits about three minutes at most and tries once. A short Python script, scripts/read-live.py, reads the live channel. The check also runs when the core's Go files or anything in scripts/ change.
+- Options considered: Approve as listed (the code stays as built). Change some (edited before merging).
+- Consequences: An OpenCode outage turns the check red, and a model that words its answer oddly could too.
+- Revisit when: The check fails for reasons that are not JamJar's.
+- Check: scripts/stack-check.sh.
+
 ## Proposed
 
 ## Delegations
@@ -684,3 +1344,5 @@ Ask level: Strict
 
 ## Superseded
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
+- D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
+- D84 Agent and tool messages are stored in JamJar's own shape. Replaced by D102, 2027-01-01.
