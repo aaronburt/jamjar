@@ -20,12 +20,15 @@ const (
 	RoleOwner = "owner"
 	RoleAgent = "agent"
 	RoleTool  = "tool"
+
+	jobColumns = "id, title, status, model, created_at, updated_at"
 )
 
 type Job struct {
 	ID        int64
 	Title     string
 	Status    string
+	Model     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -50,11 +53,11 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func (s *Store) CreateJob(ctx context.Context, title, firstMessage string, at time.Time) (job Job, message Message, err error) {
+func (s *Store) CreateJob(ctx context.Context, title, model, firstMessage string, at time.Time) (job Job, message Message, err error) {
 	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO jobs (title, status, created_at, updated_at) VALUES (?, ?, ?, ?)",
-			title, StatusQueued, formatTime(at), formatTime(at))
+			"INSERT INTO jobs (title, status, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+			title, StatusQueued, model, formatTime(at), formatTime(at))
 		if err != nil {
 			return err
 		}
@@ -62,7 +65,7 @@ func (s *Store) CreateJob(ctx context.Context, title, firstMessage string, at ti
 		if err != nil {
 			return err
 		}
-		job = Job{ID: id, Title: title, Status: StatusQueued, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		job = Job{ID: id, Title: title, Status: StatusQueued, Model: model, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
 		message, err = insertOwnerMessage(ctx, tx, id, firstMessage, at)
 		return err
 	})
@@ -81,10 +84,10 @@ func (s *Store) FindJob(ctx context.Context, id int64) (Job, bool, error) {
 }
 
 func (s *Store) ListJobs(ctx context.Context, beforeID int64, limit int) ([]Job, error) {
-	query := "SELECT id, title, status, created_at, updated_at FROM jobs ORDER BY id DESC LIMIT ?"
+	query := "SELECT " + jobColumns + " FROM jobs ORDER BY id DESC LIMIT ?"
 	args := []any{limit}
 	if beforeID > 0 {
-		query = "SELECT id, title, status, created_at, updated_at FROM jobs WHERE id < ? ORDER BY id DESC LIMIT ?"
+		query = "SELECT " + jobColumns + " FROM jobs WHERE id < ? ORDER BY id DESC LIMIT ?"
 		args = []any{beforeID, limit}
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -237,8 +240,7 @@ func insertOwnerMessage(ctx context.Context, tx *sql.Tx, jobID int64, text strin
 }
 
 func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
-	job, err := scanJob(db.QueryRowContext(ctx,
-		"SELECT id, title, status, created_at, updated_at FROM jobs WHERE id = ?", id).Scan)
+	job, err := scanJob(db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id = ?", id).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, false, nil
 	}
@@ -251,7 +253,7 @@ func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
 	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.Title, &job.Status, &createdAt, &updatedAt); err != nil {
+	if err := scan(&job.ID, &job.Title, &job.Status, &job.Model, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
 	}
 	var err error

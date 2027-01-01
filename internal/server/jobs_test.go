@@ -20,6 +20,7 @@ type jobBody struct {
 	ID        int64  `json:"id"`
 	Title     string `json:"title"`
 	Status    string `json:"status"`
+	Model     string `json:"model"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 }
@@ -55,6 +56,19 @@ func withMessage(text string) string {
 	return string(encoded)
 }
 
+func (h *harness) setDefaultModel(cookie *http.Cookie, model string) {
+	h.t.Helper()
+	response := h.do(http.MethodPut, "/api/settings", `{"default_model":"`+model+`"}`, cookie)
+	require.Equal(h.t, http.StatusOK, response.Code, response.Body.String())
+}
+
+func (h *harness) signedInWithAModel() *http.Cookie {
+	h.t.Helper()
+	cookie := h.setFirstPassword()
+	h.setDefaultModel(cookie, "openai/test-model")
+	return cookie
+}
+
 func (h *harness) startJob(cookie *http.Cookie, text string) jobBody {
 	h.t.Helper()
 	response := h.do(http.MethodPost, "/api/jobs", withMessage(text), cookie)
@@ -64,16 +78,16 @@ func (h *harness) startJob(cookie *http.Cookie, text string) jobBody {
 
 func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: 1, Title: "Sort the photos", Status: "queued", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: 1, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
 }
 
 func TestAJobTitleIsCutAtEightyCharacters(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 
 	job := h.startJob(cookie, strings.Repeat("é", 81))
 
@@ -82,7 +96,7 @@ func TestAJobTitleIsCutAtEightyCharacters(t *testing.T) {
 
 func TestReadingAJobGivesItsMessagesInOrder(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	job := h.startJob(cookie, "Sort the photos")
 	h.now = h.now.Add(time.Minute)
 	added := h.do(http.MethodPost, "/api/jobs/1/messages", withMessage("Skip the screenshots"), cookie)
@@ -105,9 +119,9 @@ func TestReadingAJobGivesItsMessagesInOrder(t *testing.T) {
 
 func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	for number := range 52 {
-		_, _, err := h.store.CreateJob(context.Background(), fmt.Sprintf("job %d", number+1), "text", h.now)
+		_, _, err := h.store.CreateJob(context.Background(), fmt.Sprintf("job %d", number+1), "openai/test-model", "text", h.now)
 		require.NoError(t, err)
 	}
 
@@ -124,7 +138,7 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 
 func TestListingJobsOnAFreshInstallGivesAnEmptyList(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 
 	response := h.do(http.MethodGet, "/api/jobs", "", cookie)
 
@@ -133,7 +147,7 @@ func TestListingJobsOnAFreshInstallGivesAnEmptyList(t *testing.T) {
 
 func TestAddingAMessageToAnEndedJobQueuesItAgain(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	h.startJob(cookie, "Sort the photos")
 	require.NoError(t, h.store.SetJobStatus(context.Background(), 1, store.StatusDone, h.now))
 
@@ -145,7 +159,7 @@ func TestAddingAMessageToAnEndedJobQueuesItAgain(t *testing.T) {
 
 func TestStoppingAJobSetsItStoppedAndAnEndedJobCannotBeStopped(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	h.startJob(cookie, "Sort the photos")
 
 	first := h.do(http.MethodPost, "/api/jobs/1/stop", "", cookie)
@@ -158,7 +172,7 @@ func TestStoppingAJobSetsItStoppedAndAnEndedJobCannotBeStopped(t *testing.T) {
 
 func TestAnUnknownJobIsNotFound(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 
 	for _, request := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/jobs/7", ""},
@@ -175,7 +189,7 @@ func TestAnUnknownJobIsNotFound(t *testing.T) {
 
 func TestAnEmptyMessageOrABadPageMarkIsRefused(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	h.startJob(cookie, "Sort the photos")
 
 	requireError(t, h.do(http.MethodPost, "/api/jobs", withMessage(" \n\t"), cookie), http.StatusBadRequest, "invalid_request")
@@ -185,7 +199,7 @@ func TestAnEmptyMessageOrABadPageMarkIsRefused(t *testing.T) {
 
 func TestEveryJobAddressNeedsASession(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
-	cookie := h.setFirstPassword()
+	cookie := h.signedInWithAModel()
 	h.startJob(cookie, "Sort the photos")
 
 	for _, request := range []struct{ method, path, body string }{
@@ -202,4 +216,27 @@ func TestEveryJobAddressNeedsASession(t *testing.T) {
 	job, _, err := h.store.FindJob(context.Background(), 1)
 	require.NoError(t, err)
 	assert.Equal(t, store.StatusQueued, job.Status)
+}
+
+func TestStartingAJobIsRefusedUntilADefaultModelIsSet(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+
+	response := h.do(http.MethodPost, "/api/jobs", withMessage("Sort the photos"), cookie)
+
+	requireError(t, response, http.StatusConflict, "no_default_model")
+	assert.JSONEq(t, `{"jobs":[]}`, h.do(http.MethodGet, "/api/jobs", "", cookie).Body.String())
+}
+
+func TestAJobKeepsTheModelItStartedWithWhenTheDefaultChanges(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	h.startJob(cookie, "Sort the photos")
+
+	h.setDefaultModel(cookie, "anthropic/other-model")
+	second := h.startJob(cookie, "Name the files")
+
+	first := decode[jobResponse](t, h.do(http.MethodGet, "/api/jobs/1", "", cookie)).Job
+	assert.Equal(t, "openai/test-model", first.Model)
+	assert.Equal(t, "anthropic/other-model", second.Model)
 }

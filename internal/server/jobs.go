@@ -18,6 +18,7 @@ type jobJSON struct {
 	ID        int64  `json:"id"`
 	Title     string `json:"title"`
 	Status    string `json:"status"`
+	Model     string `json:"model"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 }
@@ -44,6 +45,7 @@ func toJobJSON(job store.Job) jobJSON {
 		ID:        job.ID,
 		Title:     job.Title,
 		Status:    job.Status,
+		Model:     job.Model,
 		CreatedAt: job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: job.UpdatedAt.UTC().Format(time.RFC3339),
 	}
@@ -63,7 +65,16 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	job, _, err := s.store.CreateJob(r.Context(), titleFrom(text), text, s.now())
+	model, set, err := s.store.Setting(r.Context(), defaultModelSetting)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if !set {
+		s.writeError(w, r, http.StatusConflict, "no_default_model", "Set a default model in the settings before starting a job.")
+		return
+	}
+	job, _, err := s.store.CreateJob(r.Context(), titleFrom(text), model, text, s.now())
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return

@@ -42,6 +42,7 @@ func newHarness(t *testing.T, publicURL string) *harness {
 		Store:     database,
 		Logger:    slog.New(slog.NewJSONHandler(io.Discard, nil)),
 		PublicURL: parsed,
+		Providers: []string{"anthropic", "openai"},
 		Now:       func() time.Time { return h.now },
 	})
 	require.NoError(t, err)
