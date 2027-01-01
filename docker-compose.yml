@@ -1,0 +1,26 @@
+name: jamjar
+
+services:
+  jamjar-core:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.core
+    container_name: jamjar-core
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - jamjar_data:/data
+
+volumes:
+  jamjar_data:
+    name: jamjar_data
