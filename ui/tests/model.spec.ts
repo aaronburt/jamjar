@@ -55,6 +55,19 @@ signedInTest("leaving a half typed name changes nothing", async ({ page }) => {
   expect(await savedModel(page)).toBe("vllm/test-model");
 });
 
+signedInTest("Enter picks the only match left", async ({ page }) => {
+  await page.goto("/settings");
+  const model = page.getByRole("combobox", { name: "Model" });
+  await expect(model).toBeEnabled();
+
+  await model.fill("oth");
+  await model.press("Enter");
+
+  await expect(page.getByText("Saved.")).toBeAttached();
+  await expect(model).toHaveValue("other");
+  expect(await savedModel(page)).toBe("vllm/other");
+});
+
 signedInTest("a name that is not listed can be typed", async ({ page }) => {
   await page.goto("/settings");
   const model = page.getByRole("combobox", { name: "Model" });
