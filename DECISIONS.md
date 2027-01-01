@@ -235,6 +235,17 @@ Ask level: Strict
 - Revisit when: The helper cannot be made to verify the core reliably.
 - Check: none
 
+### D23 The helper accepts commands that carry a shared secret key
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The helper listens on a network port (D22) that job programs in the sandbox can also reach, so without a check one job could order commands as another job's user (against D2).
+- Decision: Every command from the core carries a random secret key that the core and the helper both hold, and the helper refuses anything without it.
+- Options considered: Shared secret key (simple, independent of addresses; key made at setup and kept from jobs; moderate to undo). Certificates on both sides (strongest proof, encrypted; most setup and code; moderate to undo). Core's address only (no secret; rests on Docker address settings; moderate to undo).
+- Consequences: The check does not depend on network settings staying right. The key must be generated at install and kept where no job user can read it.
+- Revisit when: The link ever crosses machines, or the key proves hard to keep from jobs.
+- Check: none
+
 ## Proposed
 
 ## Delegations
