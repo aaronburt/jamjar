@@ -1685,6 +1685,50 @@ Ask level: Strict
 - Revisit when: A private number has to leave the core or the sandbox.
 - Check: internal/store, internal/server, ui/src/core/router.test.ts and the browser tests.
 
+### D159 With the safety check off, the owner allows or denies each web call
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wants to switch the safety check (D25) off for one chat.
+- Decision: The switch covers one chat. While it is off, every web call in that chat waits for the owner to allow or deny it.
+- Options considered: You approve each call (nothing goes out unseen; the chat waits each time). Calls go out unchecked (fastest; a page could make the chat send out its files). No web in that chat (safest; can't look anything up).
+- Consequences: Such a chat can use the web without a model for the safety check, which changes D129 for it.
+- Revisit when: Approving each call is too slow for real chats.
+- Check: none yet; the web call tests are to cover it.
+
+### D160 A chat's model can change while it works
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner wants to change the model of a chat that is running. Until now a chat kept the model it started with.
+- Decision: A chat's model can be changed at any time. The change is used after the step under way.
+- Options considered: After the current step (no work lost; a long step delays it). From the next message (one model per answer). Straight away (the step is cut off and redone).
+- Consequences: The new model reads the whole chat again at full price.
+- Revisit when: A pair of providers can't be made to work.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D161 Added files go in an uploads folder inside the chat's own folder
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The owner wants to add files to a chat, whose commands run in its own folder in the sandbox (D2, D90).
+- Decision: Files go to a folder named uploads inside the chat's folder.
+- Options considered: An uploads folder (kept apart; the chat can still change them). Straight into the chat's folder (shortest paths; could be overwritten). A read-only folder (originals safe; more to build).
+- Consequences: The sandbox helper needs a way to take files, and the core has to pass them on in pieces because of its memory limit.
+- Revisit when: A chat damages a file the owner needed.
+- Check: none yet; the helper's tests are to cover it.
+
+### D162 A file can be up to 100 MB, with 20 files a message
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Cloudflare's Free and Pro plans refuse uploads over 100 MB, and JamJar may sit behind it (D28).
+- Decision: 100 MB a file and 20 files a message.
+- Options considered: 100 MB (works with or without Cloudflare). 25 MB (gentlest on the disk). 500 MB (takes long videos; fails behind Cloudflare's cheaper plans).
+- Consequences: A chat has no total limit, so many big files could fill the disk.
+- Revisit when: The disk fills, or bigger files are needed.
+- Check: none yet; the server's tests are to cover it.
+
 ## Proposed
 
 ## Delegations

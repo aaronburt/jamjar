@@ -102,7 +102,7 @@ Colours are roles. Use the role, never a value.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
-- A field always has a visible label. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
+- A field always has a visible label, except the message box in a chat, whose label is for screen readers only. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.

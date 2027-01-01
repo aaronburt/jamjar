@@ -129,9 +129,8 @@ signedInTest(
     await expect(page.getByRole("main")).toContainText(/Stopped at/);
     standIn.replies.push({ pieces: ["One is enough."] });
     const box = page.getByLabel("Add to this chat");
-    await expect(box).toHaveAccessibleDescription(
-      "A new message queues this chat again.",
-    );
+    await expect(box).toHaveAccessibleDescription("");
+    await expect(page.getByText("Add to this chat")).toHaveCSS("width", "1px");
     await box.fill("Just one, then");
     await box.press("Enter");
 
