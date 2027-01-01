@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import type { Job } from "../core/jobs";
 import type { Screen } from "../core/router";
-import { JobBar, JobList, Owner, StartLink } from "../parts/JobList";
+import { JobBar, JobList, StartLink } from "../parts/JobList";
 
 interface ShellProps {
   jobs: Job[];
   currentID?: string;
   at: Screen["name"];
   control?: ReactNode;
+  owner: ReactNode;
   onOlder?: () => Promise<string | undefined>;
   children: ReactNode;
 }
@@ -17,6 +18,7 @@ export function Shell({
   currentID,
   at,
   control,
+  owner,
   onOlder,
   children,
 }: ShellProps) {
@@ -39,7 +41,7 @@ export function Shell({
         <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
         </div>
-        <Owner atSettings={false} />
+        {owner}
       </nav>
       {children}
     </div>

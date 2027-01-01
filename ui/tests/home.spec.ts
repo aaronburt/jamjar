@@ -1,0 +1,77 @@
+import {
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  signedInTest,
+} from "./core";
+
+function middleOf(shown: { x: number; width: number } | null) {
+  return shown ? shown.x + shown.width / 2 : Number.NaN;
+}
+
+signedInTest(
+  "the home page's question sits in the middle above a message box of one line",
+  async ({ page, complaints }) => {
+    await page.goto("/");
+    const main = page.getByRole("main");
+    const box = page.getByLabel("Say what you want done");
+    await expect(box).toBeVisible();
+
+    const words = await page
+      .getByRole("heading", { name: "What should JamJar do?" })
+      .evaluate((heading) => {
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const { x, width } = range.getBoundingClientRect();
+        return { x, width };
+      });
+    const middle = middleOf(await main.boundingBox());
+    expect(Math.abs(middleOf(words) - middle)).toBeLessThan(2);
+    const form = page.locator("form");
+    expect(Math.abs(middleOf(await form.boundingBox()) - middle)).toBeLessThan(
+      2,
+    );
+    const before = await box.boundingBox();
+    expect(before?.height).toBeLessThan(50);
+
+    await box.fill("One\nTwo\nThree");
+    expect((await box.boundingBox())?.height).toBeGreaterThan(80);
+    await expectNoSidewaysScroll(page);
+    expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "the owner's name stands beside Settings and can be changed there",
+  async ({ page, isMobile, complaints }) => {
+    await page.goto(isMobile ? "/chats" : "/");
+    const owner = (name: string) =>
+      page
+        .getByRole("button", { name: `Your name: ${name}`, exact: true })
+        .filter({ visible: true });
+    await expect(owner("Sam")).toContainText(/^S/);
+
+    await owner("Sam").click();
+    const name = page.getByLabel("Your name", { exact: true }).last();
+    await expect(name).toHaveValue("Sam");
+    await expectAccessible(page);
+    await name.fill("n".repeat(51));
+    await name.press("Enter");
+    await expect(name).toHaveAccessibleDescription(
+      "That name has 51 characters. It can have at most 50.",
+    );
+    await name.fill("zoë O’Neil");
+    await name.press("Enter");
+
+    await expect(owner("zoë O’Neil")).toContainText(/^Z/);
+    await expect(owner("zoë O’Neil")).toBeFocused();
+    await page.reload();
+    await expect(owner("zoë O’Neil")).toBeVisible();
+    await owner("zoë O’Neil").click();
+    await name.fill("n".repeat(50));
+    await name.press("Enter");
+    await expect(owner("n".repeat(50))).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    expect(complaints).toEqual([]);
+  },
+);

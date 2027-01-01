@@ -6,10 +6,11 @@ import type { Session } from "../core/session";
 import type { Theme } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { JobList, Owner, StartLink } from "../parts/JobList";
+import { JobList, StartLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { ChatModel } from "./ChatControls";
 import { JobScreen } from "./JobScreen";
+import { Owner } from "./Owner";
 import { Page, Shell, Wordmark } from "./Shell";
 import { SettingsScreen, settingsTitle } from "./SettingsScreen";
 import { problemWords, StartScreen } from "./StartScreen";
@@ -131,6 +132,7 @@ export function SignedIn({
     );
   }
 
+  const owner = <Owner jobs={jobs} name={state.settings?.owner_name} />;
   const body = () => {
     switch (screen.name) {
       case "start":
@@ -165,9 +167,7 @@ export function SignedIn({
                 <JobList jobs={state.jobs} onOlder={onOlder} />
               </div>
             </div>
-            <div className="wide:hidden">
-              <Owner atSettings={false} />
-            </div>
+            <div className="wide:hidden">{owner}</div>
           </main>
         );
       case "job": {
@@ -236,6 +236,7 @@ export function SignedIn({
       jobs={state.jobs}
       currentID={openID}
       at={screen.name}
+      owner={owner}
       control={
         shownModel ? (
           <ChatModel

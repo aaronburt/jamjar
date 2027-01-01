@@ -1,5 +1,7 @@
 package agent
 
+const OwnerNameSetting = "owner_name"
+
 type Limit struct {
 	Setting string
 	Start   int

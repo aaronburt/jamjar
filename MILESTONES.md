@@ -104,7 +104,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 ### Work
 - [x] Web and commands switches on each chat, behind the shield (D184, D185, D186, D189, D190, D209)
 - [x] A chat that can't run commands browses any topic, checked for leaks, and takes no files (D187, D188)
-- [x] The safety check menu in Settings: the owner's own instructions, a try-out, and the switch for judging commands (D192 to D197, D199). Settings split into sections comes first (D206, D207, D208).
+- [x] The safety check menu in Settings: the owner's own instructions and the switch for judging commands (D192 to D196, D199, D215). Settings split into sections comes first (D206, D207, D208).
 
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
