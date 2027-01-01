@@ -466,6 +466,17 @@ Ask level: Strict
 - Revisit when: Jobs keep failing for want of a compiler or another missing tool.
 - Check: none
 
+### D44 GitHub runs only the necessary checks, on pull requests, in parallel
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Every change arrives as a pull request (D18). The repository is private for now, where GitHub Actions has a monthly allowance; the owner intends to make the project public eventually.
+- Decision: GitHub Actions runs the checks on each pull request. Only necessary checks run, they run as parallel jobs, and a check that passed on the pull request is not run again when it is merged to main.
+- Options considered: Run checks on GitHub (independent pass or fail on a clean machine; uses the allowance; easy to undo). No automatic checks (no quota; nothing independent before merge; easy to undo).
+- Consequences: Each pull request shows a trustworthy result quickly. Main itself is untested, which is sound only while a pull request is up to date with main when merged.
+- Revisit when: A merge breaks main despite green checks, or the repository goes public.
+- Check: none
+
 ## Proposed
 
 ## Delegations
