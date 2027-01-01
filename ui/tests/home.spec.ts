@@ -3,6 +3,7 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   signedInTest,
+  startChat,
 } from "./core";
 
 function middleOf(shown: { x: number; width: number } | null) {
@@ -86,5 +87,30 @@ signedInTest(
     await expect(owner("n".repeat(50))).toBeVisible();
     await expectNoSidewaysScroll(page);
     expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "the message box shows focus as one line around the whole box",
+  async ({ page, standIn }) => {
+    standIn.replies.push({ pieces: ["Hello."] });
+    const chat = await startChat(page, "Say hello");
+    for (const [address, label] of [
+      ["/", "Say what you want done"],
+      [chat, "Add to this chat"],
+    ] as const) {
+      await page.goto(address);
+      const text = page.getByLabel(label);
+      const whole = page.locator("[data-message-box]");
+      await expect(whole).toHaveCSS("outline-style", "none");
+      await text.focus();
+      await expect(text).toHaveCSS("outline-style", "none");
+      await expect(whole).toHaveCSS("outline-style", "solid");
+      await expect(whole).toHaveCSS("outline-width", "3px");
+
+      await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toHaveCSS("outline-style", "solid");
+      await expect(whole).toHaveCSS("outline-style", "none");
+    }
   },
 );
