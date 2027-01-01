@@ -851,6 +851,17 @@ Ask level: Strict
 - Revisit when: Real jobs regularly need more than 50 calls, or call prices vary so much that a token budget fits better.
 - Check: The agent loop's tests.
 
+### D79 Running jobs are queued again when the core restarts
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The agent loop lives inside the core (D3), so an update, a reboot or a crash stops every running job mid-step. Every finished message is already stored (D65).
+- Decision: At start-up the core queues again every job it finds running, and each carries on from its last stored message. A command that was running when the core stopped is not run again: the loop stores a result saying it was interrupted and its outcome is unknown, and the model decides what to do.
+- Options considered: Queue them again (jobs carry on after an update; a job that itself crashes the core starts again after every restart; one start-up rule to undo). Mark them failed (a restart never restarts spending; every update leaves jobs to nudge by hand).
+- Consequences: Updating JamJar does not wait for jobs. A restart can resume model spending with nobody watching.
+- Revisit when: A job is seen crashing the core repeatedly, or unattended spending after restarts becomes a worry.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
