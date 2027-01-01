@@ -961,6 +961,17 @@ Ask level: Strict
 - Revisit when: A real job needs more memory or processes, or the helper needs file access for a file tool.
 - Check: The stack check confirms the lock-down settings on the running container.
 
+### D89 The link's names, key handling and network layout
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D86 chose HTTP with JSON lines for the link. D22 requires that the core listens for nothing on the sandbox's network, and D23 that every command carries the shared key.
+- Decision: The helper program is jamjar-sandboxd, in the service jamjar-sandbox, listening on port 8081 of the private network only. The key is JAMJAR_SANDBOX_KEY in the settings file, 64 random hex characters written by setup; the core sends it as a bearer header, the helper compares it in constant time and answers 401 without it, and both programs refuse to start without a key of that length. The one address is POST /commands with the job's id and the command, answered by lines of JSON: pieces of output, then a closing line with the exit code or a timed-out mark. The helper trusts the job id once the key matches. docker-compose.yml fixes 172.28.0.0/24 for the core's front side and 172.29.0.0/24 for the private sandbox network, and the core listens only on its front address. The stack check tries the internet and the core's port from inside the sandbox, and both must fail. If the helper cannot be reached, the job fails with a plain note.
+- Options considered: Approve as listed (follows D15, D22 and D23; names match those in use). Change some (list revised before building).
+- Consequences: A probe from the sandbox finds no core port. A server that already uses either network range must change two lines before Compose will start.
+- Revisit when: The fixed ranges clash on a real server, or the helper gains a second address.
+- Check: The stack check, and the link's tests.
+
 ## Proposed
 
 ## Delegations
