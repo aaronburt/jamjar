@@ -389,6 +389,17 @@ Ask level: Strict
 - Revisit when: The owner wants to run private or sensitive material through JamJar.
 - Check: none
 
+### D37 Call MCP servers with the official MCP Go library
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: MCP carries all outside access (D9), called only by the agent loop (D13) behind the classifier (D25). Jammy uses the community library mcp-go.
+- Decision: The core calls MCP servers through the official library, github.com/modelcontextprotocol/go-sdk, with our gate in front of every call.
+- Options considered: Official MCP Go library (maintained by the protocol's project with Google; no experience from Jammy; one module to undo). mcp-go (proven in Jammy; volunteer-maintained; one module to undo). Bifrost's MCP support (no new dependency; control over each call unverified; one module to undo).
+- Consequences: Most likely to track protocol changes first. Licence is Apache 2.0 and MIT per its page (copy dated 2026-10-29); which connection types its client supports was not confirmed.
+- Revisit when: It lacks a connection type JamJar needs.
+- Check: none
+
 ## Proposed
 
 ## Delegations
