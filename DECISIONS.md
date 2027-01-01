@@ -895,6 +895,17 @@ Ask level: Strict
 - Revisit when: A status needs more than one line of explanation, or notes need translating.
 - Check: The agent loop's tests.
 
+### D83 The standing instructions every job starts with
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Every model call in a job begins with a fixed text telling the model what it is and how to work. It shapes how every job behaves, so the owner approved the exact words.
+- Decision: The agent loop starts every model call with this text, kept in the code: "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, or you need something from the owner, answer in plain text without calling a tool. Say plainly what you did and anything you could not do."
+- Options considered: Approve these words (short, cheap on every call; changed by a small pull request). Owner rewords it (the owner's exact words). Claude picks (text adjusted as tools arrive).
+- Consequences: The text names no tools, so it stays true as tools are added; each tool carries its own description. Its last two sentences carry D76.
+- Revisit when: A real job shows a gap the text should cover, or D76 changes.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
