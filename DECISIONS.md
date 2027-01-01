@@ -1357,6 +1357,17 @@ Ask level: Strict
 - Revisit when: Engines block the searches often enough to spoil jobs.
 - Check: none yet; the stack check of milestone 2.
 
+### D127 JamJar's web access server is our own, written in Go
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The first MCP server (D125) reads untrusted web pages in its own locked-down container (D14), so whose code runs there matters.
+- Decision: The server is JamJar's own Go program, built with the official MCP library (D37). It asks SearXNG for searches (D126) and reads pages itself.
+- Options considered: Our own in Go (small, in our control, same tests; ours to maintain). A ready-made one (less to build, page reading already tried on many sites; someone else's code, often Node or Python).
+- Consequences: A small container with code we can test. Turning messy pages into clean text is ours to get right.
+- Revisit when: Page reading takes more upkeep than it is worth.
+- Check: none yet; the server's own tests.
+
 ## Proposed
 
 ## Delegations
