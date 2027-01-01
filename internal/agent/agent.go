@@ -61,7 +61,7 @@ type Runner struct {
 	wake   chan struct{}
 
 	mu      sync.Mutex
-	cancels map[int64]context.CancelFunc
+	cancels map[int64]*context.CancelFunc
 }
 
 func New(config Config) *Runner {
@@ -77,7 +77,7 @@ func New(config Config) *Runner {
 		now:     config.Now,
 		wait:    wait,
 		wake:    make(chan struct{}, 1),
-		cancels: map[int64]context.CancelFunc{},
+		cancels: map[int64]*context.CancelFunc{},
 	}
 }
 
@@ -93,7 +93,7 @@ func (r *Runner) Cancel(jobID int64) {
 	cancel := r.cancels[jobID]
 	r.mu.Unlock()
 	if cancel != nil {
-		cancel()
+		(*cancel)()
 	}
 }
 
@@ -127,12 +127,14 @@ func (r *Runner) Run(ctx context.Context) error {
 			running++
 			jobContext, cancel := context.WithCancel(ctx)
 			r.mu.Lock()
-			r.cancels[job.ID] = cancel
+			r.cancels[job.ID] = &cancel
 			r.mu.Unlock()
 			jobs.Go(func() {
 				defer func() {
 					r.mu.Lock()
-					delete(r.cancels, job.ID)
+					if r.cancels[job.ID] == &cancel {
+						delete(r.cancels, job.ID)
+					}
 					r.mu.Unlock()
 					cancel()
 					finished <- struct{}{}

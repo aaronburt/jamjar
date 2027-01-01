@@ -630,3 +630,41 @@ func TestShuttingDownLeavesARunningJobToBePickedUpAfterTheRestart(t *testing.T) 
 	assert.Equal(t, store.StatusRunning, w.job(job.ID).Status)
 	assert.Len(t, w.messages(job.ID), 1)
 }
+
+func TestAJobRestartedWhileItsStoppedRunWindsDownCanStillBeStopped(t *testing.T) {
+	firstCalling := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	secondCalling := make(chan struct{})
+	secondCancelled := make(chan struct{})
+	w := newWorld(t, func(ctx context.Context, call int, _ llm.Request) reply {
+		if call == 1 {
+			close(firstCalling)
+			<-releaseFirst
+			return reply{err: ctx.Err()}
+		}
+		close(secondCalling)
+		<-ctx.Done()
+		close(secondCancelled)
+		return reply{err: ctx.Err()}
+	})
+	w.start()
+	job := w.newJob("Think for a long time")
+	<-firstCalling
+	_, _, err := w.store.StopJob(context.Background(), job.ID, noon)
+	require.NoError(t, err)
+	w.runner.Cancel(job.ID)
+	_, _, _, err = w.store.AddOwnerMessage(context.Background(), job.ID, "Start again", noon)
+	require.NoError(t, err)
+	w.runner.Wake()
+	<-secondCalling
+
+	close(releaseFirst)
+	time.Sleep(50 * time.Millisecond)
+	w.runner.Cancel(job.ID)
+
+	select {
+	case <-secondCancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the second run was not cancelled")
+	}
+}
