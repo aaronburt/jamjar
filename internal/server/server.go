@@ -35,6 +35,8 @@ type Store interface {
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
 	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.StopOutcome, error)
+	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
+	AnswerCheck(ctx context.Context, jobID, checkID int64, answer string, at time.Time) (store.Job, store.Check, error)
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
 	SetSetting(ctx context.Context, key, value string, at time.Time) error
 }
@@ -49,10 +51,13 @@ type Config struct {
 	Logger    *slog.Logger
 	PublicURL *url.URL
 	Providers []string
-	Jobs      JobRunner
-	Live      *live.Hub
-	Page      fs.FS
-	Now       func() time.Time
+
+	ClassifierModel string
+
+	Jobs JobRunner
+	Live *live.Hub
+	Page fs.FS
+	Now  func() time.Time
 
 	LiveCheckEvery time.Duration
 }
@@ -63,6 +68,7 @@ type server struct {
 	now          func() time.Time
 	publicOrigin string
 	providers    []string
+	classifier   string
 	jobs         JobRunner
 	live         *live.Hub
 	liveCheck    time.Duration
@@ -97,6 +103,7 @@ func New(config Config) (http.Handler, error) {
 		now:          config.Now,
 		publicOrigin: origin(config.PublicURL),
 		providers:    config.Providers,
+		classifier:   config.ClassifierModel,
 		jobs:         config.Jobs,
 		live:         config.Live,
 		liveCheck:    config.LiveCheckEvery,
@@ -128,6 +135,7 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
+	mux.HandleFunc("POST /api/jobs/{id}/checks/{check}", s.requireSession(s.postCheckAnswer))
 	mux.HandleFunc("GET /api/live", s.getLive)
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))

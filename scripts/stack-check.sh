@@ -34,6 +34,11 @@ scripts/setup.sh >/dev/null
 same "setup run twice keeps the settings" "$first_settings" "$(sha256sum .env)"
 same "settings file is private" 600 "$(stat --format %a .env)"
 
+real_model=opencode-go/deepseek-v4.1-flash
+real_key=$(docker compose config --format json | jq --raw-output '.services["jamjar-core"].environment.OPENCODE_API_KEY')
+if [[ -n "$real_key" ]]; then
+  export JAMJAR_CLASSIFIER_MODEL=$real_model
+fi
 docker compose up --build --detach
 
 answer=""
@@ -145,9 +150,23 @@ api() {
     --header 'Content-Type: application/json' --request "$method" "$@" "http://localhost:8080/api$path"
 }
 
+wait_for_job() {
+  local status
+  for _ in $(seq 1 90); do
+    job=$(api GET "/jobs/$1")
+    status=$(jq --raw-output .job.status <<<"$job")
+    if [[ "$status" != queued && "$status" != running ]]; then
+      break
+    fi
+    sleep 2
+  done
+}
+
+how_it_ended='.job | .status + (if .status_note == "" then "" else ": " + .status_note end)'
+
 run_real_job() {
-  local model=opencode-go/deepseek-v4.1-flash answer job id status live
-  if [[ -z "$(docker compose config --format json | jq --raw-output '.services["jamjar-core"].environment.OPENCODE_API_KEY')" ]]; then
+  local model=$real_model answer job id live
+  if [[ -z "$real_key" ]]; then
     same "a real job can run" "a key in OPENCODE_API_KEY" "none: add it as a GitHub Actions secret, or to .env on your own machine"
     return
   fi
@@ -174,16 +193,9 @@ run_real_job() {
     same "a real job starts" "a job" "$answer"
     return
   fi
-  for _ in $(seq 1 90); do
-    job=$(api GET "/jobs/$id")
-    status=$(jq --raw-output .job.status <<<"$job")
-    if [[ "$status" != queued && "$status" != running ]]; then
-      break
-    fi
-    sleep 2
-  done
+  wait_for_job "$id"
   kill "$live" || echo "the live channel ended before the job did" >&2
-  same "a real job on $model finishes" "done" "$(jq --raw-output '.job | .status + (if .status_note == "" then "" else ": " + .status_note end)' <<<"$job")"
+  same "a real job on $model finishes" "done" "$(jq --raw-output "$how_it_ended" <<<"$job")"
   same "its agent described a command" true \
     "$(jq '[.messages[].steps[]? | select(.command != "" and .description != "")] | length > 0' <<<"$job")"
   same "its command ran in the sandbox as the job's user" $'1\n{"exit_code":0}' \
@@ -198,6 +210,7 @@ run_real_job() {
 run_real_job
 
 source scripts/checks/web.sh
+source scripts/checks/web-jobs.sh
 
 if ((failures > 0)); then
   fail "$failures of the checks above did not hold"

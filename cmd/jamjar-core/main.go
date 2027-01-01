@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/llm"
+	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/page"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 	"github.com/aaronburt/jamjar/internal/server"
@@ -24,7 +26,9 @@ import (
 const (
 	databasePath          = "/data/jamjar.db"
 	sandboxAddress        = "http://jamjar-sandbox:" + sandbox.Port
+	webAddress            = "http://jamjar-web-tools:8082"
 	listenAddressVariable = "JAMJAR_LISTEN_ADDRESS"
+	classifierVariable    = "JAMJAR_CLASSIFIER_MODEL"
 	publicURLVariable     = "JAMJAR_PUBLIC_URL"
 	shutdownTimeout       = 10 * time.Second
 )
@@ -34,6 +38,8 @@ type settings struct {
 	publicURL      string
 	sandboxAddress string
 	sandboxKey     string
+	webAddress     string
+	classifier     string
 	providers      map[string]llm.Provider
 }
 
@@ -47,7 +53,7 @@ func main() {
 		logger.Error("jamjar-core could not listen", "error", err)
 		os.Exit(1)
 	}
-	database, helper, err := places()
+	database, helper, web, err := places()
 	if err != nil {
 		logger.Error("jamjar-core could not start", "error", err)
 		os.Exit(1)
@@ -57,6 +63,8 @@ func main() {
 		publicURL:      os.Getenv(publicURLVariable),
 		sandboxAddress: helper,
 		sandboxKey:     os.Getenv(sandbox.KeyVariable),
+		webAddress:     web,
+		classifier:     os.Getenv(classifierVariable),
 		providers:      llm.ProvidersFromEnv(os.Getenv),
 	}); err != nil {
 		logger.Error("jamjar-core stopped", "error", err)
@@ -73,6 +81,21 @@ func listen(address string) (net.Listener, error) {
 		return nil, fmt.Errorf("%s %q must name one address, so that the sandbox's network finds no core port", listenAddressVariable, address)
 	}
 	return net.Listen("tcp", address)
+}
+
+func newClassifier(model string, models *llm.Client, database *store.Store, logger *slog.Logger) (*outside.Classifier, error) {
+	if model == "" {
+		logger.Warn("web access is off until " + classifierVariable + " names a model")
+		return nil, nil
+	}
+	provider, _, ok := llm.SplitModel(model)
+	if !ok {
+		return nil, fmt.Errorf("%s %q must be named provider/model", classifierVariable, model)
+	}
+	if !slices.Contains(models.Providers(), provider) {
+		return nil, fmt.Errorf("%s names %s, which has no key or address in the settings file", classifierVariable, provider)
+	}
+	return outside.NewClassifier(model, models, database, logger), nil
 }
 
 func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settings settings) (err error) {
@@ -95,15 +118,22 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	}
 	defer models.Close()
 
+	classifier, err := newClassifier(settings.classifier, models, database, logger)
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	gate := outside.New(outside.Config{Address: settings.webAddress, Settings: database, Classifier: classifier, Logger: logger})
+
 	pages := live.NewHub(database, logger)
 	defer pages.Close()
 	jobs := agent.New(agent.Config{
-		Store:  database,
-		Model:  models,
-		Live:   pages,
-		Tools:  []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey))},
-		Logger: logger,
-		Now:    time.Now,
+		Store:   database,
+		Model:   models,
+		Outside: gate,
+		Live:    pages,
+		Tools:   []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey))},
+		Logger:  logger,
+		Now:     time.Now,
 	})
 	pageFiles, err := page.Files()
 	if err != nil {
@@ -113,14 +143,15 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		logger.Warn("this core was built without its page and serves a placeholder")
 	}
 	handler, err := server.New(server.Config{
-		Store:     database,
-		Logger:    logger,
-		PublicURL: publicURL,
-		Providers: models.Providers(),
-		Jobs:      jobs,
-		Live:      pages,
-		Page:      pageFiles,
-		Now:       time.Now,
+		Store:           database,
+		Logger:          logger,
+		PublicURL:       publicURL,
+		Providers:       models.Providers(),
+		ClassifierModel: settings.classifier,
+		Jobs:            jobs,
+		Live:            pages,
+		Page:            pageFiles,
+		Now:             time.Now,
 	})
 	if err != nil {
 		return errors.Join(err, listener.Close())

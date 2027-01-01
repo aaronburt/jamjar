@@ -2,6 +2,6 @@
 
 package main
 
-func places() (database, helper string, err error) {
-	return databasePath, sandboxAddress, nil
+func places() (database, helper, web string, err error) {
+	return databasePath, sandboxAddress, webAddress, nil
 }

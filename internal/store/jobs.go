@@ -160,6 +160,9 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, text string, a
 			return err
 		}
 		found = true
+		if err := denyPendingChecks(ctx, tx, jobID); err != nil {
+			return err
+		}
 		if message, err = insertOwnerMessage(ctx, tx, jobID, text, at); err != nil {
 			return err
 		}

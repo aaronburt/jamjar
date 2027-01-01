@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -71,14 +72,23 @@ func toolContent(call toolCall, output string, failed bool) (string, error) {
 	return string(content), nil
 }
 
+type callKey struct {
+	messageID int64
+	callID    string
+}
+
 type storedConversation struct {
 	rows    []store.Message
-	results map[string]toolMessage
+	results map[callKey]toolMessage
 }
 
 func readConversation(rows []store.Message) (storedConversation, error) {
-	conversation := storedConversation{rows: rows, results: map[string]toolMessage{}}
+	conversation := storedConversation{rows: rows, results: map[callKey]toolMessage{}}
+	var askedBy int64
 	for _, row := range rows {
+		if row.Role == store.RoleAgent {
+			askedBy = row.ID
+		}
 		if row.Role != store.RoleTool {
 			continue
 		}
@@ -86,7 +96,7 @@ func readConversation(rows []store.Message) (storedConversation, error) {
 		if err := json.Unmarshal([]byte(row.Content), &result); err != nil {
 			return storedConversation{}, fmt.Errorf("message %d: %w", row.ID, err)
 		}
-		conversation.results[result.ToolCallID] = result
+		conversation.results[callKey{askedBy, result.ToolCallID}] = result
 	}
 	return conversation, nil
 }
@@ -116,7 +126,7 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 			}
 			messages = append(messages, message)
 			for _, call := range agent.ToolCalls {
-				result, finished := stored.results[call.ID]
+				result, finished := stored.results[callKey{row.ID, call.ID}]
 				if !finished {
 					result = toolMessage{Output: unfinishedResult, IsError: true}
 				}
@@ -127,24 +137,23 @@ func toConversation(rows []store.Message) ([]llm.Message, error) {
 	return messages, nil
 }
 
-func (c storedConversation) interruptedCalls() ([]toolCall, error) {
-	for index := len(c.rows) - 1; index >= 0; index-- {
-		switch c.rows[index].Role {
+func (c storedConversation) unfinishedCalls() (message store.Message, unfinished []toolCall, ownerSpoke bool, err error) {
+	for _, row := range slices.Backward(c.rows) {
+		switch row.Role {
 		case store.RoleOwner:
-			return nil, nil
+			ownerSpoke = true
 		case store.RoleAgent:
 			var agent agentMessage
-			if err := json.Unmarshal([]byte(c.rows[index].Content), &agent); err != nil {
-				return nil, fmt.Errorf("message %d: %w", c.rows[index].ID, err)
+			if err := json.Unmarshal([]byte(row.Content), &agent); err != nil {
+				return store.Message{}, nil, false, fmt.Errorf("message %d: %w", row.ID, err)
 			}
-			var interrupted []toolCall
 			for _, call := range agent.ToolCalls {
-				if _, finished := c.results[call.ID]; !finished {
-					interrupted = append(interrupted, call)
+				if _, finished := c.results[callKey{row.ID, call.ID}]; !finished {
+					unfinished = append(unfinished, call)
 				}
 			}
-			return interrupted, nil
+			return row, unfinished, ownerSpoke, nil
 		}
 	}
-	return nil, nil
+	return store.Message{}, nil, ownerSpoke, nil
 }

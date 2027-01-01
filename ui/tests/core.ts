@@ -33,6 +33,7 @@ async function startCore(standIn: StandIn) {
       JAMJAR_SANDBOX_KEY: randomBytes(32).toString("hex"),
       JAMJAR_TEST_DATABASE: join(folder, "jamjar.db"),
       JAMJAR_TEST_SANDBOX: standIn.address,
+      JAMJAR_TEST_WEB: standIn.address,
       VLLM_URL: standIn.address,
     },
   });

@@ -3,11 +3,14 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -49,6 +52,7 @@ type jobEnvelope struct {
 	Job      jobJSON       `json:"job"`
 	Message  *messageJSON  `json:"message,omitempty"`
 	Messages []messageJSON `json:"messages,omitempty"`
+	Checks   []checkJSON   `json:"checks,omitempty"`
 }
 
 type jobListEnvelope struct {
@@ -82,6 +86,7 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 		var stored struct {
 			ToolCalls []struct {
 				ID        string                     `json:"id"`
+				Name      string                     `json:"name"`
 				Arguments map[string]json.RawMessage `json:"arguments"`
 			} `json:"tool_calls"`
 		}
@@ -89,11 +94,7 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 			return messageJSON{}, fmt.Errorf("read stored agent message %d: %w", message.ID, err)
 		}
 		for _, call := range stored.ToolCalls {
-			answer.Steps = append(answer.Steps, stepJSON{
-				ID:          call.ID,
-				Description: textOrNothing(call.Arguments["description"]),
-				Command:     textOrNothing(call.Arguments["command"]),
-			})
+			answer.Steps = append(answer.Steps, toStepJSON(call.ID, call.Name, call.Arguments))
 		}
 	case store.RoleTool:
 		var stored struct {
@@ -106,6 +107,20 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 		answer.StepID, answer.Failed = stored.ToolCallID, &stored.IsError
 	}
 	return answer, nil
+}
+
+func toStepJSON(id, tool string, arguments map[string]json.RawMessage) stepJSON {
+	step := stepJSON{ID: id, Description: textOrNothing(arguments["description"]), Command: textOrNothing(arguments["command"])}
+	if reason := textOrNothing(arguments[outside.ReasonArgument]); reason != "" && step.Command == "" {
+		words := []string{tool}
+		for _, name := range slices.Sorted(maps.Keys(arguments)) {
+			if name != outside.ReasonArgument {
+				words = append(words, textOrNothing(arguments[name]))
+			}
+		}
+		step.Description, step.Command = reason, strings.Join(words, " ")
+	}
+	return step
 }
 
 func textOrNothing(argument json.RawMessage) string {
@@ -183,7 +198,15 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	checks, err := s.store.JobChecks(r.Context(), id)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
 	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
+	for _, check := range checks {
+		envelope.Checks = append(envelope.Checks, toCheckJSON(check))
+	}
 	for _, message := range messages {
 		answer, err := toMessageJSON(message)
 		if err != nil {

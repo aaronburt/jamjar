@@ -29,26 +29,33 @@ type Tool struct {
 	Run         func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error)
 }
 
-func (r *Runner) runTools(ctx context.Context, jobID int64, calls []toolCall, progress *live.Run) (failureNote string, err error) {
+func (r *Runner) runTools(ctx context.Context, message store.Message, calls []toolCall, progress *live.Run) (stop, error) {
 	for _, call := range calls {
 		progress.Begin(live.SourceCommand)
-		result, err := r.runTool(ctx, jobID, call, progress.Write)
+		result, asking, err := r.runCall(ctx, message, call, progress.Write)
 		if ctx.Err() != nil {
-			return "", store.ErrJobNotRunning
+			return stop{}, store.ErrJobNotRunning
 		}
 		if err != nil {
-			return fmt.Sprintf("The tool %s could not run: %s", call.Name, err), nil
+			return stop{status: store.StatusFailed, note: fmt.Sprintf("The tool %s could not run: %s", call.Name, err)}, nil
 		}
-		output := cutInTheMiddle(result.Output)
-		content, err := toolContent(call, output, result.Failed)
-		if err != nil {
-			return "", err
+		if asking {
+			return stop{status: store.StatusWaiting, note: askingNote, asking: true}, nil
 		}
-		if err := r.saveToolMessage(ctx, jobID, output, content); err != nil {
-			return "", err
+		if err := r.saveResult(ctx, message.JobID, call, result); err != nil {
+			return stop{}, err
 		}
 	}
-	return "", nil
+	return stop{}, nil
+}
+
+func (r *Runner) saveResult(ctx context.Context, jobID int64, call toolCall, result Result) error {
+	output := cutInTheMiddle(result.Output)
+	content, err := toolContent(call, output, result.Failed)
+	if err != nil {
+		return err
+	}
+	return r.saveToolMessage(ctx, jobID, output, content)
 }
 
 func (r *Runner) saveToolMessage(ctx context.Context, jobID int64, output, content string) error {
@@ -60,38 +67,27 @@ func (r *Runner) saveToolMessage(ctx context.Context, jobID int64, output, conte
 	return nil
 }
 
-func (r *Runner) runTool(ctx context.Context, jobID int64, call toolCall, output func(text string)) (Result, error) {
+func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCall, output func(text string)) (result Result, asking bool, err error) {
 	for _, tool := range r.tools {
 		if tool.Name != call.Name {
 			continue
 		}
 		if call.invalid {
-			return Result{Output: badArgumentsResult, Failed: true}, nil
+			return Result{Output: badArgumentsResult, Failed: true}, false, nil
 		}
-		return tool.Run(ctx, jobID, call.Arguments, output)
+		result, err = tool.Run(ctx, message.JobID, call.Arguments, output)
+		return result, false, err
 	}
-	return Result{Output: fmt.Sprintf("There is no tool named %s.", call.Name), Failed: true}, nil
-}
-
-func (r *Runner) storeInterruptedResults(ctx context.Context, jobID int64, rows []store.Message) error {
-	stored, err := readConversation(rows)
+	webTools, err := r.webTools(ctx)
 	if err != nil {
-		return err
+		return Result{}, false, err
 	}
-	interrupted, err := stored.interruptedCalls()
-	if err != nil {
-		return err
-	}
-	for _, call := range interrupted {
-		content, err := toolContent(call, interruptedResult, true)
-		if err != nil {
-			return err
-		}
-		if err := r.saveToolMessage(ctx, jobID, interruptedResult, content); err != nil {
-			return err
+	for _, tool := range webTools {
+		if tool.Name == call.Name {
+			return r.runWebCall(ctx, message, tool, call)
 		}
 	}
-	return nil
+	return Result{Output: fmt.Sprintf("There is no tool named %s.", call.Name), Failed: true}, false, nil
 }
 
 func cutInTheMiddle(output string) string {
