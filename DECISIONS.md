@@ -356,6 +356,17 @@ Ask level: Strict
 - Revisit when: OWASP's guidance or its minimum settings change.
 - Check: none
 
+### D34 Change the database with our own numbered SQL files
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The SQLite file (D5) must be upgraded safely when a release adds a table or column. Jammy ships numbered SQL files inside the server and applies new ones at start.
+- Decision: Database changes are numbered SQL files built into the server, applied in order at start by a small runner of our own that records each one.
+- Options considered: Own numbered SQL files (no dependency, automatic at start; no command to step backwards; moderate to undo). A migration library (ready upgrade, undo and status commands; one more dependency in the core; moderate to undo).
+- Consequences: The trusted program stays small and upgrades need no manual step. Undoing a change means writing a new file.
+- Revisit when: A live database needs stepping backwards.
+- Check: none
+
 ## Proposed
 
 ## Delegations
