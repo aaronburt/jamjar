@@ -36,6 +36,7 @@ async function startCore(standIn: StandIn, host: string) {
       JAMJAR_LISTEN_ADDRESS: `127.0.0.1:${port}`,
       JAMJAR_PUBLIC_URL: address,
       JAMJAR_SANDBOX_KEY: randomBytes(32).toString("hex"),
+      JAMJAR_FILTER_KEY: randomBytes(32).toString("hex"),
       JAMJAR_TEST_DATABASE: join(folder, "jamjar.db"),
       JAMJAR_TEST_SANDBOX: standIn.address,
       JAMJAR_TEST_WEB: standIn.address,

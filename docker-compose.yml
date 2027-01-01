@@ -20,6 +20,7 @@ services:
       JAMJAR_LISTEN_ADDRESS: jamjar-front:8080
       JAMJAR_PUBLIC_URL: ${JAMJAR_PUBLIC_URL:-http://localhost:8080}
       JAMJAR_SANDBOX_KEY: ${JAMJAR_SANDBOX_KEY:?run ./scripts/setup.sh first}
+      JAMJAR_FILTER_KEY: ${JAMJAR_FILTER_KEY:?run ./scripts/setup.sh again}
       JAMJAR_MASTER_KEY: ${JAMJAR_MASTER_KEY:?run ./scripts/setup.sh first}
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -66,6 +67,28 @@ services:
       jamjar_sandbox: {}
     volumes:
       - jamjar_jobs:/jobs
+
+  jamjar-filter:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.filter
+    container_name: jamjar-filter
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    pids_limit: 128
+    environment:
+      JAMJAR_FILTER_KEY: ${JAMJAR_FILTER_KEY:?run ./scripts/setup.sh again}
+      JAMJAR_PUBLIC_URL: ${JAMJAR_PUBLIC_URL:-http://localhost:8080}
+    networks:
+      jamjar_sandbox:
+        aliases:
+          - jamjar-sandbox-filter
+      jamjar_outbound: {}
 
   jamjar-web:
     build:
@@ -143,6 +166,9 @@ networks:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
+  jamjar_outbound:
+    name: jamjar_outbound
+    driver: bridge
   jamjar_web:
     name: jamjar_web
     driver: bridge

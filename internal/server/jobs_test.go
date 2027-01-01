@@ -17,19 +17,21 @@ import (
 )
 
 type jobBody struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Status      string `json:"status"`
-	StatusNote  string `json:"status_note"`
-	Model       string `json:"model"`
-	Thinking    string `json:"thinking"`
-	SafetyCheck bool   `json:"safety_check"`
-	Web         bool   `json:"web"`
-	Commands    bool   `json:"commands"`
-	Memory      bool   `json:"memory"`
-	Jam         string `json:"jam"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Status      string   `json:"status"`
+	StatusNote  string   `json:"status_note"`
+	Model       string   `json:"model"`
+	Thinking    string   `json:"thinking"`
+	SafetyCheck bool     `json:"safety_check"`
+	Web         bool     `json:"web"`
+	Commands    bool     `json:"commands"`
+	Internet    string   `json:"internet"`
+	OpenedSites []string `json:"opened_sites"`
+	Memory      bool     `json:"memory"`
+	Jam         string   `json:"jam"`
+	CreatedAt   string   `json:"created_at"`
+	UpdatedAt   string   `json:"updated_at"`
 }
 
 type stepBody struct {
@@ -120,7 +122,7 @@ func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", SafetyCheck: true, Web: true, Commands: true, Memory: true, Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", SafetyCheck: true, Web: true, Commands: true, Memory: true, Internet: "limited", OpenedSites: []string{}, Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
 	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, job.ID)
 }
 

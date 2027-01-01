@@ -19,7 +19,7 @@ run_chat_permissions() {
     api POST /jobs --data @- | jq --raw-output '.job.id // .error.message')
   wait_for_job "$id"
   same "a chat with the web off finishes" done "$(jq --raw-output "$how_it_ended" <<<"$job")"
-  same "it made no web call" 0 "$(jq '.checks // [] | length' <<<"$job")"
+  same "it made no web call" "" "$(jq --raw-output "$web_calls" <<<"$job")"
 
   same "commands can be checked, with the owner's own rule" "true $rule" \
     "$(jq --null-input --arg rule "$rule" '{check_commands: true, classifier_strict_about: $rule}' |

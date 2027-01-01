@@ -25,6 +25,7 @@ type Result struct {
 type Tool struct {
 	Name        string
 	Description string
+	Describe    func(internetLevel string) string
 	Parameters  json.RawMessage
 	Run         func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error)
 }
@@ -96,6 +97,9 @@ func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCa
 		}
 		if tool.Name == outside.CommandTool {
 			return r.runCommand(ctx, message, job, tool, call, output)
+		}
+		if tool.Name == outside.SiteTool {
+			return r.openSite(ctx, message, job, tool, call)
 		}
 		if tool.Name == SuggestNote && !job.Memory {
 			return Result{Output: memoryOffResult, Failed: true}, false, nil

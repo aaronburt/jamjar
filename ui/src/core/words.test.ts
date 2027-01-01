@@ -62,6 +62,7 @@ const check: Check = {
 test.each([
   ["web_search", "Web search · “shoes”", "Allow this search"],
   ["read_page", "Web page · shoes", "Allow this page"],
+  ["open_site", "shoes", "Open this website"],
   ["send_mail", "send_mail · shoes", "Allow this call"],
 ])("a request to use %s names the call", (tool, call, allow) => {
   expect(requestWords({ ...check, tool })).toMatchObject({ call, allow });
@@ -71,6 +72,7 @@ test.each([
   ["web_search", "Allow this web search?"],
   ["read_page", "Allow this web page?"],
   ["run_command", "Allow this command?"],
+  ["open_site", "Open this website to commands?"],
   ["other", "Allow this call?"],
 ])("with the safety check off, a %s call asks %s", (tool, question) => {
   expect(requestWords({ ...check, tool, verdict: "unchecked" })).toEqual({

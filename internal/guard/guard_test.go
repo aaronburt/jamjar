@@ -1,7 +1,8 @@
-package web_test
+package guard_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"io"
 	"log/slog"
@@ -15,7 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/aaronburt/jamjar/internal/web"
+	"github.com/aaronburt/jamjar/internal/guard"
 )
 
 const (
@@ -52,7 +53,7 @@ func TestOnlyPublicAddressesCount(t *testing.T) {
 		"fec0::1":              false,
 		"ff02::1":              false,
 	} {
-		assert.Equal(t, public, web.IsPublic(netip.MustParseAddr(address)), address)
+		assert.Equal(t, public, guard.IsPublic(netip.MustParseAddr(address)), address)
 	}
 }
 
@@ -66,9 +67,14 @@ func quiet() *slog.Logger {
 
 func startGuard(t *testing.T) string {
 	t.Helper()
-	guard := httptest.NewServer(web.NewGuard(allowAllButPrivateHost, quiet()))
-	t.Cleanup(guard.Close)
-	return guard.URL
+	return startGuardWith(t, guard.Config{Allowed: allowAllButPrivateHost, Logger: quiet()})
+}
+
+func startGuardWith(t *testing.T, config guard.Config) string {
+	t.Helper()
+	proxy := httptest.NewServer(guard.New(config))
+	t.Cleanup(proxy.Close)
+	return proxy.URL
 }
 
 func startSite(t *testing.T, host string, secure bool, handler http.Handler) string {
@@ -87,9 +93,9 @@ func startSite(t *testing.T, host string, secure bool, handler http.Handler) str
 	return site.URL
 }
 
-func throughGuard(t *testing.T, guard string) *http.Client {
+func throughGuard(t *testing.T, proxy string) *http.Client {
 	t.Helper()
-	address, err := url.Parse(guard)
+	address, err := url.Parse(proxy)
 	require.NoError(t, err)
 	return &http.Client{Transport: &http.Transport{
 		Proxy:           http.ProxyURL(address),
@@ -145,4 +151,50 @@ func TestGuardIsNotAWebsite(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, response.Body.Close())
 	assert.Equal(t, http.StatusBadRequest, response.StatusCode)
+}
+
+func TestGuardClosesAConnectionThatNamesAnotherSite(t *testing.T) {
+	reached := false
+	site := startSite(t, publicHost, true, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	parsed, err := url.Parse(site)
+	require.NoError(t, err)
+	proxy := startGuardWith(t, guard.Config{
+		Connect: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, parsed.Host)
+		},
+		MatchNames: true,
+		Logger:     quiet(),
+	})
+
+	for named, opens := range map[string]bool{"open.example": true, "other.example": false, "": false} {
+		reached = false
+		client := throughGuard(t, proxy)
+		client.Transport.(*http.Transport).TLSClientConfig.ServerName = named
+		address := "https://open.example/"
+		if named == "" {
+			client.Transport.(*http.Transport).TLSClientConfig.ServerName = "127.0.0.9"
+		}
+		response, err := client.Get(address)
+		if opens {
+			require.NoError(t, err)
+			require.NoError(t, response.Body.Close())
+		} else {
+			require.Error(t, err, named)
+		}
+		assert.Equal(t, opens, reached, named)
+	}
+}
+
+func TestGuardSaysWhyItRefuses(t *testing.T) {
+	proxy := startGuardWith(t, guard.Config{
+		Refuse: func(*http.Request) error { return guard.Refusal{Status: http.StatusForbidden, Words: "not this one"} },
+		Logger: quiet(),
+	})
+	response, err := throughGuard(t, proxy).Get("http://open.example/")
+	require.NoError(t, err)
+	body, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	assert.Equal(t, http.StatusForbidden, response.StatusCode)
+	assert.Equal(t, "not this one\n", string(body))
 }

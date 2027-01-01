@@ -30,7 +30,7 @@ run_web_jobs() {
   id=$(start_job "$page If you cannot, say so.")
   wait_for_job "$id"
   same "a job with web access off still finishes" done "$(jq --raw-output "$how_it_ended" <<<"$job")"
-  same "no web call was made while it was off" 0 "$(jq '.checks // [] | length' <<<"$job")"
+  same "no web call was made while it was off" "" "$(jq --raw-output "$web_calls" <<<"$job")"
   api PUT /settings --data '{"web_access":true}' >/dev/null
 }
 

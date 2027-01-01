@@ -31,7 +31,7 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	job, message, err := s.CreateJob(ctx, NewJob{Title: "Sort the photos", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Message: NewMessage{Text: "Sort the photos\nby year"}}, noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Memory: true, Internet: "offline", Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
 	assert.Equal(t, Message{ID: 1, JobID: 1, JobPublicID: job.PublicID, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)

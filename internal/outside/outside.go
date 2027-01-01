@@ -21,6 +21,7 @@ const (
 	ServerSandbox = "sandbox"
 
 	CommandTool = "run_command"
+	SiteTool    = "open_site"
 	SearchTool  = "web_search"
 	ReadTool    = "read_page"
 

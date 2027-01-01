@@ -137,6 +137,8 @@ export function StartScreen({
       commands: choices.commands ?? settings.new_chat_commands,
       memory: choices.memory ?? settings.new_chat_memory,
       safety_check: choices.safety_check ?? settings.new_chat_safety_check,
+      internet: choices.internet ?? settings.new_chat_internet,
+      opened_sites: [],
     };
     const missing = chat.web
       ? webMissing(settings, chat.safety_check)

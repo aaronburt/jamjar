@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/aaronburt/jamjar/internal/agent"
+	"github.com/aaronburt/jamjar/internal/internet"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
@@ -25,19 +27,21 @@ const (
 )
 
 type jobJSON struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Status      string `json:"status"`
-	StatusNote  string `json:"status_note"`
-	Model       string `json:"model"`
-	Thinking    string `json:"thinking"`
-	SafetyCheck bool   `json:"safety_check"`
-	Web         bool   `json:"web"`
-	Commands    bool   `json:"commands"`
-	Memory      bool   `json:"memory"`
-	Jam         string `json:"jam"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Status      string   `json:"status"`
+	StatusNote  string   `json:"status_note"`
+	Model       string   `json:"model"`
+	Thinking    string   `json:"thinking"`
+	SafetyCheck bool     `json:"safety_check"`
+	Web         bool     `json:"web"`
+	Commands    bool     `json:"commands"`
+	Memory      bool     `json:"memory"`
+	Internet    string   `json:"internet"`
+	OpenedSites []string `json:"opened_sites"`
+	Jam         string   `json:"jam"`
+	CreatedAt   string   `json:"created_at"`
+	UpdatedAt   string   `json:"updated_at"`
 }
 
 type stepJSON struct {
@@ -73,6 +77,7 @@ type jobChangeRequest struct {
 	Web         *bool   `json:"web"`
 	Commands    *bool   `json:"commands"`
 	Memory      *bool   `json:"memory"`
+	Internet    *string `json:"internet"`
 }
 
 type jobEnvelope struct {
@@ -101,6 +106,8 @@ func toJobJSON(job store.Job) jobJSON {
 		Web:         job.Web,
 		Commands:    job.Commands,
 		Memory:      job.Memory,
+		Internet:    job.Internet,
+		OpenedSites: append([]string{}, job.OpenedSites...),
 		Jam:         job.Jam,
 		CreatedAt:   job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   job.UpdatedAt.UTC().Format(time.RFC3339),
@@ -217,6 +224,16 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		}
 		*allowed.on = value != outside.SwitchOff
 	}
+	if request.Internet != nil {
+		asked.Internet = *request.Internet
+	} else {
+		level, _, err := s.store.Setting(r.Context(), newChatInternetSetting)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		asked.Internet = cmp.Or(level, internet.Limited)
+	}
 	if !s.filesAreAllowed(w, r, asked.Commands, message) {
 		return
 	}
@@ -330,7 +347,18 @@ func (s *server) filesAreAllowed(w http.ResponseWriter, r *http.Request, command
 }
 
 func (s *server) changeIsValid(w http.ResponseWriter, r *http.Request, change jobChangeRequest) bool {
+	if change.Internet != nil && !s.levelIsKnown(w, r, "internet", *change.Internet) {
+		return false
+	}
 	return change.Model == nil || s.modelIsUsable(w, r, "model", *change.Model)
+}
+
+func (s *server) levelIsKnown(w http.ResponseWriter, r *http.Request, field, level string) bool {
+	if slices.Contains(internet.Levels, level) {
+		return true
+	}
+	s.writeError(w, r, http.StatusBadRequest, "invalid_request", field+" must be offline, limited or full.")
+	return false
 }
 
 func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {

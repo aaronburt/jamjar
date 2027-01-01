@@ -134,7 +134,7 @@ func TestTheOwnersRulesFollowTheLevelAndThePrivateRuleFollowsThem(t *testing.T) 
 	system := systemFor(fakeSettings{RelaxedSetting: "News sites", StrictSetting: "Shops"}, false)
 
 	places := []int{}
-	for _, part := range []string{strictnessRules[Balanced].calls, relaxedRule + "News sites", strictRule + "Shops", ownRulesWin, privateRule} {
+	for _, part := range []string{strictnessRules[Balanced].calls, relaxedRule + "News sites", strictRule + "Shops", ownRulesWin, siteRule, privateRule} {
 		require.Contains(t, system, part)
 		places = append(places, strings.Index(system, part))
 	}
@@ -154,4 +154,13 @@ func TestAChatThatMayBrowseAnyTopicKeepsTheOwnersAndThePrivateRule(t *testing.T)
 func TestCommandsAreNamedOnlyWhileTheyAreChecked(t *testing.T) {
 	assert.Contains(t, systemFor(fakeSettings{CommandsSetting: SwitchOn}, false), strictnessRules[Balanced].callsAndCommands)
 	assert.NotContains(t, systemFor(nil, false), "command")
+}
+
+func TestACommandSentForCheckingIsJudgedAsOneWhileTheSwitchIsOff(t *testing.T) {
+	model := &fakeModel{answers: []answered{{text: `{"verdict":"allow"}`}}}
+
+	verdict := NewClassifier(model, withModel(nil), quiet).Check(t.Context(), Question{Tool: CommandTool})
+
+	assert.Equal(t, store.VerdictAllowed, verdict.Verdict)
+	assert.Contains(t, model.requests[0].System, strictnessRules[Balanced].callsAndCommands)
 }
