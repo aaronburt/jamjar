@@ -23,11 +23,12 @@ import type { Session } from "../core/session";
 import type { Theme, ThemeChoice } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { NameField, NumberField } from "../parts/Field";
+import { NameField, NumberField, TimeField } from "../parts/Field";
 import { IconLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { ListRow } from "../parts/ListRow";
 import { Rows } from "../parts/Rows";
+import { SearchSelect } from "../parts/SearchSelect";
 import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
 import { defaultServiceName } from "../parts/ServiceName";
@@ -341,6 +342,13 @@ function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
             current={settings.title_model}
             onSave={(title_model) => onSave({ title_model })}
           />
+          <ModelRow
+            {...picking}
+            title="Home page heading"
+            user="it uses"
+            current={settings.heading_model}
+            onSave={(heading_model) => onSave({ heading_model })}
+          />
         </Rows>
       </Section>
     </>
@@ -425,39 +433,107 @@ function Appearance({
   const wide = useWide();
   const chosen = useSyncExternalStore(theme.subscribe, theme.get);
   return (
-    <Rows label="Appearance">
-      <li>
-        <NameField
-          label="JamJar’s name"
-          value={settings.service_name}
-          example={defaultServiceName}
-          most={30}
-          onSave={(service_name) => onSaveInPlace({ service_name })}
-        />
-      </li>
-      <ListRow title="Theme" under>
-        <Segmented
-          label="Theme"
-          options={[
-            {
-              value: "device",
-              label: themeNames.device,
-              icon: wide ? DesktopIcon : DeviceMobileIcon,
-            },
-            { value: "light", label: themeNames.light, icon: SunIcon },
-            { value: "dark", label: themeNames.dark, icon: MoonIcon },
-          ]}
-          value={chosen}
-          onChange={theme.choose}
-        />
-      </ListRow>
-      <li>
-        <Switch
-          label="Fold steps when a chat finishes"
-          on={settings.fold_steps}
-          onChange={(fold_steps) => onSave({ fold_steps })}
-        />
-      </li>
-    </Rows>
+    <>
+      <Rows label="Appearance">
+        <li>
+          <NameField
+            label="JamJar’s name"
+            value={settings.service_name}
+            example={defaultServiceName}
+            most={30}
+            onSave={(service_name) => onSaveInPlace({ service_name })}
+          />
+        </li>
+        <ListRow title="Theme" under>
+          <Segmented
+            label="Theme"
+            options={[
+              {
+                value: "device",
+                label: themeNames.device,
+                icon: wide ? DesktopIcon : DeviceMobileIcon,
+              },
+              { value: "light", label: themeNames.light, icon: SunIcon },
+              { value: "dark", label: themeNames.dark, icon: MoonIcon },
+            ]}
+            value={chosen}
+            onChange={theme.choose}
+          />
+        </ListRow>
+        <li>
+          <Switch
+            label="Fold steps when a chat finishes"
+            on={settings.fold_steps}
+            onChange={(fold_steps) => onSave({ fold_steps })}
+          />
+        </li>
+      </Rows>
+      <HomeHeading
+        settings={settings}
+        onSave={onSave}
+        onSaveInPlace={onSaveInPlace}
+      />
+    </>
+  );
+}
+
+const partsOfDay = [
+  { label: "Morning starts at", setting: "heading_morning" },
+  { label: "Afternoon starts at", setting: "heading_afternoon" },
+  { label: "Evening starts at", setting: "heading_evening" },
+  { label: "Night starts at", setting: "heading_night" },
+] as const;
+
+function HomeHeading({ settings, onSave, onSaveInPlace }: ChatsProps) {
+  return (
+    <Section title="Home page heading">
+      <Rows label="Home page heading">
+        <li>
+          <Switch
+            label="Suggested heading"
+            hint={
+              settings.suggested_heading && settings.heading_model === ""
+                ? "Waits until Home page heading has a model in Models."
+                : undefined
+            }
+            on={settings.suggested_heading}
+            onChange={(suggested_heading) => onSave({ suggested_heading })}
+          />
+        </li>
+        {settings.suggested_heading ? (
+          <>
+            {partsOfDay.map(({ label, setting }) => (
+              <li key={setting}>
+                <TimeField
+                  label={label}
+                  value={settings[setting]}
+                  onSave={(time) => onSaveInPlace({ [setting]: time })}
+                />
+              </li>
+            ))}
+            <li>
+              <NumberField
+                label="Recent chats it sees"
+                value={settings.heading_chats}
+                least={1}
+                most={50}
+                onSave={(heading_chats) => onSaveInPlace({ heading_chats })}
+              />
+            </li>
+            <li className="py-3">
+              <SearchSelect
+                label="Time zone"
+                hint=""
+                empty="No time zone has that name."
+                names={Intl.supportedValuesOf("timeZone")}
+                value={settings.time_zone}
+                listedOnly
+                onChoose={(time_zone) => onSave({ time_zone })}
+              />
+            </li>
+          </>
+        ) : null}
+      </Rows>
+    </Section>
   );
 }

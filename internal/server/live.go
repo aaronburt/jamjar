@@ -20,6 +20,7 @@ const (
 	liveTypeMessage = "message"
 	liveTypeCheck   = "check"
 	liveTypeText    = "live"
+	liveTypeHeading = "heading"
 	liveTypeNotes   = "notes"
 
 	closedNotSignedIn   = "not_signed_in"
@@ -38,6 +39,7 @@ type liveJSON struct {
 	Source  string       `json:"source,omitempty"`
 	Text    string       `json:"text,omitempty"`
 	Start   bool         `json:"start,omitempty"`
+	Heading *string      `json:"heading,omitempty"`
 }
 
 func toLiveJSON(event live.Event) (liveJSON, error) {
@@ -53,6 +55,8 @@ func toLiveJSON(event live.Event) (liveJSON, error) {
 		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobPublicID, Check: &check}, err
 	case event.Notes:
 		return liveJSON{Type: liveTypeNotes}, nil
+	case event.Heading != nil:
+		return liveJSON{Type: liveTypeHeading, Heading: event.Heading}, nil
 	default:
 		return liveJSON{Type: liveTypeText, JobID: event.Text.JobPublicID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
 	}

@@ -331,3 +331,51 @@ export function NumberField({
     </div>
   );
 }
+
+interface TimeFieldProps {
+  label: string;
+  value: string;
+  onSave: (value: string) => Promise<string | undefined>;
+}
+
+export function TimeField({ label, value, onSave }: TimeFieldProps) {
+  const id = useId();
+  const [time, setTime] = useState(value);
+  const [error, setError] = useState<string>();
+
+  const leave = async () => {
+    if (time === "") {
+      setError("Type a time.");
+      return;
+    }
+    setError(time === value ? undefined : await onSave(time));
+  };
+
+  return (
+    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <label
+        htmlFor={id}
+        className="min-w-0 flex-1 text-ui font-semibold text-ink"
+      >
+        {label}
+      </label>
+      <div className="flex-none">
+        <input
+          id={id}
+          type="time"
+          value={time}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputLook} px-4 tabular-nums`}
+          onChange={(event) => setTime(event.target.value)}
+          onBlur={() => void leave()}
+        />
+      </div>
+      {error ? (
+        <div className="w-full">
+          <FieldError id={`${id}-error`}>{error}</FieldError>
+        </div>
+      ) : null}
+    </div>
+  );
+}

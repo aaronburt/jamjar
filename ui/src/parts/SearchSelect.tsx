@@ -19,6 +19,7 @@ interface SearchSelectProps {
   names: string[];
   value: string;
   unavailable?: boolean;
+  listedOnly?: boolean;
   inputRef?: Ref<HTMLInputElement>;
   onChoose: (name: string) => void;
 }
@@ -31,6 +32,7 @@ export function SearchSelect({
   names,
   value,
   unavailable = false,
+  listedOnly = false,
   inputRef,
   onChoose,
 }: SearchSelectProps) {
@@ -39,7 +41,7 @@ export function SearchSelect({
   const known =
     value === "" || names.includes(value) ? names : [value, ...names];
   const typed = text.trim();
-  const isNew = /^\S+$/.test(typed) && !known.includes(typed);
+  const isNew = !listedOnly && /^\S+$/.test(typed) && !known.includes(typed);
   const choices = known.map((name) => ({ id: name, label: name }));
 
   return (

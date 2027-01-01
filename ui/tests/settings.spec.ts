@@ -188,6 +188,43 @@ signedInTest(
 );
 
 signedInTest(
+  "the heading waits for a model, and its times, chats and time zone can be changed",
+  async ({ page }) => {
+    await page.goto("/settings/appearance");
+    const on = page.getByRole("switch", { name: /Suggested heading/ });
+    await expect(on).toBeChecked();
+    await expect(on).toHaveAccessibleName(/Waits until Home page heading/);
+    const zone = page.getByRole("combobox", { name: "Time zone" });
+    await expect(zone).not.toHaveValue("");
+
+    const night = page.getByLabel("Night starts at");
+    await expect(night).toHaveValue("22:00");
+    await night.fill("23:30");
+    await night.blur();
+    await expect(page.getByText("Saved.")).toBeAttached();
+    const chats = page.getByLabel("Recent chats it sees");
+    await chats.fill("51");
+    await chats.blur();
+    await expect(chats).toHaveAccessibleDescription(
+      "Type a whole number from 1 to 50.",
+    );
+    await chats.fill("5");
+    await chats.blur();
+    await expectReadyToType(zone);
+    await zone.fill("Pacific/Auck");
+    await zone.press("Enter");
+    await expect(zone).toHaveValue("Pacific/Auckland");
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.reload();
+    await expect(night).toHaveValue("23:30");
+    await expect(chats).toHaveValue("5");
+    await expect(zone).toHaveValue("Pacific/Auckland");
+  },
+);
+
+signedInTest(
   "the theme is kept on the device and can follow it again",
   async ({ page }) => {
     await page.goto("/settings/appearance");
