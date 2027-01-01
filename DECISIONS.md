@@ -840,6 +840,17 @@ Ask level: Strict
 - Revisit when: Long unattended jobs fail on outages longer than a minute.
 - Check: The agent loop's tests.
 
+### D78 A run pauses after 50 model calls
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Each step of the agent loop is one paid model call, and a confused model can loop on the same command. Nothing capped a run, and up to three jobs run at once (D51).
+- Decision: A run, which is everything a job does between one owner message and the next time it stops, pauses after 50 model calls. The job becomes waiting with a note saying why, and the owner's reply starts a fresh run with a fresh count. The number becomes a setting in the page when the settings screen is built.
+- Options considered: Pause after 50 calls (caps a runaway job, easy to understand; a rough cap on money, and a big job needs a nudge). Pause at a token budget (closer to money; a sensible figure differs by model). No limit (nothing to tune; a looping model spends until stopped).
+- Consequences: One unattended run costs at most 50 calls. Long jobs stop for the owner partway.
+- Revisit when: Real jobs regularly need more than 50 calls, or call prices vary so much that a token budget fits better.
+- Check: The agent loop's tests.
+
 ## Proposed
 
 ## Delegations
