@@ -144,7 +144,7 @@ func TestTheLiveChannelSendsJobsMessagesAndLiveTextInTheApprovedShape(t *testing
 	assert.Equal(t, liveBody{Type: "live", JobID: started.ID, Source: "command", Text: "a.txt\n", Start: true}, readLive(t, conn))
 
 	tokens := 7
-	saved := store.Message{ID: 9, JobID: started.ID, Role: store.RoleAgent, Text: "Done.", InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: h.now}
+	saved := store.Message{ID: 9, JobID: started.ID, Role: store.RoleAgent, Text: "Done.", Content: `{"tool_calls":[]}`, InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: h.now}
 	h.live.MessageSaved(saved)
 	assert.Equal(t, liveBody{Type: "message", JobID: started.ID, Message: &messageBody{
 		ID: 9, Role: "agent", Text: "Done.", InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: "2027-01-01T12:00:00Z",

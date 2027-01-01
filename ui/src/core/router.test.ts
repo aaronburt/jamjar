@@ -25,6 +25,17 @@ test("each address has its screen and any other address has the not-found screen
   expect(screenAt("/")).toEqual({ name: "start" });
   expect(screenAt("/nowhere")).toEqual({ name: "not-found" });
   expect(screenAt("//")).toEqual({ name: "not-found" });
+  expect(screenAt("/jobs")).toEqual({ name: "jobs" });
+  expect(screenAt("/jobs/12")).toEqual({ name: "job", id: 12 });
+  for (const path of [
+    "/jobs/",
+    "/jobs/0",
+    "/jobs/012",
+    "/jobs/x",
+    "/jobs/1/2",
+  ]) {
+    expect(screenAt(path)).toEqual({ name: "not-found" });
+  }
 });
 
 test("going to an address adds it to the browser's history and tells listeners", () => {

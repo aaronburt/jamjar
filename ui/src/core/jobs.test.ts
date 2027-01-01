@@ -1,0 +1,347 @@
+import { expect, test } from "vitest";
+import { ApiError, type Api } from "./api";
+import {
+  conversation,
+  createJobs,
+  emptyJobs,
+  type Job,
+  type JobsState,
+  type Message,
+} from "./jobs";
+import { createStore } from "./store";
+
+function job(id: number, change: Partial<Job> = {}): Job {
+  return {
+    id,
+    title: `Job ${id}`,
+    status: "running",
+    status_note: "",
+    model: "openai/test-model",
+    jam: "raspberry",
+    created_at: "2027-01-01T12:00:00Z",
+    updated_at: "2027-01-01T12:00:00Z",
+    ...change,
+  };
+}
+
+function message(id: number, change: Partial<Message> = {}): Message {
+  return {
+    id,
+    role: "owner",
+    text: `Message ${id}`,
+    created_at: "2027-01-01T12:00:00Z",
+    ...change,
+  };
+}
+
+function jobsAnswering(
+  answer: (...call: unknown[]) => unknown,
+  initial: JobsState = emptyJobs,
+) {
+  const calls: unknown[][] = [];
+  const api: Api = {
+    call: (...call) => {
+      calls.push(call);
+      return Promise.resolve().then(() => answer(...call)) as never;
+    },
+  };
+  const store = createStore<JobsState>(initial);
+  let signedOut = 0;
+  const jobs = createJobs(api, store, () => signedOut++);
+  return { calls, store, jobs, signedOut: () => signedOut };
+}
+
+const openJobOne = (...call: unknown[]) =>
+  call[1] === "/api/jobs"
+    ? { jobs: [job(1)] }
+    : { job: job(1), messages: [message(1)] };
+
+test("loading reads the newest jobs and the default model", async () => {
+  const { jobs, store, calls } = jobsAnswering((_, address) =>
+    address === "/api/jobs"
+      ? { jobs: [job(2), job(1)] }
+      : { settings: { default_model: "openai/test-model" } },
+  );
+
+  await jobs.load();
+
+  expect(calls.map((call) => call[1])).toEqual(["/api/jobs", "/api/settings"]);
+  expect(store.get().jobs.map((each) => each.id)).toEqual([2, 1]);
+  expect(store.get().defaultModel).toBe("openai/test-model");
+});
+
+test("opening a job reads it with its messages", async () => {
+  const { jobs, store } = jobsAnswering(openJobOne);
+
+  await jobs.open(1);
+
+  expect(store.get().open).toEqual({
+    id: 1,
+    reading: "ready",
+    messages: [message(1)],
+  });
+  expect(store.get().jobs).toEqual([job(1)]);
+});
+
+test("opening a job that does not exist says so", async () => {
+  const { jobs, store } = jobsAnswering(() => {
+    throw new ApiError(404, "job_not_found");
+  });
+
+  await jobs.open(7);
+
+  expect(store.get().open).toEqual({ id: 7, reading: "missing", messages: [] });
+});
+
+test("a reading that ends after another job was opened is thrown away", async () => {
+  const { jobs, store } = jobsAnswering((_, address) => ({
+    job: job(address === "/api/jobs/1" ? 1 : 2),
+    messages: [message(address === "/api/jobs/1" ? 1 : 2)],
+  }));
+
+  const first = jobs.open(1);
+  const second = jobs.open(2);
+  await Promise.all([first, second]);
+
+  expect(store.get().open).toMatchObject({ id: 2, messages: [message(2)] });
+});
+
+test("what the live channel said while a job was being read is kept", async () => {
+  const { jobs, store } = jobsAnswering(openJobOne);
+
+  const reading = jobs.open(1);
+  jobs.hear({ type: "message", job_id: 1, message: message(2) });
+  jobs.hear({ type: "job", job: job(1, { status: "done" }) });
+  await reading;
+
+  expect(store.get().open?.messages.map((each) => each.id)).toEqual([1, 2]);
+  expect(store.get().jobs[0]?.status).toBe("done");
+});
+
+test("live jobs are added newest first and replaced in place", () => {
+  const { jobs, store } = jobsAnswering(() => undefined);
+
+  jobs.hear({ type: "job", job: job(1) });
+  jobs.hear({ type: "job", job: job(3) });
+  jobs.hear({ type: "job", job: job(2) });
+  jobs.hear({ type: "job", job: job(3, { status: "done" }) });
+
+  expect(store.get().jobs.map((each) => [each.id, each.status])).toEqual([
+    [3, "done"],
+    [2, "running"],
+    [1, "running"],
+  ]);
+});
+
+test("live text grows, starts over, and ends with the saved message", async () => {
+  const { jobs, store } = jobsAnswering(openJobOne);
+  await jobs.open(1);
+  const live = (text: string, start?: boolean) =>
+    jobs.hear({ type: "live", job_id: 1, source: "reply", text, start });
+
+  live("Let me ", true);
+  live("look.");
+  expect(store.get().live[1]).toEqual({
+    source: "reply",
+    text: "Let me look.",
+  });
+  live("Again", true);
+  expect(store.get().live[1]).toEqual({ source: "reply", text: "Again" });
+  jobs.hear({ type: "message", job_id: 1, message: message(2) });
+  expect(store.get().live[1]).toBeDefined();
+  jobs.hear({
+    type: "message",
+    job_id: 1,
+    message: message(3, { role: "agent" }),
+  });
+  expect(store.get().live[1]).toBeUndefined();
+});
+
+test("a job that stops running loses its live text", () => {
+  const { jobs, store } = jobsAnswering(() => undefined);
+  jobs.hear({
+    type: "live",
+    job_id: 1,
+    source: "reply",
+    text: "x",
+    start: true,
+  });
+
+  jobs.hear({ type: "job", job: job(1, { status: "stopped" }) });
+
+  expect(store.get().live[1]).toBeUndefined();
+});
+
+test("a saved message of a job that is not open is not kept", () => {
+  const { jobs, store } = jobsAnswering(() => undefined);
+
+  jobs.hear({ type: "message", job_id: 5, message: message(9) });
+
+  expect(store.get().open).toBeUndefined();
+});
+
+test("starting a job answers with its number", async () => {
+  const { jobs, store, calls } = jobsAnswering(() => ({ job: job(4) }));
+
+  expect(await jobs.start("Sort the photos")).toEqual({ ok: true, id: 4 });
+  expect(calls).toEqual([
+    ["POST", "/api/jobs", { message: "Sort the photos" }],
+  ]);
+  expect(store.get().jobs).toEqual([job(4)]);
+});
+
+test.each([
+  ["no_default_model", "no_default_model"],
+  ["provider_not_configured", "provider_not_configured"],
+  ["internal_error", "failed"],
+])("a refusal with the code %s is reported as %s", async (code, problem) => {
+  const { jobs } = jobsAnswering(() => {
+    throw new ApiError(409, code);
+  });
+
+  expect(await jobs.start("Sort the photos")).toEqual({ ok: false, problem });
+});
+
+test("a refusal because nobody is signed in asks for the password again", async () => {
+  const { jobs, signedOut } = jobsAnswering(() => {
+    throw new ApiError(401, "not_signed_in");
+  });
+
+  await jobs.start("Sort the photos");
+
+  expect(signedOut()).toBe(1);
+});
+
+test("replying and stopping call the job's own addresses", async () => {
+  const { jobs, calls } = jobsAnswering((_, address) =>
+    address === "/api/jobs/1/stop"
+      ? { job: job(1, { status: "stopped" }) }
+      : { job: job(1), message: message(2) },
+  );
+
+  await jobs.reply(1, "Go on");
+  await jobs.stop(1);
+
+  expect(calls).toEqual([
+    ["POST", "/api/jobs/1/messages", { message: "Go on" }],
+    ["POST", "/api/jobs/1/stop"],
+  ]);
+});
+
+test("the default model is saved and kept", async () => {
+  const { jobs, store, calls } = jobsAnswering(() => ({
+    settings: { default_model: "openai/other" },
+  }));
+
+  expect(await jobs.setDefaultModel("openai/other")).toEqual({ ok: true });
+  expect(calls).toEqual([
+    ["PUT", "/api/settings", { default_model: "openai/other" }],
+  ]);
+  expect(store.get().defaultModel).toBe("openai/other");
+});
+
+const step = (id: string, description = `Step ${id}`) => ({
+  id,
+  description,
+  command: `run ${id}`,
+});
+const result = (id: number, stepID: string, failed = false) =>
+  message(id, { role: "tool", text: `output ${id}`, step_id: stepID, failed });
+
+test("a conversation joins an agent's messages and pairs each step with its result", () => {
+  const turns = conversation(
+    [
+      message(1),
+      message(2, {
+        role: "agent",
+        text: "Looking.",
+        steps: [step("a"), step("b")],
+      }),
+      result(3, "a"),
+      result(4, "b", true),
+      message(5, { role: "agent", text: "Done." }),
+      message(6),
+    ],
+    job(1, { status: "done" }),
+    undefined,
+  );
+
+  expect(turns).toEqual([
+    { key: 1, who: "owner", text: "Message 1" },
+    {
+      key: 2,
+      who: "agent",
+      parts: [
+        {
+          key: 2,
+          text: "Looking.",
+          steps: [
+            { ...step("a"), state: "done", output: "output 3" },
+            { ...step("b"), state: "failed", output: "output 4" },
+          ],
+        },
+        { key: 5, text: "Done.", steps: [] },
+      ],
+      writing: undefined,
+    },
+    { key: 6, who: "owner", text: "Message 6" },
+  ]);
+});
+
+test("a result belongs to the latest step of its name", () => {
+  const turns = conversation(
+    [
+      message(1, { role: "agent", steps: [step("a")] }),
+      result(2, "a"),
+      message(3, { role: "agent", steps: [step("a")] }),
+      result(4, "a"),
+    ],
+    job(1),
+    undefined,
+  );
+
+  const parts = turns[0]?.who === "agent" ? turns[0].parts : [];
+  expect(parts.map((part) => part.steps[0]?.output)).toEqual([
+    "output 2",
+    "output 4",
+  ]);
+});
+
+test("in a working job the first step without a result is working and shows live output", () => {
+  const messages = [
+    message(1, { role: "agent", steps: [step("a"), step("b"), step("c")] }),
+    result(2, "a"),
+  ];
+
+  const turns = conversation(messages, job(1), {
+    source: "command",
+    text: "half",
+  });
+
+  const steps = turns[0]?.who === "agent" ? turns[0].parts[0]?.steps : [];
+  expect(steps?.map((each) => [each.state, each.output])).toEqual([
+    ["done", "output 2"],
+    ["working", "half"],
+    ["next", undefined],
+  ]);
+});
+
+test("in a job that is not working a step without a result did not finish", () => {
+  const turns = conversation(
+    [message(1, { role: "agent", steps: [step("a")] })],
+    job(1, { status: "stopped" }),
+    undefined,
+  );
+
+  const steps = turns[0]?.who === "agent" ? turns[0].parts[0]?.steps : [];
+  expect(steps?.[0]?.state).toBe("unfinished");
+});
+
+test("a reply being written shows in the agent's turn", () => {
+  const live = { source: "reply" as const, text: "Let me" };
+
+  expect(conversation([message(1)], job(1), live)).toEqual([
+    { key: 1, who: "owner", text: "Message 1" },
+    { key: "writing", who: "agent", parts: [], writing: "Let me" },
+  ]);
+});

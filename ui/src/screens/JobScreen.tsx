@@ -1,0 +1,173 @@
+import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  conversation,
+  type Job,
+  type Jobs,
+  type JobsState,
+  type OpenJob,
+} from "../core/jobs";
+import { isEnded, statusLine } from "../core/words";
+import { Banner } from "../parts/Banner";
+import { Button } from "../parts/Button";
+import { Conversation } from "../parts/Conversation";
+import { Lid } from "../parts/Lid";
+import { useNow } from "../parts/useNow";
+import { MessageBox } from "../parts/MessageBox";
+import { problemWords } from "./StartScreen";
+
+interface JobScreenProps {
+  state: JobsState;
+  open: OpenJob;
+  job: Job;
+  jobs: Jobs;
+  titleRef: Ref<HTMLHeadingElement>;
+}
+
+const nearTheEnd = 48;
+
+function useStayingAtTheEnd() {
+  const region = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useLayoutEffect(() => {
+    if (region.current && atEnd.current) {
+      region.current.scrollTop = region.current.scrollHeight;
+    }
+  });
+  return {
+    region,
+    onScroll() {
+      if (region.current) {
+        const { scrollHeight, scrollTop, clientHeight } = region.current;
+        atEnd.current = scrollHeight - scrollTop - clientHeight < nearTheEnd;
+      }
+    },
+  };
+}
+
+export function JobScreen({
+  state,
+  open,
+  job,
+  jobs,
+  titleRef,
+}: JobScreenProps) {
+  const now = useNow();
+  const [stopping, setStopping] = useState(false);
+  const [stopProblem, setStopProblem] = useState<string>();
+  const live = state.live[job.id];
+  const turns = conversation(open.messages, job, live);
+  const { region, onScroll } = useStayingAtTheEnd();
+  const latestReply = open.messages.findLast(
+    (message) => message.role === "agent" && message.text !== "",
+  );
+  const ended = isEnded(job.status);
+
+  const stop = async () => {
+    setStopping(true);
+    const outcome = await jobs.stop(job.id);
+    setStopping(false);
+    setStopProblem(
+      outcome.ok || outcome.problem === "job_already_ended"
+        ? undefined
+        : problemWords(outcome.problem),
+    );
+  };
+
+  return (
+    <main
+      data-jam={job.jam}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+    >
+      <div className="flex flex-none flex-col items-center px-5 py-4  wide:px-12 wide:pt-8">
+        <div className="flex w-full max-w-measure flex-col gap-4">
+          <header className="flex flex-wrap items-center gap-x-4 gap-y-3 wide:flex-nowrap wide:gap-x-6">
+            <Lid status={job.status} size="heading" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h1
+                ref={titleRef}
+                tabIndex={-1}
+                className="text-ui font-bold wrap-anywhere wide:font-display wide:text-title-md"
+              >
+                {job.title}
+              </h1>
+              <p
+                className={
+                  job.status === "waiting"
+                    ? "text-ui font-bold"
+                    : "text-ui text-ink-muted"
+                }
+              >
+                {statusLine(job.status, job.updated_at, now)}
+              </p>
+              <p className="text-small wrap-anywhere text-ink-muted tabular-nums">
+                Job {job.id} · {job.model}
+              </p>
+            </div>
+            {ended ? null : (
+              <div className="basis-full wide:basis-auto">
+                <Button
+                  type="button"
+                  kind="secondary"
+                  busy={stopping}
+                  onPress={() => void stop()}
+                >
+                  Stop this job
+                </Button>
+              </div>
+            )}
+          </header>
+          {stopProblem ? (
+            <Banner headline="JamJar could not stop this job.">
+              {stopProblem}
+            </Banner>
+          ) : null}
+          {state.connectionLost ? (
+            <output className="block rounded-md bg-ink px-5 py-3 text-ui text-on-ink">
+              <strong className="font-bold">
+                The live connection dropped.
+              </strong>{" "}
+              What you see may be out of date. Trying again.
+            </output>
+          ) : null}
+        </div>
+      </div>
+      <section
+        ref={region}
+        tabIndex={0}
+        aria-label="Conversation"
+        className="flex min-h-lid-xl flex-1 flex-col items-center overflow-y-auto px-5 py-4 -outline-offset-4 wide:px-12"
+        onScroll={onScroll}
+      >
+        <div className="flex w-full max-w-measure flex-col gap-6">
+          <Conversation turns={turns} />
+          {job.status_note ? (
+            job.status === "failed" ? (
+              <Banner headline="This job failed.">{job.status_note}</Banner>
+            ) : (
+              <p className="max-w-prose text-body text-ink-muted">
+                {job.status_note}
+              </p>
+            )
+          ) : null}
+        </div>
+      </section>
+      <output className="sr-only">
+        {latestReply ? `JamJar said: ${latestReply.text}` : ""}
+      </output>
+      <div className="flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-5 py-4 wide:px-12">
+        <div className="w-full max-w-measure">
+          <MessageBox
+            key={job.id}
+            label="Add to this job"
+            action="Send"
+            hint={ended ? "A new message queues this job again." : undefined}
+            onSend={async (message) => {
+              const outcome = await jobs.reply(job.id, message);
+              return outcome.ok ? undefined : problemWords(outcome.problem);
+            }}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -8,7 +8,7 @@ interface ButtonProps {
   unavailable?: boolean;
   pressed?: boolean;
   controls?: string;
-  kind?: "primary" | "quiet";
+  kind?: "primary" | "secondary" | "quiet";
   wide?: boolean;
   onPress?: () => void;
 }
@@ -18,6 +18,7 @@ const shared =
 
 const kinds = {
   primary: "border-transparent bg-ink text-on-ink hover:bg-ink-hover",
+  secondary: "border-ink bg-transparent text-ink hover:bg-surface-hover",
   quiet:
     "border-transparent bg-transparent text-ink underline decoration-2 underline-offset-4 hover:bg-surface-hover",
 };

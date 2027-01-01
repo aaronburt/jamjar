@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { startStandIn, type StandIn } from "./stand-in";
 
 async function freePort(): Promise<number> {
   const server = createServer().listen(0, "127.0.0.1");
@@ -17,7 +18,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore() {
+async function startCore(standIn: StandIn) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
@@ -31,7 +32,8 @@ async function startCore() {
       JAMJAR_PUBLIC_URL: address,
       JAMJAR_SANDBOX_KEY: randomBytes(32).toString("hex"),
       JAMJAR_TEST_DATABASE: join(folder, "jamjar.db"),
-      JAMJAR_TEST_SANDBOX: "http://127.0.0.1:9",
+      JAMJAR_TEST_SANDBOX: standIn.address,
+      VLLM_URL: standIn.address,
     },
   });
   let log = "";
@@ -64,12 +66,18 @@ async function startCore() {
 }
 
 export const test = base.extend<{
+  standIn: StandIn;
   coreAddress: string;
   complaints: string[];
 }>({
   // oxlint-disable-next-line no-empty-pattern
-  coreAddress: async ({}, provide) => {
-    const core = await startCore();
+  standIn: async ({}, provide) => {
+    const standIn = await startStandIn();
+    await provide(standIn);
+    await standIn.stop();
+  },
+  coreAddress: async ({ standIn }, provide) => {
+    const core = await startCore(standIn);
     await provide(core.address);
     await core.stop();
   },
@@ -83,6 +91,18 @@ export const test = base.extend<{
     });
     page.on("pageerror", (error) => complaints.push(error.message));
     await provide(complaints);
+  },
+});
+
+export const signedInTest = test.extend({
+  page: async ({ page }, provide) => {
+    await page.request.put("/api/password", {
+      data: { new_password: "a few words in a row" },
+    });
+    await page.request.put("/api/settings", {
+      data: { default_model: "vllm/test-model" },
+    });
+    await provide(page);
   },
 });
 

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -25,13 +27,22 @@ type jobJSON struct {
 	UpdatedAt  string `json:"updated_at"`
 }
 
+type stepJSON struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	Command     string `json:"command"`
+}
+
 type messageJSON struct {
-	ID           int64  `json:"id"`
-	Role         string `json:"role"`
-	Text         string `json:"text"`
-	InputTokens  *int   `json:"input_tokens,omitempty"`
-	OutputTokens *int   `json:"output_tokens,omitempty"`
-	CreatedAt    string `json:"created_at"`
+	ID           int64      `json:"id"`
+	Role         string     `json:"role"`
+	Text         string     `json:"text"`
+	InputTokens  *int       `json:"input_tokens,omitempty"`
+	OutputTokens *int       `json:"output_tokens,omitempty"`
+	Steps        []stepJSON `json:"steps,omitempty"`
+	StepID       string     `json:"step_id,omitempty"`
+	Failed       *bool      `json:"failed,omitempty"`
+	CreatedAt    string     `json:"created_at"`
 }
 
 type jobEnvelope struct {
@@ -57,8 +68,8 @@ func toJobJSON(job store.Job) jobJSON {
 	}
 }
 
-func toMessageJSON(message store.Message) messageJSON {
-	return messageJSON{
+func toMessageJSON(message store.Message) (messageJSON, error) {
+	answer := messageJSON{
 		ID:           message.ID,
 		Role:         message.Role,
 		Text:         message.Text,
@@ -66,6 +77,43 @@ func toMessageJSON(message store.Message) messageJSON {
 		OutputTokens: message.OutputTokens,
 		CreatedAt:    message.CreatedAt.UTC().Format(time.RFC3339),
 	}
+	switch message.Role {
+	case store.RoleAgent:
+		var stored struct {
+			ToolCalls []struct {
+				ID        string                     `json:"id"`
+				Arguments map[string]json.RawMessage `json:"arguments"`
+			} `json:"tool_calls"`
+		}
+		if err := json.Unmarshal([]byte(message.Content), &stored); err != nil {
+			return messageJSON{}, fmt.Errorf("read stored agent message %d: %w", message.ID, err)
+		}
+		for _, call := range stored.ToolCalls {
+			answer.Steps = append(answer.Steps, stepJSON{
+				ID:          call.ID,
+				Description: textOrNothing(call.Arguments["description"]),
+				Command:     textOrNothing(call.Arguments["command"]),
+			})
+		}
+	case store.RoleTool:
+		var stored struct {
+			ToolCallID string `json:"tool_call_id"`
+			IsError    bool   `json:"is_error"`
+		}
+		if err := json.Unmarshal([]byte(message.Content), &stored); err != nil {
+			return messageJSON{}, fmt.Errorf("read stored tool message %d: %w", message.ID, err)
+		}
+		answer.StepID, answer.Failed = stored.ToolCallID, &stored.IsError
+	}
+	return answer, nil
+}
+
+func textOrNothing(argument json.RawMessage) string {
+	var text string
+	if err := json.Unmarshal(argument, &text); err != nil {
+		return ""
+	}
+	return text
 }
 
 func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +185,12 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 	}
 	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
 	for _, message := range messages {
-		envelope.Messages = append(envelope.Messages, toMessageJSON(message))
+		answer, err := toMessageJSON(message)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		envelope.Messages = append(envelope.Messages, answer)
 	}
 	s.writeJSON(w, r, http.StatusOK, envelope)
 }
@@ -164,7 +217,11 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 	s.live.MessageSaved(message)
 	s.live.JobChanged(r.Context(), job.ID)
 	s.jobs.Wake()
-	added := toMessageJSON(message)
+	added, err := toMessageJSON(message)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job), Message: &added})
 }
 
