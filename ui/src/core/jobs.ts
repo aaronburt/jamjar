@@ -9,6 +9,7 @@ export function isEnded(status: JobStatus): boolean {
   return status === "done" || status === "failed" || status === "stopped";
 }
 
+export type ReplyStyle = "visual" | "text";
 export type InternetLevel = "offline" | "limited" | "full";
 
 export interface Job {
@@ -160,6 +161,7 @@ export interface Settings {
   new_chat_safety_check: boolean;
   new_chat_commands: boolean;
   new_chat_memory: boolean;
+  reply_style: ReplyStyle;
   new_chat_internet: InternetLevel;
   numbers: Record<NumberName, NumberSetting>;
 }

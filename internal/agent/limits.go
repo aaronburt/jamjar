@@ -6,6 +6,9 @@ const (
 	OwnerNameSetting   = "owner_name"
 	ServiceNameSetting = "service_name"
 	AgentNameSetting   = "agent_name"
+	ReplyStyleSetting  = "reply_style"
+	RepliesVisual      = "visual"
+	RepliesText        = "text"
 	defaultAgentName   = "Jammy"
 )
 

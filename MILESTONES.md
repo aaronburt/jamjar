@@ -167,6 +167,18 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] Copy a reply with its formatting and as Markdown (D260)
 - [x] The small details of both (D261)
 
+## Graphs in replies
+- Goal: A reply can show a graph, and the owner picks whether replies lean on visuals or on words.
+- Depends on: M7, for the instructions it adds to.
+- Exit check: `go test ./internal/agent ./internal/server`, `npm test` and `npm run test:browser -- charts.spec` pass: a reply draws its charts in both themes and at phone width, and picking Text changes what the model is told.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] The Visual or Text setting and its words for the model (D276, D277)
+- [x] The Chart part, with bar, line and pie charts (D278)
+- [ ] The small details of charts approved (D279)
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, and install more packages when its internet level allows it.
 - Depends on: M1

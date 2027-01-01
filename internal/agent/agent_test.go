@@ -219,12 +219,14 @@ func TestAPlainReplyIsStoredAndEndsTheJobAsDone(t *testing.T) {
 	require.Len(t, requests, 1)
 	assert.Equal(t, testModel, requests[0].Model)
 	assert.Equal(t, "high", requests[0].Thinking)
-	assert.Equal(t, StandingInstructions, requests[0].System)
+	assert.Equal(t, StandingInstructions+visualReplies, requests[0].System)
 	assert.Equal(t, 8192, requests[0].MaxOutputTokens)
 	assert.Equal(t, 5*time.Minute, requests[0].Patience)
 	assert.Empty(t, requests[0].Tools)
 	assert.Equal(t, []llm.Message{{Role: llm.RoleUser, Text: "Say hello"}}, requests[0].Messages)
 }
+
+const visualReplies = chartInstruction + visualInstruction
 
 func TestTheStandingInstructionsAreTheApprovedWords(t *testing.T) {
 	assert.Equal(t, "You are Jammy, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer without calling a tool. Your answers are shown with Markdown formatting. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do.", StandingInstructions)
@@ -955,5 +957,23 @@ func TestDeletingAWorkingJobEndsItsRunWithoutAFault(t *testing.T) {
 				assert.NotEqual(t, store.StatusFailed, event.Job.Status)
 			}
 		}
+	}
+}
+
+func TestTheWordsForVisualAndTextRepliesAreTheApprovedOnes(t *testing.T) {
+	assert.Equal(t, " The owner prefers visual answers. When numbers can be compared or change over time, show a chart, and use a table for other comparisons. Keep the words around them short. Never make up numbers to fill a chart.", visualInstruction)
+	assert.Equal(t, " The owner prefers answers in words. Show a chart only when the owner asks for one, and use a table only when words would be hard to follow.", textInstruction)
+}
+
+func TestTextRepliesAreAskedForUnderTheOwnersInstructionsToo(t *testing.T) {
+	for _, own := range []string{"", "Be cheerful."} {
+		w := newWebWorld(t, &fakeGate{})
+		require.NoError(t, w.store.SetSetting(t.Context(), ReplyStyleSetting, RepliesText, noon))
+		require.NoError(t, w.store.SetSetting(t.Context(), InstructionsSetting, own, noon))
+		w.start()
+		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true, Commands: true, Memory: true})
+		w.waitForStatus(job.ID, store.StatusDone)
+
+		assert.True(t, strings.HasSuffix(w.model.seen()[0].System, chartInstruction+textInstruction), w.model.seen()[0].System)
 	}
 }

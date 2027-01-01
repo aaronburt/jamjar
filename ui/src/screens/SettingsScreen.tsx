@@ -282,7 +282,13 @@ function SectionBody({
           />
         );
       case "instructions":
-        return <InstructionsSection settings={settings} onSave={saveInPlace} />;
+        return (
+          <InstructionsSection
+            settings={settings}
+            onSave={save}
+            onSaveInPlace={saveInPlace}
+          />
+        );
       case "memory":
         return (
           <MemorySection

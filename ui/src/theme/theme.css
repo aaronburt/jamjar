@@ -51,6 +51,8 @@
   --spacing-control: 2.75rem;
   --spacing-control-sm: 2.25rem;
   --spacing-control-lg: 3.5rem;
+  --spacing-chart: 14rem;
+  --spacing-pie: 11rem;
   --spacing-lid-sm: 1.625rem;
   --spacing-lid-md: 1.75rem;
   --spacing-lid-lg: 2rem;
@@ -115,6 +117,11 @@
   --color-jam: var(--jam);
   --color-jam-solid: var(--jam-solid);
   --color-jam-tint: var(--jam-tint);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --color-transparent: transparent;
   --shadow-float: var(--elevation-float);
 }
