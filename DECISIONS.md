@@ -1137,6 +1137,17 @@ Ask level: Strict
 - Revisit when: Components grow complex enough to want tests of their own.
 - Check: The page's test jobs on every pull request (D45).
 
+### D107 Build dialogs, menus and selects on React Aria Components
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The page must meet WCAG 2.2 level AA on phones and computers. Dialogs, menus, selects and similar parts need focus handling, keyboard behaviour and screen reader roles that are easy to get wrong by hand, so an unstyled library supplies the behaviour and the design system supplies the look.
+- Decision: Complex parts are built on React Aria Components (react-aria-components 1.23.0, Apache-2.0, read from the npm registry 2027-01-01) and styled with the design system's Tailwind classes.
+- Options considered: React Aria Components (deepest screen reader and touch testing; about 71 KB; its own press and focus events). Radix (radix-ui 1.10.1, MIT; smallest at about 60 KB and most widely used; less thoroughly tested on touch and with screen readers). Base UI (@base-ui/react 1.10.0, MIT; newest; largest at about 96 KB). Sizes were measured for the same eleven parts, minified and compressed, React not counted. Changing library later means rewriting each complex part.
+- Consequences: Parts that can be pressed follow its press and focus events. It adds two small style elements at run time (in its press and scroll-lock code) and reads a nonce for them from a csp-nonce meta tag, so a content security policy for the page must supply that nonce or allow them.
+- Revisit when: A part the page needs is missing from it, or its size becomes a measured problem for page load.
+- Check: none yet.
+
 ## Proposed
 
 ## Delegations
