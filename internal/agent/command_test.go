@@ -31,7 +31,7 @@ func TestTheCommandToolIsDescribedInTheApprovedWords(t *testing.T) {
 
 	assert.Equal(t, "run_command", tool.Name)
 	assert.Equal(t, "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.", tool.Description)
-	assert.JSONEq(t, `{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`, string(tool.Parameters))
+	assert.JSONEq(t, `{"type":"object","properties":{"command":{"type":"string"},"description":{"type":"string","description":"What this command is for, in plain words and under 80 characters, such as \"List the photos by year\". The owner sees it as this step's line."}},"required":["command","description"]}`, string(tool.Parameters))
 }
 
 func TestTheCommandToolRunsTheCommandForItsJobAndWritesTheResult(t *testing.T) {
@@ -67,7 +67,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
 
 		require.NoError(t, err, arguments)
-		assert.Equal(t, Result{Output: "This tool needs one argument, command, holding the command to run as text.", Failed: true}, got, arguments)
+		assert.Equal(t, Result{Output: "This tool needs the argument command, holding the command to run as text.", Failed: true}, got, arguments)
 		assert.Empty(t, helper.commands, arguments)
 	}
 }

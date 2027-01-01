@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	missingCommandResult = "This tool needs one argument, command, holding the command to run as text."
+	missingCommandResult = "This tool needs the argument command, holding the command to run as text."
 	noOutput             = "(no output)"
 	outputCutLine        = "[output past 1 MB left out]"
 )
@@ -23,7 +23,7 @@ func CommandTool(runner CommandRunner) Tool {
 	return Tool{
 		Name:        "run_command",
 		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
-		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`),
+		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"},"description":{"type":"string","description":"What this command is for, in plain words and under 80 characters, such as \"List the photos by year\". The owner sees it as this step's line."}},"required":["command","description"]}`),
 		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error) {
 			var input struct {
 				Command string `json:"command"`
