@@ -1225,6 +1225,17 @@ Ask level: Strict
 - Revisit when: A listed provider proves broken, or the owner wants one that was left out.
 - Check: The model access tests in internal/llm.
 
+### D115 Small details inside the OpenCode Go and thinking code
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Building OpenCode Go (D95) and stored thinking (D102) settled small details that were not on a card; they were listed in pull request 11 and approved together.
+- Decision: A reply's thinking is stored in a field named thinking, and left out when the model gave none. Thinking is not returned by the job addresses or the live channel, so nothing shows while the model is still thinking. Thinking goes back to the model with every earlier agent message that has it, whether or not that message called a tool. The session name is handed to Bifrost on every call, and only OpenCode receives it. The client name jamjar is sent to OpenCode Go only; other providers keep Bifrost's defaults. Thinking is left at each provider's own default, and JamJar asks for no particular amount.
+- Options considered: Approve as listed (the plainest behaviour fitting D95 and D102; only the field's name touches stored data). Change some (code and tests changed before recording).
+- Consequences: Whether the job screen shows thinking is still to be decided. No call has reached the real OpenCode Go yet; the end-to-end check (D94) is the proof.
+- Revisit when: The job screen wants to show thinking, or a provider refuses thinking sent back this way.
+- Check: The tests in internal/llm and internal/agent.
+
 ## Proposed
 
 ## Delegations
