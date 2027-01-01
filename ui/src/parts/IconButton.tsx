@@ -8,6 +8,7 @@ interface IconButtonProps {
   quiet?: boolean;
   danger?: boolean;
   busy?: boolean;
+  held?: boolean;
   onPress?: () => void;
 }
 
@@ -18,6 +19,7 @@ export function IconButton({
   quiet = false,
   danger = false,
   busy = false,
+  held = false,
   onPress,
 }: IconButtonProps) {
   return (
@@ -25,11 +27,11 @@ export function IconButton({
       type={type}
       aria-label={name}
       title={name}
-      aria-disabled={busy || undefined}
+      aria-disabled={busy || held || undefined}
       aria-busy={busy || undefined}
-      className={`inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:cursor-not-allowed ${quiet ? `bg-transparent hover:bg-surface-hover ${danger ? "text-danger" : "text-ink"}` : "bg-ink text-on-ink hover:bg-ink-hover"}`}
+      className={`inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:cursor-not-allowed ${held ? "opacity-50" : ""} ${quiet ? `bg-transparent hover:bg-surface-hover ${danger ? "text-danger" : "text-ink"}` : "bg-ink text-on-ink hover:bg-ink-hover"}`}
       onClick={(event) => {
-        if (busy) {
+        if (busy || held) {
           event.preventDefault();
           return;
         }

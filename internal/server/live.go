@@ -23,6 +23,7 @@ const (
 	liveTypeHeading = "heading"
 	liveTypeNotes   = "notes"
 	liveTypeDeleted = "deleted"
+	liveTypeReplies = "replies"
 
 	closedNotSignedIn   = "not_signed_in"
 	closedConnectAgain  = "connect_again"
@@ -54,6 +55,8 @@ func toLiveJSON(event live.Event) (liveJSON, error) {
 	case event.Check != nil:
 		check, err := toCheckJSON(*event.Check)
 		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobPublicID, Check: &check}, err
+	case event.Replies != "":
+		return liveJSON{Type: liveTypeReplies, JobID: event.Replies}, nil
 	case event.Deleted != "":
 		return liveJSON{Type: liveTypeDeleted, JobID: event.Deleted}, nil
 	case event.Notes:

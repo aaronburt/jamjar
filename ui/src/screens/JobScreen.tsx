@@ -9,6 +9,7 @@ import {
   type Job,
   type Jobs,
   type JobsState,
+  type JobOutcome,
   type OpenJob,
 } from "../core/jobs";
 import {
@@ -114,7 +115,13 @@ export function JobScreen({
   const [deleting, setDeleting] = useState<"asking" | "busy">();
   const [answerProblem, setAnswerProblem] = useState<string>();
   const live = state.live[job.id];
-  const turns = conversation(open.messages, open.checks, job, live);
+  const turns = conversation(
+    open.messages,
+    open.checks,
+    job,
+    live,
+    open.replies,
+  );
   const asking = waitingCheck(open.checks, job);
   const { region, request, onScroll } = useStayingAtTheEnd(found);
   const latestReply = open.messages.findLast(
@@ -179,6 +186,30 @@ export function JobScreen({
       headline: "JamJar could not delete this chat.",
       words: problemWords(outcome.problem),
     });
+  };
+
+  const changeReplies = async (
+    headline: string,
+    calling: Promise<JobOutcome>,
+  ) => {
+    const outcome = await calling;
+    setEndProblem(
+      outcome.ok
+        ? undefined
+        : { headline, words: problemWords(outcome.problem) },
+    );
+    return outcome.ok;
+  };
+
+  const regenerate = async () => {
+    if (
+      await changeReplies(
+        "JamJar could not regenerate this reply.",
+        jobs.regenerate(job.id),
+      )
+    ) {
+      region.current?.focus();
+    }
   };
 
   const answer = async (check: Check, chosen: "allowed" | "denied") => {
@@ -331,6 +362,25 @@ export function JobScreen({
             turns={turns}
             found={found}
             folds={state.settings?.fold_steps ?? true}
+            busy={
+              job.status === "running" ||
+              job.status === "queued" ||
+              asking !== undefined
+            }
+            onCopyFail={() =>
+              setEndProblem({
+                headline: "JamJar could not copy this reply.",
+                words:
+                  "Browsers let a page copy only over HTTPS or on localhost. Select the text and copy it yourself.",
+              })
+            }
+            onRegenerate={() => void regenerate()}
+            onShowReply={(reply, place) =>
+              void changeReplies(
+                "JamJar could not show that reply.",
+                jobs.showReply(job.id, reply.message_id, place),
+              )
+            }
           />
           {state.memory.waiting
             .filter(({ job_id }) => job_id === job.id)

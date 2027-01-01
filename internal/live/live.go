@@ -26,6 +26,7 @@ type Event struct {
 	Notes   bool
 	Heading *string
 	Deleted string
+	Replies string
 }
 
 type Text struct {
@@ -131,6 +132,12 @@ func (h *Hub) MessageSaved(message store.Message) {
 		run.text.Reset()
 	}
 	h.sendAll(Event{Message: &message})
+}
+
+func (h *Hub) RepliesChanged(job store.Job) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sendAll(Event{Replies: job.PublicID})
 }
 
 func (h *Hub) CheckSaved(check store.Check) {
