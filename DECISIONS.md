@@ -1467,6 +1467,17 @@ Ask level: Strict
 - Revisit when: Pages are cut too short, or another container joins the web server's network.
 - Check: scripts/checks/web.sh and the tests in internal/web.
 
+### D137 Small details inside checking web calls
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Building D135 raised choices it did not cover.
+- Decision: Lenient refuses only calls that clearly have nothing to do with the request, balanced also refuses calls that wander from it, and strict allows only what it plainly needs. At every level a call that would send out a password, key or personal details without need is refused. Calls refused in the same reply count as one refusal. A web call cut off by a restart is not sent again and the agent is told. The core will not start if the classifier's model is malformed or its provider has no key or address. The agent's reason is the step's line, with the call under it. If the web server is down the agent works without it until it is back. A web call may take 150 seconds, waiting included.
+- Options considered: Approve as listed (when unclear, the call stays in and the owner is asked). Change some.
+- Consequences: A mistyped classifier model stops JamJar instead of quietly leaving the web off.
+- Revisit when: The levels refuse too much or too little in use.
+- Check: The tests in internal/outside, internal/agent and cmd/jamjar-core.
+
 ## Proposed
 
 ## Delegations
