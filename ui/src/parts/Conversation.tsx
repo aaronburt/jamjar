@@ -6,11 +6,18 @@ import {
   MinusIcon,
   ShieldCheckIcon,
   ShieldSlashIcon,
+  TerminalWindowIcon,
   UserIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
-import type { AgentPart, Check, ShownStep, Turn } from "../core/jobs";
+import {
+  commandTool,
+  type AgentPart,
+  type Check,
+  type ShownStep,
+  type Turn,
+} from "../core/jobs";
 import { FileName } from "./FileName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Spinner } from "./Spinner";
@@ -53,7 +60,7 @@ function StateMark({ state }: { state: ShownStep["state"] }) {
   );
 }
 
-function WebMark({ check }: { check: Check }) {
+function CheckMark({ check }: { check: Check }) {
   const verdict = verdictLine(check);
   const Decider =
     check.answer !== ""
@@ -61,10 +68,12 @@ function WebMark({ check }: { check: Check }) {
       : check.verdict === "allowed"
         ? ShieldCheckIcon
         : ShieldSlashIcon;
-  const name = `Web call.${verdict ? ` ${verdict}` : ""}`;
+  const isCommand = check.tool === commandTool;
+  const Called = isCommand ? TerminalWindowIcon : GlobeIcon;
+  const name = `${isCommand ? "Command" : "Web call"}.${verdict ? ` ${verdict}` : ""}`;
   return (
     <span title={name} className="flex flex-none items-center gap-1">
-      <GlobeIcon weight="bold" className="size-5" aria-hidden="true" />
+      <Called weight="bold" className="size-5" aria-hidden="true" />
       {verdict ? (
         <Decider weight="bold" className="size-5" aria-hidden="true" />
       ) : null}
@@ -103,7 +112,7 @@ function StepLine({ step, early }: { step: ShownStep; early: boolean }) {
           </span>{" "}
           {name}{" "}
         </span>
-        {step.check ? <WebMark check={step.check} /> : null}
+        {step.check ? <CheckMark check={step.check} /> : null}
         <Caret open={open} />
       </button>
       {open ? (
@@ -114,7 +123,9 @@ function StepLine({ step, early }: { step: ShownStep; early: boolean }) {
         >
           <pre className="font-mono text-output text-ink">
             <span className="text-ink-muted">
-              {step.check ? `${step.command}\n` : `$ ${step.command}\n`}
+              {step.check && step.check.tool !== commandTool
+                ? `${step.command}\n`
+                : `$ ${step.command}\n`}
             </span>
             {step.output}
           </pre>

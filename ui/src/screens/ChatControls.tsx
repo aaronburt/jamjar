@@ -1,9 +1,11 @@
 import {
   CaretDownIcon,
+  GlobeIcon,
   ShieldCheckIcon,
   ShieldSlashIcon,
+  TerminalWindowIcon,
 } from "@phosphor-icons/react";
-import type { ChatChoices, Jobs, JobsState } from "../core/jobs";
+import type { ChatChoices, Jobs, JobsState, Settings } from "../core/jobs";
 import { Panel } from "../parts/Panel";
 import { Switch } from "../parts/Switch";
 import { ModelPicker } from "./ModelPicker";
@@ -64,39 +66,109 @@ export function ChatModel({
   );
 }
 
-interface SafetyCheckProps {
-  on: boolean;
+export interface Permissions {
+  web: boolean;
+  commands: boolean;
+  safety_check: boolean;
+}
+
+interface PermissionsProps {
+  chat: Permissions;
+  settings: Settings;
   onChange: Change;
 }
 
-export function SafetySwitch({ on, onChange }: SafetyCheckProps) {
+export function isLimited({ web, commands, safety_check }: Permissions) {
+  return !web || !commands || !safety_check;
+}
+
+export function PermissionSwitches({
+  chat,
+  settings,
+  onChange,
+}: PermissionsProps) {
+  const web = chat.web && settings.web_access;
+  const checks = web || (chat.commands && settings.check_commands);
+  const roams = web && chat.safety_check && !chat.commands;
+  const asks = web && !chat.safety_check;
   return (
-    <Switch
-      label="Safety check"
-      on={on}
-      onChange={(chosen) => void onChange({ safety_check: chosen })}
-    />
+    <div>
+      <Switch
+        icon={GlobeIcon}
+        label="Web"
+        hint={settings.web_access ? undefined : "Switched off in Settings."}
+        on={web}
+        unavailable={!settings.web_access}
+        onChange={(chosen) => void onChange({ web: chosen })}
+      />
+      {checks ? (
+        <Switch
+          icon={chat.safety_check ? ShieldCheckIcon : ShieldSlashIcon}
+          label="Safety check"
+          hint={
+            roams
+              ? "Any topic while Commands is off. Still checks for leaks."
+              : asks
+                ? "You allow or deny each web call."
+                : undefined
+          }
+          on={chat.safety_check}
+          onChange={(chosen) => void onChange({ safety_check: chosen })}
+        />
+      ) : null}
+      <Switch
+        icon={TerminalWindowIcon}
+        label="Commands"
+        on={chat.commands}
+        onChange={(chosen) => void onChange({ commands: chosen })}
+      />
+    </div>
   );
 }
 
-export function SafetyCheck({ on, onChange }: SafetyCheckProps) {
-  const Drawing = on ? ShieldCheckIcon : ShieldSlashIcon;
+export function ChatPermissions({
+  chat,
+  settings,
+  onChange,
+}: PermissionsProps) {
+  const Shield = chat.safety_check ? ShieldCheckIcon : ShieldSlashIcon;
+  const limited = !chat.web || !chat.commands;
+  const allowed = [
+    { on: chat.web, name: "web", icon: GlobeIcon },
+    { on: chat.commands, name: "commands", icon: TerminalWindowIcon },
+  ].filter(({ on }) => on);
+  const names = limited
+    ? allowed.map(({ name }) => name).join(", ") || "only answer"
+    : "everything";
   return (
     <Panel
-      name="Safety check"
-      hover={`Safety check, ${on ? "on" : "off"}`}
+      name="What this chat can do"
+      hover={`What this chat can do: ${names}. Safety check, ${chat.safety_check ? "on" : "off"}`}
       width="form"
-      face={<Drawing weight="bold" className="size-5" aria-hidden="true" />}
+      face={
+        <span
+          className={`flex items-center gap-2 ${limited && allowed.length > 0 ? "px-3" : ""}`}
+        >
+          <Shield weight="bold" className="size-5" aria-hidden="true" />
+          {limited
+            ? allowed.map(({ name, icon: Drawing }) => (
+                <Drawing
+                  key={name}
+                  weight="bold"
+                  className="size-5"
+                  aria-hidden="true"
+                />
+              ))
+            : null}
+        </span>
+      }
     >
       {() => (
-        <>
-          <SafetySwitch on={on} onChange={onChange} />
-          <p className="text-ui">
-            {on
-              ? "A second model checks each web call first."
-              : "You allow or deny each web call."}
-          </p>
-        </>
+        <PermissionSwitches
+          chat={chat}
+          settings={settings}
+          onChange={onChange}
+        />
       )}
     </Panel>
   );

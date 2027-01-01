@@ -30,6 +30,8 @@ type jobJSON struct {
 	StatusNote  string `json:"status_note"`
 	Model       string `json:"model"`
 	SafetyCheck bool   `json:"safety_check"`
+	Web         bool   `json:"web"`
+	Commands    bool   `json:"commands"`
 	Jam         string `json:"jam"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
@@ -63,6 +65,8 @@ type messageRequest struct {
 type jobChangeRequest struct {
 	Model       *string `json:"model"`
 	SafetyCheck *bool   `json:"safety_check"`
+	Web         *bool   `json:"web"`
+	Commands    *bool   `json:"commands"`
 }
 
 type jobEnvelope struct {
@@ -86,6 +90,8 @@ func toJobJSON(job store.Job) jobJSON {
 		StatusNote:  job.StatusNote,
 		Model:       job.Model,
 		SafetyCheck: job.SafetyCheck,
+		Web:         job.Web,
+		Commands:    job.Commands,
 		Jam:         job.Jam,
 		CreatedAt:   job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   job.UpdatedAt.UTC().Format(time.RFC3339),
@@ -177,7 +183,16 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.changeIsValid(w, r, request.jobChangeRequest) {
 		return
 	}
-	asked := store.NewJob{Title: titleFrom(message.Text), SafetyCheck: request.SafetyCheck == nil || *request.SafetyCheck, Message: message}
+	asked := store.NewJob{
+		Title:       titleFrom(message.Text),
+		SafetyCheck: onUnlessOff(request.SafetyCheck),
+		Web:         onUnlessOff(request.Web),
+		Commands:    onUnlessOff(request.Commands),
+		Message:     message,
+	}
+	if !s.filesAreAllowed(w, r, asked.Commands, message) {
+		return
+	}
 	if request.Model != nil {
 		asked.Model = *request.Model
 	} else {
@@ -216,14 +231,14 @@ func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
 	if !s.readJSON(w, r, &request) {
 		return
 	}
-	if request.Model == nil && request.SafetyCheck == nil {
+	if request == (jobChangeRequest{}) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "No change was given.")
 		return
 	}
 	if !s.changeIsValid(w, r, request) {
 		return
 	}
-	job, found, err := s.store.ChangeJob(r.Context(), job.ID, store.JobChange{Model: request.Model, SafetyCheck: request.SafetyCheck})
+	job, found, err := s.store.ChangeJob(r.Context(), job.ID, store.JobChange(request))
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -234,6 +249,18 @@ func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
 	}
 	s.live.JobChanged(r.Context(), job.ID)
 	s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
+}
+
+func onUnlessOff(asked *bool) bool {
+	return asked == nil || *asked
+}
+
+func (s *server) filesAreAllowed(w http.ResponseWriter, r *http.Request, commands bool, message store.NewMessage) bool {
+	if commands || len(message.Files) == 0 {
+		return true
+	}
+	s.writeError(w, r, http.StatusConflict, "commands_off", "This chat can't take files while Commands is off.")
+	return false
 }
 
 func (s *server) changeIsValid(w http.ResponseWriter, r *http.Request, change jobChangeRequest) bool {
@@ -321,7 +348,7 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	asked, ok := s.messageOrRefusal(w, r, request)
-	if !ok {
+	if !ok || !s.filesAreAllowed(w, r, job.Commands, asked) {
 		return
 	}
 	job, message, found, err := s.store.AddOwnerMessage(r.Context(), job.ID, asked, s.now())

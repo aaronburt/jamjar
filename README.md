@@ -85,7 +85,9 @@ To switch web access on, choose the model for the safety check in Settings, unde
 
 - A refused call is not sent. The agent is told in one sentence what would fit and may try again.
 - If its next web call is refused too, or the classifier gives no usable answer twice, the chat waits for you to allow or deny that one call.
-- The shield at the top of a chat switches the safety check off for that chat. Every web call in it then waits for you to allow or deny it, and no classifier is needed.
+- The shield at the top of a chat holds its switches for the web, the safety check and commands. A chat is never given a tool that is switched off for it, and only you can switch it back on.
+- A chat with commands off may browse any topic, and the classifier then only looks for private details leaving, and for anything you told it to be strict about. Such a chat takes no files.
+- With the safety check off in a chat, every web call in it waits for you to allow or deny it, and no classifier is needed.
 - The settings hold an off switch for web access and how strict the classifier is: lenient, balanced or strict.
 
 Three containers do the work:

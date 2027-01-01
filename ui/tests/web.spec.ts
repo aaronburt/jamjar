@@ -36,7 +36,7 @@ signedInTest(
     const request = page.getByRole("region", {
       name: "Let this chat search the web?",
     });
-    await expect(request).toContainText("refused this chat’s web calls twice");
+    await expect(request).toContainText("refused this chat twice");
     await expect(request).toContainText("Web search · “hats”");
     await expect(request).toContainText("“Find hats”");
     await expect(page.getByRole("main")).toContainText(

@@ -14,7 +14,12 @@ import (
 )
 
 const (
-	ServerWeb = "web"
+	ServerWeb     = "web"
+	ServerSandbox = "sandbox"
+
+	CommandTool = "run_command"
+	SearchTool  = "web_search"
+	ReadTool    = "read_page"
 
 	SwitchSetting = "web_access"
 	SwitchOff     = "off"
@@ -104,6 +109,11 @@ func (g *Gate) Tools(ctx context.Context, checked bool) ([]Tool, error) {
 
 func (g *Gate) Check(ctx context.Context, question Question) Verdict {
 	return g.classifier.Check(ctx, question)
+}
+
+func (g *Gate) ChecksCommands(ctx context.Context) (bool, error) {
+	rules, err := g.classifier.Rules(ctx)
+	return rules.Commands, err
 }
 
 func (g *Gate) Call(ctx context.Context, tool string, arguments json.RawMessage) (string, bool) {

@@ -117,6 +117,40 @@ func TestStrictnessChangesTheRuleAndStartsBalanced(t *testing.T) {
 			settings[StrictnessSetting] = setting
 		}
 		_, model := check(settings, answered{text: `{"verdict":"allow"}`})
-		assert.Contains(t, model.requests[0].System, strictnessRules[rule], setting)
+		assert.Contains(t, model.requests[0].System, strictnessRules[rule].calls, setting)
 	}
+}
+
+func systemFor(settings fakeSettings, anyTopic bool) string {
+	model := &fakeModel{answers: []answered{{text: `{"verdict":"allow"}`}}}
+	asked := question
+	asked.AnyTopic = anyTopic
+	NewClassifier(model, withModel(settings), quiet).Check(context.Background(), asked)
+	return model.requests[0].System
+}
+
+func TestTheOwnersRulesFollowTheLevelAndThePrivateRuleFollowsThem(t *testing.T) {
+	system := systemFor(fakeSettings{RelaxedSetting: "News sites", StrictSetting: "Shops"}, false)
+
+	places := []int{}
+	for _, part := range []string{strictnessRules[Balanced].calls, relaxedRule + "News sites", strictRule + "Shops", ownRulesWin, privateRule} {
+		require.Contains(t, system, part)
+		places = append(places, strings.Index(system, part))
+	}
+	assert.IsIncreasing(t, places)
+	assert.NotContains(t, systemFor(nil, false), ownRulesWin)
+}
+
+func TestAChatThatMayBrowseAnyTopicKeepsTheOwnersAndThePrivateRule(t *testing.T) {
+	system := systemFor(fakeSettings{StrictnessSetting: Strict, StrictSetting: "Shops"}, true)
+
+	assert.Contains(t, system, anyTopicRule)
+	assert.Contains(t, system, strictRule+"Shops")
+	assert.Contains(t, system, privateRule)
+	assert.NotContains(t, system, strictnessRules[Strict].calls)
+}
+
+func TestCommandsAreNamedOnlyWhileTheyAreChecked(t *testing.T) {
+	assert.Contains(t, systemFor(fakeSettings{CommandsSetting: SwitchOn}, false), strictnessRules[Balanced].callsAndCommands)
+	assert.NotContains(t, systemFor(nil, false), "command")
 }

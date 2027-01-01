@@ -199,7 +199,7 @@ func TestWritersWorkingAtTheSameTimeWaitForEachOtherInsteadOfFailing(t *testing.
 	for writer := 0; writer < 8; writer++ {
 		go func() {
 			for step := 0; step < 25; step++ {
-				job, _, err := s.CreateJob(ctx, NewJob{Title: "busy", Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "first message"}}, noon)
+				job, _, err := s.CreateJob(ctx, NewJob{Title: "busy", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: NewMessage{Text: "first message"}}, noon)
 				if err == nil {
 					_, _, _, err = s.AddOwnerMessage(ctx, job.ID, NewMessage{Text: "and another thing"}, noon)
 				}

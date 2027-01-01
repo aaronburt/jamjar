@@ -15,6 +15,8 @@ export interface Job {
   status_note: string;
   model: string;
   safety_check: boolean;
+  web: boolean;
+  commands: boolean;
   jam: string;
   created_at: string;
   updated_at: string;
@@ -28,6 +30,8 @@ export function needingOwner(jobs: Job[]): Job[] {
   const waiting = ({ status }: Job) => Number(status === "waiting");
   return jobs.filter(needsOwner).toSorted((a, b) => waiting(b) - waiting(a));
 }
+
+export const commandTool = "run_command";
 
 export interface Step {
   id: string;
@@ -76,6 +80,9 @@ export interface Settings {
   jobs_at_once: number;
   pause_after: number;
   fold_steps: boolean;
+  classifier_relaxed_about: string;
+  classifier_strict_about: string;
+  check_commands: boolean;
 }
 
 export interface Provider {
@@ -139,6 +146,7 @@ export type JobProblem =
   | "check_not_waiting"
   | "file_too_large"
   | "file_not_found"
+  | "commands_off"
   | "failed"
   | "unreachable";
 
@@ -159,6 +167,8 @@ export type Uploader = (
 export interface ChatChoices {
   model?: string;
   safety_check?: boolean;
+  web?: boolean;
+  commands?: boolean;
 }
 
 export interface Jobs {
@@ -224,6 +234,7 @@ function problemOf(error: unknown): JobProblem {
     case "job_already_ended":
     case "check_not_waiting":
     case "file_not_found":
+    case "commands_off":
       return error.code;
   }
   return "failed";

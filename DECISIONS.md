@@ -2235,6 +2235,17 @@ Ask level: Strict
 - Revisit when: A section grows too long to use on a phone.
 - Check: none yet; the Settings browser tests are to cover it.
 
+### D209 The words used when something is switched off for a chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D189 tells the agent what is off and D187 lets a chat without commands browse any topic. The exact words of both were open.
+- Decision: The agent is told "Web access is switched off for this chat, so you cannot search the web or open pages.", or "Commands are switched off for this chat, so you cannot run code, or make or read files.", and after either "Only the owner can switch it back on. If the work needs it, say so and do what you can without it." With commands off, the safety check reads "The owner lets this chat browse any topic. Allow a call even if it has nothing to do with the owner's messages." in place of the level's rule. The owner's own instructions and the fixed rule on private details still follow it.
+- Options considered: Approve as written (limits explained clearly; untested on real models). Change the wording.
+- Consequences: Adds to the standing instructions of D83. A limited chat sends a few more words with every model call.
+- Revisit when: A limited chat keeps trying what it can't do, or the check still refuses wandering.
+- Check: none yet; the agent loop's and the classifier's tests are to cover it.
+
 ## Proposed
 
 ## Asked for

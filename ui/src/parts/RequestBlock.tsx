@@ -1,6 +1,11 @@
-import { CheckIcon, GlobeIcon, XIcon } from "@phosphor-icons/react";
+import {
+  CheckIcon,
+  GlobeIcon,
+  TerminalWindowIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { useId, useState, type ReactNode } from "react";
-import type { Check } from "../core/jobs";
+import { commandTool, type Check } from "../core/jobs";
 import { requestWords } from "../core/words";
 import { Button } from "./Button";
 
@@ -41,6 +46,8 @@ interface RequestBlockProps {
 export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
   const [sending, setSending] = useState<"allowed" | "denied">();
   const unchecked = check.verdict === "unchecked";
+  const isCommand = check.tool === commandTool;
+  const Drawing = isCommand ? TerminalWindowIcon : GlobeIcon;
   const { question, call, allow, deny } = requestWords(check);
 
   const answer = async (chosen: "allowed" | "denied") => {
@@ -53,7 +60,7 @@ export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
     <AskingBlock question={question} compact={unchecked}>
       {unchecked ? (
         <div className="flex gap-3 rounded-md bg-jam-shade px-4 py-3 text-ui">
-          <GlobeIcon
+          <Drawing
             weight="bold"
             className="size-5 flex-none"
             aria-hidden="true"
@@ -67,20 +74,26 @@ export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
         <>
           <p className="max-w-bubble text-body">
             {check.verdict === "refused"
-              ? "The safety check has refused this chat’s web calls twice in a row, because they do not seem to fit what you asked for."
-              : "The safety check could not reach a decision, so this call was not sent."}
+              ? "The safety check has refused this chat twice in a row, because what it tried does not seem to fit what you asked for."
+              : `The safety check could not reach a decision, so this ${isCommand ? "command was not run" : "call was not sent"}.`}
           </p>
           <dl className="mt-1 flex flex-col gap-2 rounded-md bg-jam-shade p-4 text-ui">
             <div className="flex flex-col gap-x-4 wide:flex-row">
-              <dt className="flex-none font-bold wide:w-number">The call</dt>
+              <dt className="flex-none font-bold wide:w-number">
+                {isCommand ? "The command" : "The call"}
+              </dt>
               <dd className="min-w-0 font-mono text-output wrap-anywhere">
                 {call}
               </dd>
             </div>
-            <div className="flex flex-col gap-x-4 wide:flex-row">
-              <dt className="flex-none font-bold wide:w-number">Its reason</dt>
-              <dd className="min-w-0 wrap-anywhere">“{check.reason}”</dd>
-            </div>
+            {check.reason === "" ? null : (
+              <div className="flex flex-col gap-x-4 wide:flex-row">
+                <dt className="flex-none font-bold wide:w-number">
+                  Its reason
+                </dt>
+                <dd className="min-w-0 wrap-anywhere">“{check.reason}”</dd>
+              </div>
+            )}
           </dl>
         </>
       )}

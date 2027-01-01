@@ -97,12 +97,12 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 ## Chat permissions
 - Goal: A chat can be limited, such as a research chat that can use the web but not run code.
 - Depends on: M2. Built before M5 by the owner's choice (D191).
-- Exit check: not agreed yet.
+- Exit check: `scripts/stack-check.sh` passes on GitHub: a chat with commands off is never given the command tool and refuses an added file, and it can open a web page that has nothing to do with its request; a chat with the web off is never given the web tools; and with command checking on and "Be strict about" saying not to delete files, a command that deletes a file is refused.
 - Status: Not started
 - Placed by: user
 
 ### Work
-- [ ] Web and commands switches on each chat, behind the shield (D184, D185, D186, D189, D190)
+- [ ] Web and commands switches on each chat, behind the shield (D184, D185, D186, D189, D190, D209)
 - [ ] A chat that can't run commands browses any topic, checked for leaks, and takes no files (D187, D188)
 - [ ] The safety check menu in Settings: the owner's own instructions, a try-out, and the switch for judging commands (D192 to D197, D199). Settings split into sections comes first (D206, D207, D208).
 

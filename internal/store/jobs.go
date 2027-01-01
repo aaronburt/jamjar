@@ -24,7 +24,7 @@ const (
 	RoleAgent = "agent"
 	RoleTool  = "tool"
 
-	jobColumns     = "id, public_id, title, status, status_note, model, safety_check, jam, created_at, updated_at"
+	jobColumns     = "id, public_id, title, status, status_note, model, safety_check, web, commands, jam, created_at, updated_at"
 	jobPublicID    = "(SELECT public_id FROM jobs WHERE jobs.id = job_id)"
 	messageColumns = "id, job_id, " + jobPublicID + ", role, content_text, content_json, input_tokens, output_tokens, created_at"
 )
@@ -39,6 +39,8 @@ type Job struct {
 	StatusNote  string
 	Model       string
 	SafetyCheck bool
+	Web         bool
+	Commands    bool
 	Jam         string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -66,12 +68,16 @@ type NewJob struct {
 	Title       string
 	Model       string
 	SafetyCheck bool
+	Web         bool
+	Commands    bool
 	Message     NewMessage
 }
 
 type JobChange struct {
 	Model       *string
 	SafetyCheck *bool
+	Web         *bool
+	Commands    *bool
 }
 
 type EndOutcome int
@@ -94,8 +100,8 @@ func (s *Store) CreateJob(ctx context.Context, asked NewJob, at time.Time) (job 
 		}
 		publicID := uuid.NewV7().String()
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO jobs (public_id, title, status, model, safety_check, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			publicID, asked.Title, StatusQueued, asked.Model, asked.SafetyCheck, jam, formatTime(at), formatTime(at))
+			"INSERT INTO jobs (public_id, title, status, model, safety_check, web, commands, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			publicID, asked.Title, StatusQueued, asked.Model, asked.SafetyCheck, asked.Web, asked.Commands, jam, formatTime(at), formatTime(at))
 		if err != nil {
 			return err
 		}
@@ -103,7 +109,7 @@ func (s *Store) CreateJob(ctx context.Context, asked NewJob, at time.Time) (job 
 		if err != nil {
 			return err
 		}
-		job = Job{ID: id, PublicID: publicID, Title: asked.Title, Status: StatusQueued, Model: asked.Model, SafetyCheck: asked.SafetyCheck, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		job = Job{ID: id, PublicID: publicID, Title: asked.Title, Status: StatusQueued, Model: asked.Model, SafetyCheck: asked.SafetyCheck, Web: asked.Web, Commands: asked.Commands, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
 		if message, err = insertOwnerMessage(ctx, tx, id, asked.Message, at); err != nil || asked.Title != "" || len(message.Files) == 0 {
 			return err
 		}
@@ -227,8 +233,8 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, asked NewMessa
 
 func (s *Store) ChangeJob(ctx context.Context, jobID int64, change JobChange) (Job, bool, error) {
 	job, err := scanJob(s.db.QueryRowContext(ctx,
-		"UPDATE jobs SET model = COALESCE(?, model), safety_check = COALESCE(?, safety_check) WHERE id = ? RETURNING "+jobColumns,
-		change.Model, change.SafetyCheck, jobID).Scan)
+		"UPDATE jobs SET model = COALESCE(?, model), safety_check = COALESCE(?, safety_check), web = COALESCE(?, web), commands = COALESCE(?, commands) WHERE id = ? RETURNING "+jobColumns,
+		change.Model, change.SafetyCheck, change.Web, change.Commands, jobID).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, false, nil
 	}
@@ -353,7 +359,7 @@ func nextJam(ctx context.Context, q queryer) (string, error) {
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
 	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.PublicID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.SafetyCheck, &job.Jam, &createdAt, &updatedAt); err != nil {
+	if err := scan(&job.ID, &job.PublicID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.SafetyCheck, &job.Web, &job.Commands, &job.Jam, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
 	}
 	var err error
