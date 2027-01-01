@@ -27,13 +27,22 @@ type jobBody struct {
 	UpdatedAt  string `json:"updated_at"`
 }
 
+type stepBody struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	Command     string `json:"command"`
+}
+
 type messageBody struct {
-	ID           int64  `json:"id"`
-	Role         string `json:"role"`
-	Text         string `json:"text"`
-	InputTokens  *int   `json:"input_tokens"`
-	OutputTokens *int   `json:"output_tokens"`
-	CreatedAt    string `json:"created_at"`
+	ID           int64      `json:"id"`
+	Role         string     `json:"role"`
+	Text         string     `json:"text"`
+	InputTokens  *int       `json:"input_tokens"`
+	OutputTokens *int       `json:"output_tokens"`
+	Steps        []stepBody `json:"steps"`
+	StepID       string     `json:"step_id"`
+	Failed       *bool      `json:"failed"`
+	CreatedAt    string     `json:"created_at"`
 }
 
 type jobResponse struct {
@@ -300,4 +309,51 @@ func TestAJobAnswersWithItsStatusNoteAndAgentMessagesWithTheirTokenCounts(t *tes
 	require.NotNil(t, body.Messages[1].OutputTokens)
 	assert.Equal(t, 120, *body.Messages[1].InputTokens)
 	assert.Equal(t, 7, *body.Messages[1].OutputTokens)
+}
+
+func TestAnAgentMessageListsItsStepsAndEachResultNamesItsStep(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := h.startJob(cookie, "Sort the photos")
+	ctx := context.Background()
+	_, claimed, err := h.store.ClaimQueuedJob(ctx, h.now)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	_, err = h.store.AddAgentMessage(ctx, job.ID, "Looking.", `{"text":"Looking.","thinking":"secret","tool_calls":[`+
+		`{"id":"c1","name":"run_command","arguments":{"command":"ls photos","description":"List the photos"}},`+
+		`{"id":"c2","name":"run_command","arguments":{"command":"rm x"}},`+
+		`{"id":"c3","name":"run_command","arguments":{"command":5}}]}`, 1, 1, h.now)
+	require.NoError(t, err)
+	_, err = h.store.AddToolMessage(ctx, job.ID, "a.jpg", `{"tool_call_id":"c1","name":"run_command","output":"a.jpg","is_error":false}`, h.now)
+	require.NoError(t, err)
+	_, err = h.store.AddToolMessage(ctx, job.ID, "exit code 1", `{"tool_call_id":"c2","name":"run_command","output":"exit code 1","is_error":true}`, h.now)
+	require.NoError(t, err)
+
+	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.NotContains(t, response.Body.String(), "secret")
+	messages := decode[jobResponse](t, response).Messages
+	require.Len(t, messages, 4)
+	assert.Nil(t, messages[0].Steps)
+	assert.Nil(t, messages[0].Failed)
+	assert.Equal(t, []stepBody{{ID: "c1", Description: "List the photos", Command: "ls photos"}, {ID: "c2", Command: "rm x"}, {ID: "c3"}}, messages[1].Steps)
+	succeeded, failed := false, true
+	assert.Equal(t, messageBody{ID: 3, Role: "tool", Text: "a.jpg", StepID: "c1", Failed: &succeeded, CreatedAt: "2027-01-01T12:00:00Z"}, messages[2])
+	assert.Equal(t, messageBody{ID: 4, Role: "tool", Text: "exit code 1", StepID: "c2", Failed: &failed, CreatedAt: "2027-01-01T12:00:00Z"}, messages[3])
+}
+
+func TestAJobWhoseStoredMessageCannotBeReadAnswersAnInternalError(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := h.startJob(cookie, "Sort the photos")
+	_, claimed, err := h.store.ClaimQueuedJob(context.Background(), h.now)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	_, err = h.store.AddAgentMessage(context.Background(), job.ID, "Broken.", "not JSON", 1, 1, h.now)
+	require.NoError(t, err)
+
+	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+
+	assert.Equal(t, http.StatusInternalServerError, response.Code)
 }

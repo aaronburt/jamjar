@@ -20,8 +20,9 @@ const (
 	liveTypeMessage = "message"
 	liveTypeText    = "live"
 
-	closedNotSignedIn  = "not_signed_in"
-	closedConnectAgain = "connect_again"
+	closedNotSignedIn   = "not_signed_in"
+	closedConnectAgain  = "connect_again"
+	closedInternalError = "internal_error"
 )
 
 var errCutOff = errors.New("cut off by the live hub")
@@ -36,16 +37,16 @@ type liveJSON struct {
 	Start   bool         `json:"start,omitempty"`
 }
 
-func toLiveJSON(event live.Event) liveJSON {
+func toLiveJSON(event live.Event) (liveJSON, error) {
 	switch {
 	case event.Job != nil:
 		job := toJobJSON(*event.Job)
-		return liveJSON{Type: liveTypeJob, Job: &job}
+		return liveJSON{Type: liveTypeJob, Job: &job}, nil
 	case event.Message != nil:
-		message := toMessageJSON(*event.Message)
-		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobID, Message: &message}
+		message, err := toMessageJSON(*event.Message)
+		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobID, Message: &message}, err
 	default:
-		return liveJSON{Type: liveTypeText, JobID: event.Text.JobID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}
+		return liveJSON{Type: liveTypeText, JobID: event.Text.JobID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
 	}
 }
 
@@ -80,14 +81,20 @@ func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		case event := <-page.Events:
-			if !s.withinWriteTimeout(ctx, func(ctx context.Context) error { return wsjson.Write(ctx, conn, toLiveJSON(event)) }) {
+			answer, err := toLiveJSON(event)
+			if err != nil {
+				s.logger.ErrorContext(ctx, "live channel could not read a saved message", "error", err)
+				s.closeLive(r, conn, websocket.StatusInternalError, closedInternalError)
+				return
+			}
+			if !s.withinWriteTimeout(ctx, func(ctx context.Context) error { return wsjson.Write(ctx, conn, answer) }) {
 				return
 			}
 		case <-check.C:
 			_, holds, err := s.findSession(ctx, session.IDHash)
 			if err != nil && ctx.Err() == nil {
 				s.logger.ErrorContext(ctx, "live channel could not check its session", "error", err)
-				s.closeLive(r, conn, websocket.StatusInternalError, "internal_error")
+				s.closeLive(r, conn, websocket.StatusInternalError, closedInternalError)
 				return
 			}
 			if !holds {
