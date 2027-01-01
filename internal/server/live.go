@@ -71,6 +71,10 @@ func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
 	if !signedIn {
 		return
 	}
+	cutOff, cut := context.WithCancel(context.Background())
+	defer cut()
+	page := s.live.Join(cut)
+	defer s.live.Leave(page)
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{s.publicHost}})
 	if err != nil {
 		s.logger.WarnContext(r.Context(), "live channel handshake failed", "error", err)
@@ -80,8 +84,7 @@ func (s *server) getLive(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancelCause(conn.CloseRead(r.Context()))
 	defer cancel(nil)
-	page := s.live.Join(func() { cancel(errCutOff) })
-	defer s.live.Leave(page)
+	defer context.AfterFunc(cutOff, func() { cancel(errCutOff) })()
 	check := time.NewTicker(s.liveCheck)
 	defer check.Stop()
 
