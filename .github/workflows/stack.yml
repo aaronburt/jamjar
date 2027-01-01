@@ -6,8 +6,7 @@ on:
       - docker/**
       - docker-compose.yml
       - .dockerignore
-      - scripts/setup.sh
-      - scripts/stack-check.sh
+      - scripts/**
       - cmd/**
       - internal/**
       - go.mod
