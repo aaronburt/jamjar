@@ -697,6 +697,17 @@ Ask level: Strict
 - Revisit when: A real job state turns up that none of the six describes.
 - Check: none yet; the jobs tests will cover it.
 
+### D65 A job's conversation is stored as one row per message
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Every message, tool call and result in a job must be kept so the agent can continue and the page can show it. This is the core table beside jobs. Jammy keeps one row per message.
+- Decision: Each message in a job is one row holding who spoke, the plain text, and the full content as JSON.
+- Options considered: One row per message, as Jammy (matches what a model expects, resuming is one query; searching inside tool calls means reading JSON). Separate tables per kind (tool activity queried directly; three tables to keep in step). A log of events (replay from any point; most code, every reader rebuilds the conversation). Any change once jobs exist needs a migration script.
+- Consequences: Reading a job back in order is one query. Tool calls and results live inside the JSON, not in columns of their own.
+- Revisit when: Tool activity needs to be searched or counted across jobs.
+- Check: none yet; the jobs tests will cover it.
+
 ## Proposed
 
 ## Delegations
