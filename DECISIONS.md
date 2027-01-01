@@ -1445,6 +1445,17 @@ Ask level: Strict
 - Revisit when: Jobs often wait for the browser, or need PDFs.
 - Check: none yet; the web server's tests and the stack check of milestone 2.
 
+### D135 How the core checks each web call
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25, D27, D30, D31) needed smaller rules before it could be built; they were approved together.
+- Decision: The line JAMJAR_CLASSIFIER_MODEL in .env names the model as provider/model. Every web call must carry the agent's reason, which the classifier treats as a claim and the web server never sees. The classifier answers allow or refuse, and a refusal gives one short sentence on what would fit the request. If the agent's next web call is refused too, the job waits for the owner; commands in between do not reset that, an allowed web call does. If the classifier cannot be reached or its answer makes no sense it is asked once more, then the job waits. A waiting job frees its place and survives a restart. If the owner denies a call, or writes to the job instead, the agent is told and carries on without it. A switched-off server is not offered, and calls already on their way are refused. Each verdict is saved with its call and shown in the job.
+- Options considered: Approve as listed. Change some.
+- Consequences: Anything unclear waits for the owner instead of going out.
+- Revisit when: Jobs wait for the owner too often, or a bad call gets through.
+- Check: none yet; the core's tests and the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
