@@ -4,12 +4,14 @@ import {
   conversation,
   createJobs,
   emptyJobs,
+  needingOwner,
   waitingCheck,
   type Check,
   type Job,
   type JobsState,
   type Message,
   type Settings,
+  type Uploader,
 } from "./jobs";
 import { createStore } from "./store";
 
@@ -20,6 +22,7 @@ function job(id: string, change: Partial<Job> = {}): Job {
     status: "running",
     status_note: "",
     model: "openai/test-model",
+    safety_check: true,
     jam: "raspberry",
     created_at: "2027-01-01T12:00:00Z",
     updated_at: "2027-01-01T12:00:00Z",
@@ -40,6 +43,7 @@ function message(id: number, change: Partial<Message> = {}): Message {
 function jobsAnswering(
   answer: (...call: unknown[]) => unknown,
   initial: JobsState = emptyJobs,
+  uploader: Uploader = () => Promise.reject(new Error("Nothing is uploaded.")),
 ) {
   const calls: unknown[][] = [];
   const api: Api = {
@@ -50,7 +54,7 @@ function jobsAnswering(
   };
   const store = createStore<JobsState>(initial);
   let signedOut = 0;
-  const jobs = createJobs(api, store, () => signedOut++);
+  const jobs = createJobs(api, uploader, store, () => signedOut++);
   return { calls, store, jobs, signedOut: () => signedOut };
 }
 
@@ -221,9 +225,23 @@ test("a saved message of a job that is not open is not kept", () => {
 test("starting a job answers with its id", async () => {
   const { jobs, store, calls } = jobsAnswering(() => ({ job: job("4") }));
 
-  expect(await jobs.start("Sort the photos")).toEqual({ ok: true, id: "4" });
+  expect(
+    await jobs.start("Sort the photos", ["a"], {
+      model: "openai/other",
+      safety_check: false,
+    }),
+  ).toEqual({ ok: true, id: "4" });
   expect(calls).toEqual([
-    ["POST", "/api/jobs", { message: "Sort the photos" }],
+    [
+      "POST",
+      "/api/jobs",
+      {
+        message: "Sort the photos",
+        files: ["a"],
+        model: "openai/other",
+        safety_check: false,
+      },
+    ],
   ]);
   expect(store.get().jobs).toEqual([job("4")]);
 });
@@ -231,13 +249,17 @@ test("starting a job answers with its id", async () => {
 test.each([
   ["no_default_model", "no_default_model"],
   ["provider_not_configured", "provider_not_configured"],
+  ["file_not_found", "file_not_found"],
   ["internal_error", "failed"],
 ])("a refusal with the code %s is reported as %s", async (code, problem) => {
   const { jobs } = jobsAnswering(() => {
     throw new ApiError(409, code);
   });
 
-  expect(await jobs.start("Sort the photos")).toEqual({ ok: false, problem });
+  expect(await jobs.start("Sort the photos", [], {})).toEqual({
+    ok: false,
+    problem,
+  });
 });
 
 test("a refusal because nobody is signed in asks for the password again", async () => {
@@ -245,7 +267,7 @@ test("a refusal because nobody is signed in asks for the password again", async 
     throw new ApiError(401, "not_signed_in");
   });
 
-  await jobs.start("Sort the photos");
+  await jobs.start("Sort the photos", [], {});
 
   expect(signedOut()).toBe(1);
 });
@@ -257,11 +279,11 @@ test("replying and stopping call the job's own addresses", async () => {
       : { job: job("1"), message: message(2) },
   );
 
-  await jobs.reply("1", "Go on");
+  await jobs.reply("1", "Go on", ["a"]);
   await jobs.stop("1");
 
   expect(calls).toEqual([
-    ["POST", "/api/jobs/1/messages", { message: "Go on" }],
+    ["POST", "/api/jobs/1/messages", { message: "Go on", files: ["a"] }],
     ["POST", "/api/jobs/1/stop"],
   ]);
 });
@@ -321,7 +343,7 @@ test("a conversation joins an agent's messages and pairs each step with its resu
   );
 
   expect(turns).toEqual([
-    { key: 1, who: "owner", text: "Message 1" },
+    { key: 1, who: "owner", text: "Message 1", files: [] },
     {
       key: 2,
       who: "agent",
@@ -339,7 +361,7 @@ test("a conversation joins an agent's messages and pairs each step with its resu
       writing: undefined,
       took: 0,
     },
-    { key: 6, who: "owner", text: "Message 6" },
+    { key: 6, who: "owner", text: "Message 6", files: [] },
   ]);
 });
 
@@ -398,7 +420,7 @@ test("a reply being written shows in the agent's turn", () => {
   const live = { source: "reply" as const, text: "Let me" };
 
   expect(conversation([message(1)], [], job("1"), live)).toEqual([
-    { key: 1, who: "owner", text: "Message 1" },
+    { key: 1, who: "owner", text: "Message 1", files: [] },
     { key: "writing", who: "agent", parts: [], writing: "Let me" },
   ]);
 });
@@ -599,4 +621,105 @@ test("news heard before an answer arrives is newer than the answer", async () =>
   await jobs.answer(check(1), "1", "allowed");
 
   expect(store.get().jobs[0]?.status).toBe("done");
+});
+
+test("changing a chat sends only what changed and keeps the answer", async () => {
+  const changed = job("1", { model: "openai/other" });
+  const { jobs, store, calls } = jobsAnswering(() => ({ job: changed }), {
+    ...emptyJobs,
+    jobs: [job("1")],
+  });
+
+  expect(await jobs.changeChat("1", { model: "openai/other" })).toEqual({
+    ok: true,
+  });
+  expect(calls).toEqual([["PUT", "/api/jobs/1", { model: "openai/other" }]]);
+  expect(store.get().jobs).toEqual([changed]);
+});
+
+function uploading(answer: () => Promise<Response>) {
+  const addresses: string[] = [];
+  return {
+    addresses,
+    ...jobsAnswering(
+      () => undefined,
+      emptyJobs,
+      (address) => {
+        addresses.push(address);
+        return answer();
+      },
+    ),
+  };
+}
+const upload = (jobs: ReturnType<typeof uploading>["jobs"]) =>
+  jobs.upload(
+    new File(["x"], "a & b.txt"),
+    () => undefined,
+    new AbortController().signal,
+  );
+
+test("an upload is named in its address and answers with the file", async () => {
+  const file = { id: "f", name: "a & b.txt", size: 1, added: false };
+  const { jobs, addresses } = uploading(() =>
+    Promise.resolve(Response.json({ file }, { status: 201 })),
+  );
+  expect(await upload(jobs)).toEqual({ ok: true, file });
+  expect(addresses).toEqual(["/api/uploads?name=a%20%26%20b.txt"]);
+});
+
+test.each([
+  [Response.json({ error: { code: "file_too_large" } }, { status: 413 })],
+  [new Response("<html>Too big</html>", { status: 413 })],
+])(
+  "an upload refused for its size says so, whoever refused it",
+  async (answer) => {
+    const { jobs } = uploading(() => Promise.resolve(answer));
+    expect(await upload(jobs)).toEqual({
+      ok: false,
+      problem: "file_too_large",
+    });
+  },
+);
+
+test("an upload that is cut off could not reach JamJar", async () => {
+  const { jobs } = uploading(() => Promise.reject(new Error("Cut off.")));
+  expect(await upload(jobs)).toEqual({ ok: false, problem: "unreachable" });
+});
+
+test("an upload after signing out asks for the password again", async () => {
+  const { jobs, signedOut } = uploading(() =>
+    Promise.resolve(
+      Response.json({ error: { code: "not_signed_in" } }, { status: 401 }),
+    ),
+  );
+  await upload(jobs);
+  expect(signedOut()).toBe(1);
+});
+
+test("taking a file back removes it from JamJar", async () => {
+  const { jobs, calls } = jobsAnswering(() => undefined);
+  await jobs.removeUpload("f");
+  expect(calls).toEqual([["DELETE", "/api/uploads/f"]]);
+});
+
+test("the chats that need the owner are those that wait, then those that failed", () => {
+  const jobs = (
+    ["failed", "running", "waiting", "done", "waiting"] as const
+  ).map((status, place) => job(String(place), { status }));
+  expect(needingOwner(jobs).map(({ id }) => id)).toEqual(["2", "4", "0"]);
+});
+
+test("a chat that needs the owner is kept however old it is", async () => {
+  const { jobs, store } = jobsAnswering((_, address) =>
+    address === "/api/jobs"
+      ? {
+          jobs: [job("9")],
+          more: true,
+          needs_you: [job("1", { status: "failed" })],
+        }
+      : { settings, providers: [] },
+  );
+  await jobs.load();
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["9", "1"]);
+  expect(store.get().olderBefore).toBe("9");
 });

@@ -36,11 +36,13 @@ type Store interface {
 	AddPasskey(ctx context.Context, passkey store.Passkey) error
 	UsePasskey(ctx context.Context, id string, credential []byte, at time.Time) (found bool, err error)
 	DeletePasskey(ctx context.Context, id string) (found bool, err error)
-	CreateJob(ctx context.Context, title, model, firstMessage string, at time.Time) (store.Job, store.Message, error)
+	CreateJob(ctx context.Context, asked store.NewJob, at time.Time) (store.Job, store.Message, error)
 	FindJobByPublicID(ctx context.Context, publicID string) (store.Job, bool, error)
 	ListJobs(ctx context.Context, before string, limit int) ([]store.Job, error)
+	ListJobsNeedingTheOwner(ctx context.Context) ([]store.Job, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
-	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
+	AddOwnerMessage(ctx context.Context, jobID int64, asked store.NewMessage, at time.Time) (store.Job, store.Message, bool, error)
+	ChangeJob(ctx context.Context, jobID int64, change store.JobChange) (store.Job, bool, error)
 	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	MarkJobDone(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
@@ -55,6 +57,11 @@ type JobRunner interface {
 	Cancel(jobID int64)
 }
 
+type FileKeeper interface {
+	Add(ctx context.Context, name string, content io.Reader) (store.File, error)
+	Remove(ctx context.Context, id string) (bool, error)
+}
+
 type Config struct {
 	Store     Store
 	Logger    *slog.Logger
@@ -63,10 +70,11 @@ type Config struct {
 
 	Providers ProviderKeeper
 
-	Jobs JobRunner
-	Live *live.Hub
-	Page fs.FS
-	Now  func() time.Time
+	Files FileKeeper
+	Jobs  JobRunner
+	Live  *live.Hub
+	Page  fs.FS
+	Now   func() time.Time
 
 	LiveCheckEvery time.Duration
 }
@@ -78,6 +86,7 @@ type server struct {
 	publicOrigin string
 	models       ModelLister
 	providers    ProviderKeeper
+	files        FileKeeper
 	jobs         JobRunner
 	live         *live.Hub
 	liveCheck    time.Duration
@@ -114,6 +123,7 @@ func New(config Config) (http.Handler, error) {
 		publicOrigin: origin(config.PublicURL),
 		models:       config.Models,
 		providers:    config.Providers,
+		files:        config.Files,
 		jobs:         config.Jobs,
 		live:         config.Live,
 		liveCheck:    config.LiveCheckEvery,
@@ -159,6 +169,9 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/jobs", s.requireSession(s.postJob))
 	mux.HandleFunc("GET /api/jobs", s.requireSession(s.getJobs))
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
+	mux.HandleFunc("PUT /api/jobs/{id}", s.requireSession(s.putJob))
+	mux.HandleFunc("POST /api/uploads", s.requireSession(s.postUpload))
+	mux.HandleFunc("DELETE /api/uploads/{id}", s.requireSession(s.deleteUpload))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.endJob(s.store.StopJob)))
 	mux.HandleFunc("POST /api/jobs/{id}/done", s.requireSession(s.endJob(s.store.MarkJobDone)))

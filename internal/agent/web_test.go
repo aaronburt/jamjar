@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -17,20 +18,21 @@ import (
 type fakeGate struct {
 	mu        sync.Mutex
 	off       bool
+	noModel   bool
 	verdicts  []outside.Verdict
 	questions []outside.Question
 	calls     []string
 	onCheck   func()
 }
 
-func (g *fakeGate) Open(context.Context) (bool, error) {
+func (g *fakeGate) Open(_ context.Context, checked bool) (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return !g.off, nil
+	return !g.off && !(checked && g.noModel), nil
 }
 
-func (g *fakeGate) Tools(ctx context.Context) ([]outside.Tool, error) {
-	if open, _ := g.Open(ctx); !open {
+func (g *fakeGate) Tools(ctx context.Context, checked bool) ([]outside.Tool, error) {
+	if open, _ := g.Open(ctx, checked); !open {
 		return nil, nil
 	}
 	return []outside.Tool{{Server: outside.ServerWeb, Name: "web_search", Parameters: json.RawMessage(`{"type":"object"}`)}}, nil
@@ -290,7 +292,7 @@ func TestWritingInsteadOfAnsweringDeniesTheCallAndSkipsTheRest(t *testing.T) {
 
 	job := w.newJob("What is the weather?")
 	w.waitForStatus(job.ID, store.StatusWaiting)
-	_, _, _, err := w.store.AddOwnerMessage(context.Background(), job.ID, "Just guess", noon)
+	_, _, _, err := w.store.AddOwnerMessage(context.Background(), job.ID, store.NewMessage{Text: "Just guess"}, noon)
 	require.NoError(t, err)
 	w.runner.Wake()
 	w.waitForStatus(job.ID, store.StatusDone)
@@ -306,7 +308,7 @@ func TestWritingWhileTheCallIsBeingCheckedDeniesIt(t *testing.T) {
 	gate := &fakeGate{verdicts: []outside.Verdict{unclear}}
 	w := newWebWorld(t, gate, turn(search("c1", "rain")))
 	gate.onCheck = func() {
-		_, _, _, err := w.store.AddOwnerMessage(context.Background(), 1, "Just guess", noon)
+		_, _, _, err := w.store.AddOwnerMessage(context.Background(), 1, store.NewMessage{Text: "Just guess"}, noon)
 		assert.NoError(t, err)
 	}
 	w.start()
@@ -369,4 +371,74 @@ func TestCallNumbersUsedAgainInALaterReplyKeepTheirOwnResults(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"ran ls", "found it"}, told)
+}
+
+func (w *world) change(id int64, change store.JobChange) {
+	w.t.Helper()
+	_, found, err := w.store.ChangeJob(context.Background(), id, change)
+	require.NoError(w.t, err)
+	require.True(w.t, found)
+}
+
+func (w *world) uncheckedJob(text string) store.Job {
+	w.t.Helper()
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Message: store.NewMessage{Text: text}}, noon)
+	require.NoError(w.t, err)
+	w.runner.Wake()
+	return job
+}
+
+func TestWithTheSafetyCheckOffEveryWebCallWaitsForTheOwner(t *testing.T) {
+	gate := &fakeGate{noModel: true}
+	w := newWebWorld(t, gate, turn(search("c1", "rain")), turn(search("c2", "snow")))
+	w.start()
+
+	job := w.uncheckedJob("What is the weather?")
+	waiting := w.waitForStatus(job.ID, store.StatusWaiting)
+	assert.Equal(t, askingNote, waiting.StatusNote)
+	assert.Empty(t, gate.called())
+	check := w.checks(job.ID)[0]
+	assert.Equal(t, store.VerdictUnchecked, check.Verdict)
+	assert.Empty(t, check.Note)
+
+	w.answer(job, store.AnswerAllowed)
+	require.Eventually(t, func() bool { return len(w.checks(job.ID)) == 2 && w.job(job.ID).Status == store.StatusWaiting }, 5*time.Second, 5*time.Millisecond)
+	w.answer(job, store.AnswerDenied)
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Equal(t, []string{`web_search {"words":"rain"}`}, gate.called())
+	assert.Equal(t, []string{"found it", deniedResult}, w.results(job.ID))
+	assert.Empty(t, gate.asked())
+}
+
+func TestSwitchingTheSafetyCheckCountsFromTheNextWebCall(t *testing.T) {
+	var w *world
+	gate := &fakeGate{verdicts: []outside.Verdict{allowed}}
+	gate.onCheck = func() {
+		off := false
+		w.change(1, store.JobChange{SafetyCheck: &off})
+	}
+	w = newWebWorld(t, gate, turn(search("c1", "rain"), search("c2", "snow")))
+	w.start()
+
+	job := w.newJob("What is the weather?")
+	w.waitForStatus(job.ID, store.StatusWaiting)
+
+	assert.Equal(t, []string{`web_search {"words":"rain"}`}, gate.called())
+	assert.Equal(t, store.VerdictUnchecked, w.checks(job.ID)[1].Verdict)
+}
+
+func TestWebAccessOffStillBlocksACallTheOwnerAllowed(t *testing.T) {
+	gate := &fakeGate{}
+	w := newWebWorld(t, gate, turn(search("c1", "rain")))
+	w.start()
+	job := w.uncheckedJob("What is the weather?")
+	w.waitForStatus(job.ID, store.StatusWaiting)
+
+	gate.setOff(true)
+	w.answer(job, store.AnswerAllowed)
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Empty(t, gate.called())
+	assert.Equal(t, []string{webOffResult}, w.results(job.ID))
 }

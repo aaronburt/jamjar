@@ -6,6 +6,7 @@ import {
   momentWords,
   queueLine,
   requestWords,
+  sizeWords,
   sinceWords,
   statusLine,
   timeBeside,
@@ -64,11 +65,39 @@ test.each([
 });
 
 test.each([
+  ["web_search", "Allow this web search?"],
+  ["read_page", "Allow this web page?"],
+  ["other", "Allow this call?"],
+])("with the safety check off, a %s call asks %s", (tool, question) => {
+  expect(requestWords({ ...check, tool, verdict: "unchecked" })).toEqual({
+    question,
+    call: check.call,
+    allow: "Allow",
+    deny: "Deny",
+  });
+});
+
+test.each([
+  [0, "0 bytes"],
+  [1, "1 byte"],
+  [999, "999 bytes"],
+  [1000, "1 KB"],
+  [4321, "4 KB"],
+  [999_999, "1 MB"],
+  [2_120_000, "2.1 MB"],
+  [100_000_000, "100 MB"],
+])("%i bytes read %s", (bytes, words) => {
+  expect(sizeWords(bytes)).toBe(words);
+});
+
+test.each([
   [{ verdict: "allowed" }, "Allowed by the safety check."],
   [{ verdict: "refused" }, "Refused by the safety check."],
   [{ verdict: "refused", waiting: true }, undefined],
   [{ verdict: "refused", answer: "allowed" }, "You allowed this."],
   [{ verdict: "unclear", answer: "denied" }, "You denied this."],
+  [{ verdict: "unchecked", answer: "allowed" }, "You allowed this."],
+  [{ verdict: "unchecked" }, undefined],
 ] as const)("the verdict %o reads %s", (change, words) => {
   expect(verdictLine({ ...check, ...change })).toBe(words);
 });

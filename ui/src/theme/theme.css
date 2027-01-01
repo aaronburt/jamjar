@@ -57,6 +57,7 @@
   --spacing-lid-xl: 7rem;
 
   --container-number: 7rem;
+  --container-panel: min(24rem, 100vw - 1.5rem);
   --container-field: 26rem;
   --container-sidebar: 18rem;
   --container-entry: 35rem;
@@ -135,6 +136,9 @@
   :focus-visible {
     outline: 3px solid var(--ink);
     outline-offset: 3px;
+  }
+  h1:focus-visible {
+    outline: none;
   }
   [data-on-jam] :focus-visible {
     outline-color: var(--on-jam);

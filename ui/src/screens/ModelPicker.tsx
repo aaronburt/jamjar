@@ -9,10 +9,10 @@ interface ModelPickerProps {
   jobs: Jobs;
   providers: Provider[];
   providersSaved: number;
-  label: string;
+  label?: string;
   user: string;
   current: string;
-  hint: string;
+  hint?: string;
   action?: string;
   onSave: (model: string) => Promise<string | undefined>;
 }
@@ -57,7 +57,18 @@ export function ModelPicker({
   const id = useId();
   const on = providers.filter((each) => each.state === "on");
 
-  return (
+  const picker = (
+    <Picker
+      key={on.map((each) => each.id).join(" ")}
+      {...picking}
+      plain={label === undefined}
+      providers={on}
+    />
+  );
+
+  return label === undefined ? (
+    picker
+  ) : (
     <fieldset
       aria-describedby={`${id}-hint`}
       className="flex max-w-field min-w-0 flex-col gap-4"
@@ -66,18 +77,17 @@ export function ModelPicker({
       <p id={`${id}-hint`} className="text-small text-ink-muted">
         {hint}
       </p>
-      <Picker
-        key={on.map((each) => each.id).join(" ")}
-        {...picking}
-        providers={on}
-      />
+      {picker}
     </fieldset>
   );
 }
 
-type PickerProps = Omit<ModelPickerProps, "label" | "hint">;
+type PickerProps = Omit<ModelPickerProps, "label" | "hint"> & {
+  plain: boolean;
+};
 
 function Picker({
+  plain,
   jobs,
   providers,
   providersSaved,
@@ -137,7 +147,8 @@ function Picker({
       <>
         {warning}
         <p className="text-ui">
-          No provider is turned on. Add one under Model providers.
+          No provider is turned on. Add one{" "}
+          {plain ? "in Settings" : "under Model providers"}.
         </p>
       </>
     );
@@ -145,7 +156,7 @@ function Picker({
 
   const field = { label: "Model", value: model, error, inputRef: input };
   const unsaved = provider !== savedProvider && current !== "" && !lost;
-  const still = unsaved ? ` Until you do, ${user} ${current}.` : "";
+  const still = unsaved ? ` Until you choose one, ${user} ${current}.` : "";
 
   return (
     <form
@@ -201,7 +212,9 @@ function Picker({
           hint={
             (models === "reading"
               ? `Reading the models from ${name}…`
-              : "Type to search, or open the list.") + still
+              : plain
+                ? ""
+                : "Type to search, or open the list.") + still
           }
           empty="No model matches."
           onChoose={choose}

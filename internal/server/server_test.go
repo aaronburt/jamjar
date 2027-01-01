@@ -18,6 +18,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/uploads"
 )
 
 const (
@@ -76,7 +77,10 @@ func newHarness(t *testing.T, publicURL string) *harness {
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	h := &harness{t: t, store: database, jobs: &fakeJobs{}, models: &fakeModels{}, keeper: &fakeKeeper{saved: map[string]string{}}, live: live.NewHub(database, logger), now: time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)}
+	files, err := uploads.New(uploads.Config{Folder: filepath.Join(t.TempDir(), "uploads"), Store: database, Logger: logger, Now: func() time.Time { return h.now }})
+	require.NoError(t, err)
 	h.handler, err = New(Config{
+		Files:     files,
 		Store:     database,
 		Logger:    logger,
 		PublicURL: parsed,

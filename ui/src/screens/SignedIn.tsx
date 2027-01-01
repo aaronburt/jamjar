@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode, type Ref } from "react";
-import type { Jobs, JobsState } from "../core/jobs";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
+import type { ChatChoices, Jobs, JobsState } from "../core/jobs";
 import type { Router, Screen } from "../core/router";
 import type { Devices, DevicesState } from "../core/devices";
 import type { Session } from "../core/session";
@@ -7,6 +7,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { JobList, Owner, StartLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
+import { ChatModel } from "./ChatControls";
 import { DevicesScreen } from "./DevicesScreen";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, Wordmark } from "./Shell";
@@ -96,10 +97,17 @@ export function SignedIn({
           return outcome.ok ? undefined : problemWords(outcome.problem);
         };
 
-  const shownModel =
-    screen.name === "start"
-      ? state.settings?.default_model
-      : state.jobs.find((each) => each.id === openID)?.model;
+  const [chosen, setChosen] = useState<{ at: Screen; choices: ChatChoices }>();
+  const choices = chosen?.at === screen ? chosen.choices : {};
+  const choose = (more: ChatChoices) => {
+    setChosen({ at: screen, choices: { ...choices, ...more } });
+    return Promise.resolve(undefined);
+  };
+
+  const starting = screen.name === "start";
+  const shownModel = starting
+    ? (choices.model ?? state.settings?.default_model)
+    : state.jobs.find((each) => each.id === openID)?.model;
 
   const body = () => {
     switch (screen.name) {
@@ -109,6 +117,8 @@ export function SignedIn({
             state={state}
             jobs={jobs}
             titleRef={titleRef}
+            choices={choices}
+            onChoose={choose}
             onStarted={(id) => router.go(`/chats/${id}`)}
           />
         );
@@ -246,7 +256,26 @@ export function SignedIn({
       jobs={state.jobs}
       currentID={openID}
       at={screen.name}
-      model={shownModel}
+      control={
+        shownModel ? (
+          <ChatModel
+            jobs={jobs}
+            state={state}
+            model={shownModel}
+            onBar
+            onChange={
+              starting
+                ? choose
+                : async (change) => {
+                    const outcome = await jobs.changeChat(openID ?? "", change);
+                    return outcome.ok
+                      ? undefined
+                      : problemWords(outcome.problem);
+                  }
+            }
+          />
+        ) : null
+      }
       onOlder={onOlder}
     >
       {body()}

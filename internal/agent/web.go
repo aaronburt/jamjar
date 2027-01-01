@@ -20,14 +20,14 @@ const (
 	webOffResult        = "Web access is switched off."
 )
 
-func (r *Runner) webTools(ctx context.Context) ([]outside.Tool, error) {
+func (r *Runner) webTools(ctx context.Context, checked bool) ([]outside.Tool, error) {
 	if r.gate == nil {
 		return nil, nil
 	}
-	return r.gate.Tools(ctx)
+	return r.gate.Tools(ctx, checked)
 }
 
-func (r *Runner) runWebCall(ctx context.Context, message store.Message, tool outside.Tool, call toolCall) (result Result, asking bool, err error) {
+func (r *Runner) runWebCall(ctx context.Context, message store.Message, tool outside.Tool, call toolCall, checked bool) (result Result, asking bool, err error) {
 	if call.invalid {
 		return Result{Output: badArgumentsResult, Failed: true}, false, nil
 	}
@@ -40,19 +40,22 @@ func (r *Runner) runWebCall(ctx context.Context, message store.Message, tool out
 		return Result{}, false, err
 	}
 	earlier := earlierRefusal(checks, message.ID)
-	question, err := r.question(ctx, message, tool.Name, arguments, reason, earlier)
-	if err != nil {
-		return Result{}, false, err
-	}
-	verdict := r.gate.Check(ctx, question)
-	if ctx.Err() != nil {
-		return Result{}, false, ctx.Err()
+	verdict := outside.Verdict{Verdict: store.VerdictUnchecked}
+	if checked {
+		question, err := r.question(ctx, message, tool.Name, arguments, reason, earlier)
+		if err != nil {
+			return Result{}, false, err
+		}
+		verdict = r.gate.Check(ctx, question)
+		if ctx.Err() != nil {
+			return Result{}, false, ctx.Err()
+		}
 	}
 	check, err := r.store.AddCheck(ctx, store.Check{
 		JobID: message.JobID, MessageID: message.ID, CallID: call.ID,
 		Server: tool.Server, Tool: tool.Name, Arguments: string(arguments), Reason: reason,
 		Verdict: verdict.Verdict, Note: verdict.Note,
-		Pending: verdict.Verdict == store.VerdictUnclear || (verdict.Verdict == store.VerdictRefused && earlier != nil),
+		Pending: verdict.Verdict == store.VerdictUnchecked || verdict.Verdict == store.VerdictUnclear || (verdict.Verdict == store.VerdictRefused && earlier != nil),
 	}, r.now())
 	if err != nil {
 		return Result{}, false, err
@@ -70,7 +73,7 @@ func (r *Runner) runWebCall(ctx context.Context, message store.Message, tool out
 }
 
 func (r *Runner) callWeb(ctx context.Context, check store.Check) (Result, error) {
-	open, err := r.gate.Open(ctx)
+	open, err := r.gate.Open(ctx, check.Verdict != store.VerdictUnchecked)
 	if err != nil {
 		return Result{}, err
 	}
@@ -91,7 +94,7 @@ func (r *Runner) question(ctx context.Context, message store.Message, tool strin
 	}
 	question := outside.Question{Session: message.JobPublicID, Tool: tool, Arguments: arguments, StatedReason: reason}
 	for _, row := range rows {
-		if row.Role == store.RoleOwner {
+		if row.Role == store.RoleOwner && row.Text != "" {
 			question.OwnerMessages = append(question.OwnerMessages, row.Text)
 		}
 	}

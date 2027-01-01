@@ -5,6 +5,7 @@ interface IconButtonProps {
   name: string;
   icon: Icon;
   type: "button" | "submit";
+  quiet?: boolean;
   busy?: boolean;
   onPress?: () => void;
 }
@@ -13,6 +14,7 @@ export function IconButton({
   name,
   icon: Drawing,
   type,
+  quiet = false,
   busy = false,
   onPress,
 }: IconButtonProps) {
@@ -23,7 +25,7 @@ export function IconButton({
       title={name}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      className="inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill bg-ink text-on-ink transition-colors duration-fast ease-standard hover:bg-ink-hover active:translate-y-px aria-disabled:cursor-not-allowed"
+      className={`inline-flex size-control flex-none cursor-pointer items-center justify-center rounded-pill transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:cursor-not-allowed ${quiet ? "bg-transparent text-ink hover:bg-surface-hover" : "bg-ink text-on-ink hover:bg-ink-hover"}`}
       onClick={(event) => {
         if (busy) {
           event.preventDefault();

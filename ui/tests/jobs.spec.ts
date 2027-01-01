@@ -45,7 +45,9 @@ test("the first start asks for a provider, then a model, then a job", async ({
     page.getByRole("heading", { name: "What should JamJar do?" }),
   ).toBeVisible();
   await expect(
-    page.getByTitle("Model: vllm/test-model").filter({ visible: true }),
+    page
+      .getByTitle("Model for this chat: vllm/test-model")
+      .filter({ visible: true }),
   ).toHaveCount(1);
   await expectAccessible(page);
   await box.fill("Say hello");

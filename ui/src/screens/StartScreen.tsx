@@ -1,10 +1,16 @@
 import type { Ref } from "react";
-import type { JobProblem, Jobs, JobsState, Settings } from "../core/jobs";
+import type {
+  ChatChoices,
+  JobProblem,
+  Jobs,
+  JobsState,
+  Settings,
+} from "../core/jobs";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
-import { ModelName } from "../parts/ModelName";
+import { ChatModel, SafetyCheck, type Change } from "./ChatControls";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderForm } from "./Providers";
 import { Page } from "./Shell";
@@ -21,6 +27,10 @@ export function problemWords(problem: JobProblem): string {
       return "This chat has already ended.";
     case "check_not_waiting":
       return "This call is no longer waiting for an answer.";
+    case "file_too_large":
+      return "A file can be up to 100 MB.";
+    case "file_not_found":
+      return "JamJar no longer holds one of these files. Take them out and add them again.";
     case "unreachable":
       return "JamJar could not be reached. Check that it is running, then try again.";
     case "failed":
@@ -32,33 +42,45 @@ interface StartScreenProps {
   state: JobsState;
   jobs: Jobs;
   titleRef: Ref<HTMLHeadingElement>;
+  choices: ChatChoices;
+  onChoose: Change;
   onStarted: (id: string) => void;
 }
 
-function webMissing(settings: Settings): string | undefined {
-  if (settings.classifier_model === "") {
-    return "JamJar cannot use the web, because the safety check has no model.";
+function webMissing(settings: Settings, checked: boolean): string | undefined {
+  if (!settings.web_access) {
+    return "JamJar cannot use the web, because you switched that off.";
   }
-  return settings.web_access
-    ? undefined
-    : "JamJar cannot use the web, because you switched that off.";
+  return checked && settings.classifier_model === ""
+    ? "JamJar cannot use the web, because the safety check has no model."
+    : undefined;
 }
 
 export function StartScreen({
   state,
   jobs,
   titleRef,
+  choices,
+  onChoose,
   onStarted,
 }: StartScreenProps) {
   const { settings } = state;
   const model = settings?.default_model;
   const hasProvider = state.providers.some((each) => each.state === "on");
   if (settings && model) {
-    const missing = webMissing(settings);
+    const checked = choices.safety_check ?? true;
+    const missing = webMissing(settings, checked);
+    const check = <SafetyCheck on={checked} onChange={onChoose} />;
     return (
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto px-3 py-6 wide:px-10 wide:pt-3">
-        <div className="hidden w-full flex-none justify-end wide:flex">
-          <ModelName model={model} />
+        <div className="hidden w-full flex-none justify-end gap-2 wide:flex">
+          {check}
+          <ChatModel
+            jobs={jobs}
+            state={state}
+            model={choices.model ?? model}
+            onChange={onChoose}
+          />
         </div>
         <div className="flex-1 max-wide:hidden" />
         <div className="flex w-full max-w-start flex-col gap-4">
@@ -74,8 +96,9 @@ export function StartScreen({
             label="Say what you want done"
             prompt="Say what you want done"
             action="Start this chat"
-            onSend={async (message) => {
-              const outcome = await jobs.start(message);
+            uploads={jobs}
+            onSend={async (message, files) => {
+              const outcome = await jobs.start(message, files, choices);
               if (!outcome.ok) {
                 return problemWords(outcome.problem);
               }
@@ -83,6 +106,7 @@ export function StartScreen({
               return undefined;
             }}
           />
+          <div className="flex wide:hidden">{check}</div>
           {missing ? (
             <p className="max-w-prose text-small text-ink-muted">
               {missing}{" "}

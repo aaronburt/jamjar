@@ -11,7 +11,8 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { AgentPart, Check, ShownStep, Turn } from "../core/jobs";
-import { countWords, foldedWords, verdictLine } from "../core/words";
+import { FileName } from "./FileName";
+import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Spinner } from "./Spinner";
 
 type AgentTurn = Extract<Turn, { who: "agent" }>;
@@ -234,10 +235,29 @@ export function Conversation({ turns, folds }: ConversationProps) {
     turn.who === "owner" ? (
       <article
         key={turn.key}
-        className="max-w-bubble self-end rounded-lg bg-jam-tint px-5 py-3 text-body wrap-anywhere whitespace-pre-wrap text-ink"
+        className="flex max-w-bubble flex-col items-end gap-2 self-end text-ink"
       >
         <h2 className="sr-only">You said</h2>
-        {turn.text}
+        {turn.text === "" ? null : (
+          <p className="max-w-full rounded-lg bg-jam-tint px-5 py-3 text-body wrap-anywhere whitespace-pre-wrap">
+            {turn.text}
+          </p>
+        )}
+        {turn.files.length > 0 ? (
+          <ul
+            aria-label="Files you added"
+            className="flex max-w-full flex-wrap justify-end gap-2"
+          >
+            {turn.files.map((file) => (
+              <li
+                key={file.id}
+                className="flex min-h-control max-w-full items-center gap-2 rounded-md bg-surface px-3 py-1 wide:min-h-control-sm"
+              >
+                <FileName name={file.name} note={sizeWords(file.size)} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </article>
     ) : (
       <article

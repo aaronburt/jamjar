@@ -235,6 +235,7 @@ run_real_job
 source scripts/checks/several-jobs.sh
 source scripts/checks/web.sh
 source scripts/checks/web-jobs.sh
+source scripts/checks/chat-controls.sh
 
 if ((failures > 0)); then
   fail "$failures of the checks above did not hold"

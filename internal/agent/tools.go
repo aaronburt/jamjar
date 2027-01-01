@@ -95,13 +95,17 @@ func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCa
 		result, err = tool.Run(ctx, message.JobID, call.Arguments, output)
 		return result, false, err
 	}
-	webTools, err := r.webTools(ctx)
+	job, err := r.findJob(ctx, message.JobID)
+	if err != nil {
+		return Result{}, false, err
+	}
+	webTools, err := r.webTools(ctx, job.SafetyCheck)
 	if err != nil {
 		return Result{}, false, err
 	}
 	for _, tool := range webTools {
 		if tool.Name == call.Name {
-			return r.runWebCall(ctx, message, tool, call)
+			return r.runWebCall(ctx, message, tool, call, job.SafetyCheck)
 		}
 	}
 	return Result{Output: fmt.Sprintf("There is no tool named %s.", call.Name), Failed: true}, false, nil
@@ -113,12 +117,12 @@ func cutInTheMiddle(output string) string {
 		return output
 	}
 	half := maxToolResultCharacters / 2
-	leftOut := withThousands(len(characters) - maxToolResultCharacters)
+	leftOut := withThousands(int64(len(characters) - maxToolResultCharacters))
 	return string(characters[:half]) + "\n[" + leftOut + " characters left out]\n" + string(characters[len(characters)-half:])
 }
 
-func withThousands(n int) string {
-	digits := strconv.Itoa(n)
+func withThousands(n int64) string {
+	digits := strconv.FormatInt(n, 10)
 	var grouped strings.Builder
 	for index, digit := range digits {
 		if index > 0 && (len(digits)-index)%3 == 0 {

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/uploads"
 )
 
 const (
@@ -22,14 +24,15 @@ const (
 )
 
 type jobJSON struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Status     string `json:"status"`
-	StatusNote string `json:"status_note"`
-	Model      string `json:"model"`
-	Jam        string `json:"jam"`
-	CreatedAt  string `json:"created_at"`
-	UpdatedAt  string `json:"updated_at"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Status      string `json:"status"`
+	StatusNote  string `json:"status_note"`
+	Model       string `json:"model"`
+	SafetyCheck bool   `json:"safety_check"`
+	Jam         string `json:"jam"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
 }
 
 type stepJSON struct {
@@ -48,7 +51,18 @@ type messageJSON struct {
 	StepID       string     `json:"step_id,omitempty"`
 	Failed       *bool      `json:"failed,omitempty"`
 	Skipped      bool       `json:"skipped,omitempty"`
+	Files        []fileJSON `json:"files,omitempty"`
 	CreatedAt    string     `json:"created_at"`
+}
+
+type messageRequest struct {
+	Message string   `json:"message"`
+	Files   []string `json:"files"`
+}
+
+type jobChangeRequest struct {
+	Model       *string `json:"model"`
+	SafetyCheck *bool   `json:"safety_check"`
 }
 
 type jobEnvelope struct {
@@ -59,20 +73,22 @@ type jobEnvelope struct {
 }
 
 type jobListEnvelope struct {
-	Jobs []jobJSON `json:"jobs"`
-	More bool      `json:"more"`
+	Jobs     []jobJSON `json:"jobs"`
+	More     bool      `json:"more"`
+	NeedsYou []jobJSON `json:"needs_you,omitempty"`
 }
 
 func toJobJSON(job store.Job) jobJSON {
 	return jobJSON{
-		ID:         job.PublicID,
-		Title:      job.Title,
-		Status:     job.Status,
-		StatusNote: job.StatusNote,
-		Model:      job.Model,
-		Jam:        job.Jam,
-		CreatedAt:  job.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:  job.UpdatedAt.UTC().Format(time.RFC3339),
+		ID:          job.PublicID,
+		Title:       job.Title,
+		Status:      job.Status,
+		StatusNote:  job.StatusNote,
+		Model:       job.Model,
+		SafetyCheck: job.SafetyCheck,
+		Jam:         job.Jam,
+		CreatedAt:   job.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:   job.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -84,6 +100,9 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 		InputTokens:  message.InputTokens,
 		OutputTokens: message.OutputTokens,
 		CreatedAt:    message.CreatedAt.UTC().Format(time.RFC3339),
+	}
+	for _, file := range message.Files {
+		answer.Files = append(answer.Files, toFileJSON(file))
 	}
 	switch message.Role {
 	case store.RoleAgent:
@@ -147,20 +166,37 @@ func textOrNothing(argument json.RawMessage) string {
 }
 
 func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
-	text, ok := s.readMessage(w, r)
-	if !ok {
+	var request struct {
+		messageRequest
+		jobChangeRequest
+	}
+	if !s.readJSON(w, r, &request) {
 		return
 	}
-	model, set, err := s.store.Setting(r.Context(), defaultModelSetting)
-	if err != nil {
-		s.writeInternalError(w, r, err)
+	message, ok := s.messageOrRefusal(w, r, request.messageRequest)
+	if !ok || !s.changeIsValid(w, r, request.jobChangeRequest) {
 		return
 	}
-	if !set {
-		s.writeError(w, r, http.StatusConflict, "no_default_model", "Set a default model in the settings before starting a job.")
+	asked := store.NewJob{Title: titleFrom(message.Text), SafetyCheck: request.SafetyCheck == nil || *request.SafetyCheck, Message: message}
+	if request.Model != nil {
+		asked.Model = *request.Model
+	} else {
+		model, set, err := s.store.Setting(r.Context(), defaultModelSetting)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		if !set {
+			s.writeError(w, r, http.StatusConflict, "no_default_model", "Set a default model in the settings before starting a job.")
+			return
+		}
+		asked.Model = model
+	}
+	job, first, err := s.store.CreateJob(r.Context(), asked, s.now())
+	if errors.Is(err, store.ErrFileMissing) {
+		s.writeFileMissing(w, r)
 		return
 	}
-	job, first, err := s.store.CreateJob(r.Context(), titleFrom(text), model, text, s.now())
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -169,6 +205,39 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 	s.live.MessageSaved(first)
 	s.jobs.Wake()
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job)})
+}
+
+func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
+	job, ok := s.jobOrRefusal(w, r)
+	if !ok {
+		return
+	}
+	var request jobChangeRequest
+	if !s.readJSON(w, r, &request) {
+		return
+	}
+	if request.Model == nil && request.SafetyCheck == nil {
+		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "No change was given.")
+		return
+	}
+	if !s.changeIsValid(w, r, request) {
+		return
+	}
+	job, found, err := s.store.ChangeJob(r.Context(), job.ID, store.JobChange{Model: request.Model, SafetyCheck: request.SafetyCheck})
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if !found {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	s.live.JobChanged(r.Context(), job.ID)
+	s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
+}
+
+func (s *server) changeIsValid(w http.ResponseWriter, r *http.Request, change jobChangeRequest) bool {
+	return change.Model == nil || s.modelIsUsable(w, r, "model", *change.Model)
 }
 
 func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +262,16 @@ func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
 	list := jobListEnvelope{Jobs: make([]jobJSON, 0, len(jobs)), More: more}
 	for _, job := range jobs {
 		list.Jobs = append(list.Jobs, toJobJSON(job))
+	}
+	if before == "" {
+		needing, err := s.store.ListJobsNeedingTheOwner(r.Context())
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		for _, job := range needing {
+			list.NeedsYou = append(list.NeedsYou, toJobJSON(job))
+		}
 	}
 	s.writeJSON(w, r, http.StatusOK, list)
 }
@@ -237,11 +316,19 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	text, ok := s.readMessage(w, r)
+	var request messageRequest
+	if !s.readJSON(w, r, &request) {
+		return
+	}
+	asked, ok := s.messageOrRefusal(w, r, request)
 	if !ok {
 		return
 	}
-	job, message, found, err := s.store.AddOwnerMessage(r.Context(), job.ID, text, s.now())
+	job, message, found, err := s.store.AddOwnerMessage(r.Context(), job.ID, asked, s.now())
+	if errors.Is(err, store.ErrFileMissing) {
+		s.writeFileMissing(w, r)
+		return
+	}
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -285,18 +372,20 @@ func (s *server) endJob(end func(ctx context.Context, jobID int64, at time.Time)
 	}
 }
 
-func (s *server) readMessage(w http.ResponseWriter, r *http.Request) (string, bool) {
-	var request struct {
-		Message string `json:"message"`
+func (s *server) messageOrRefusal(w http.ResponseWriter, r *http.Request, asked messageRequest) (store.NewMessage, bool) {
+	if len(asked.Files) > uploads.MaxPerMessage {
+		s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("A message can hold at most %d files.", uploads.MaxPerMessage))
+		return store.NewMessage{}, false
 	}
-	if !s.readJSON(w, r, &request) {
-		return "", false
+	text := asked.Message
+	if strings.TrimSpace(text) == "" {
+		if len(asked.Files) == 0 {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "The message is empty.")
+			return store.NewMessage{}, false
+		}
+		text = ""
 	}
-	if strings.TrimSpace(request.Message) == "" {
-		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "The message is empty.")
-		return "", false
-	}
-	return request.Message, true
+	return store.NewMessage{Text: text, Files: asked.Files}, true
 }
 
 func (s *server) writeJobNotFound(w http.ResponseWriter, r *http.Request) {

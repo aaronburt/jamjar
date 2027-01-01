@@ -138,7 +138,7 @@ func TestEndRunLeavesAJobRunningWhenTheOwnerSpokeSinceTheLoopLastLooked(t *testi
 	s, _ := openTemp(t)
 	ctx := context.Background()
 	job := runningJob(t, s, "one")
-	_, unseen, _, err := s.AddOwnerMessage(ctx, job.ID, "one more thing", noon)
+	_, unseen, _, err := s.AddOwnerMessage(ctx, job.ID, NewMessage{Text: "one more thing"}, noon)
 	require.NoError(t, err)
 
 	outcome, err := s.EndRun(ctx, job.ID, StatusDone, "", unseen.ID-1, noon)
@@ -171,7 +171,7 @@ func TestEndRunDoesNotTouchAJobThatIsNotRunning(t *testing.T) {
 func TestAReplyOrAStopClearsAnOldStatusNote(t *testing.T) {
 	for _, act := range []func(ctx context.Context, s *Store, id int64) error{
 		func(ctx context.Context, s *Store, id int64) error {
-			_, _, _, err := s.AddOwnerMessage(ctx, id, "carry on", noon)
+			_, _, _, err := s.AddOwnerMessage(ctx, id, NewMessage{Text: "carry on"}, noon)
 			return err
 		},
 		func(ctx context.Context, s *Store, id int64) error {
@@ -199,9 +199,9 @@ func TestWritersWorkingAtTheSameTimeWaitForEachOtherInsteadOfFailing(t *testing.
 	for writer := 0; writer < 8; writer++ {
 		go func() {
 			for step := 0; step < 25; step++ {
-				job, _, err := s.CreateJob(ctx, "busy", "openai/test-model", "first message", noon)
+				job, _, err := s.CreateJob(ctx, NewJob{Title: "busy", Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "first message"}}, noon)
 				if err == nil {
-					_, _, _, err = s.AddOwnerMessage(ctx, job.ID, "and another thing", noon)
+					_, _, _, err = s.AddOwnerMessage(ctx, job.ID, NewMessage{Text: "and another thing"}, noon)
 				}
 				if err == nil {
 					_, _, err = s.ClaimQueuedJob(ctx, noon)
