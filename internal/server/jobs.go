@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
 )
@@ -45,6 +47,7 @@ type messageJSON struct {
 	Steps        []stepJSON `json:"steps,omitempty"`
 	StepID       string     `json:"step_id,omitempty"`
 	Failed       *bool      `json:"failed,omitempty"`
+	Skipped      bool       `json:"skipped,omitempty"`
 	CreatedAt    string     `json:"created_at"`
 }
 
@@ -57,6 +60,7 @@ type jobEnvelope struct {
 
 type jobListEnvelope struct {
 	Jobs []jobJSON `json:"jobs"`
+	More bool      `json:"more"`
 }
 
 func toJobJSON(job store.Job) jobJSON {
@@ -94,17 +98,25 @@ func toMessageJSON(message store.Message) (messageJSON, error) {
 			return messageJSON{}, fmt.Errorf("read stored agent message %d: %w", message.ID, err)
 		}
 		for _, call := range stored.ToolCalls {
+			if call.Name == agent.AskOwner {
+				continue
+			}
 			answer.Steps = append(answer.Steps, toStepJSON(call.ID, call.Name, call.Arguments))
 		}
 	case store.RoleTool:
 		var stored struct {
 			ToolCallID string `json:"tool_call_id"`
+			Name       string `json:"name"`
 			IsError    bool   `json:"is_error"`
+			Skipped    bool   `json:"skipped"`
 		}
 		if err := json.Unmarshal([]byte(message.Content), &stored); err != nil {
 			return messageJSON{}, fmt.Errorf("read stored tool message %d: %w", message.ID, err)
 		}
-		answer.StepID, answer.Failed = stored.ToolCallID, &stored.IsError
+		answer.Failed, answer.Skipped = &stored.IsError, stored.Skipped
+		if stored.Name != agent.AskOwner {
+			answer.StepID = stored.ToolCallID
+		}
 	}
 	return answer, nil
 }
@@ -169,12 +181,16 @@ func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
 		}
 		beforeID = parsed
 	}
-	jobs, err := s.store.ListJobs(r.Context(), beforeID, jobsPerPage)
+	jobs, err := s.store.ListJobs(r.Context(), beforeID, jobsPerPage+1)
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
 	}
-	list := jobListEnvelope{Jobs: make([]jobJSON, 0, len(jobs))}
+	more := len(jobs) > jobsPerPage
+	if more {
+		jobs = jobs[:jobsPerPage]
+	}
+	list := jobListEnvelope{Jobs: make([]jobJSON, 0, len(jobs)), More: more}
 	for _, job := range jobs {
 		list.Jobs = append(list.Jobs, toJobJSON(job))
 	}
@@ -256,26 +272,28 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job), Message: &added})
 }
 
-func (s *server) postJobStop(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(r)
-	if !ok {
-		s.writeJobNotFound(w, r)
-		return
-	}
-	job, outcome, err := s.store.StopJob(r.Context(), id, s.now())
-	if err != nil {
-		s.writeInternalError(w, r, err)
-		return
-	}
-	switch outcome {
-	case store.JobMissing:
-		s.writeJobNotFound(w, r)
-	case store.AlreadyEnded:
-		s.writeError(w, r, http.StatusConflict, "job_already_ended", "This job has already ended.")
-	default:
-		s.jobs.Cancel(job.ID)
-		s.live.JobChanged(r.Context(), job.ID)
-		s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
+func (s *server) endJob(end func(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := jobID(r)
+		if !ok {
+			s.writeJobNotFound(w, r)
+			return
+		}
+		job, outcome, err := end(r.Context(), id, s.now())
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		switch outcome {
+		case store.JobMissing:
+			s.writeJobNotFound(w, r)
+		case store.AlreadyEnded:
+			s.writeError(w, r, http.StatusConflict, "job_already_ended", "This job has already ended.")
+		default:
+			s.jobs.Cancel(job.ID)
+			s.live.JobChanged(r.Context(), job.ID)
+			s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
+		}
 	}
 }
 

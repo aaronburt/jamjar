@@ -1,7 +1,28 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Check } from "../core/jobs";
 import { requestWords } from "../core/words";
 import { Button } from "./Button";
+
+interface AskingBlockProps {
+  question: string;
+  children: ReactNode;
+}
+
+export function AskingBlock({ question, children }: AskingBlockProps) {
+  const id = useId();
+  return (
+    <section
+      data-on-jam
+      aria-labelledby={id}
+      className="flex flex-col gap-3 rounded-lg bg-jam-solid p-6 text-on-jam wide:rounded-xl wide:p-8"
+    >
+      <h2 id={id} className="font-display text-title-sm wide:text-title-md">
+        {question}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 interface RequestBlockProps {
   check: Check;
@@ -9,7 +30,6 @@ interface RequestBlockProps {
 }
 
 export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
-  const id = useId();
   const [sending, setSending] = useState<"allowed" | "denied">();
   const { question, call, allow } = requestWords(check);
 
@@ -20,14 +40,7 @@ export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
   };
 
   return (
-    <section
-      data-on-jam
-      aria-labelledby={id}
-      className="flex flex-col gap-3 rounded-lg bg-jam-solid p-6 text-on-jam wide:rounded-xl wide:p-8"
-    >
-      <h2 id={id} className="font-display text-title-sm wide:text-title-md">
-        {question}
-      </h2>
+    <AskingBlock question={question}>
       <p className="max-w-bubble text-body">
         {check.verdict === "refused"
           ? "The safety check has refused this job’s web calls twice in a row, because they do not seem to fit what you asked for."
@@ -65,6 +78,6 @@ export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
           {allow}
         </Button>
       </div>
-    </section>
+    </AskingBlock>
   );
 }

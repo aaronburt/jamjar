@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Check } from "./jobs";
-import { requestWords, statusLine, verdictLine } from "./words";
+import { queueLine, requestWords, statusLine, verdictLine } from "./words";
 
 const now = new Date(2027, 0, 1, 14, 0);
 const at = (...when: [number, number, number, number, number]) =>
@@ -61,4 +61,25 @@ test.each([
   [{ verdict: "unclear", answer: "denied" }, "You denied this."],
 ] as const)("the verdict %o reads %s", (change, words) => {
   expect(verdictLine({ ...check, ...change })).toBe(words);
+});
+
+test.each([
+  [2, 3, undefined],
+  [
+    3,
+    3,
+    "3 jobs are working, which is the limit in Settings. This one starts when one of them finishes.",
+  ],
+  [
+    1,
+    1,
+    "1 job is working, which is the limit in Settings. This one starts when it finishes.",
+  ],
+  [
+    5,
+    3,
+    "5 jobs are working and the limit in Settings is 3. This one starts when enough of them finish.",
+  ],
+])("a queued job behind %i of %i says why", (working, limit, words) => {
+  expect(queueLine(working, limit)).toBe(words);
 });

@@ -20,6 +20,9 @@ const (
 type Result struct {
 	Output string
 	Failed bool
+
+	asked   bool
+	skipped bool
 }
 
 type Tool struct {
@@ -29,8 +32,15 @@ type Tool struct {
 	Run         func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error)
 }
 
-func (r *Runner) runTools(ctx context.Context, message store.Message, calls []toolCall, progress *live.Run) (stop, error) {
-	for _, call := range calls {
+func (r *Runner) runTools(ctx context.Context, message store.Message, calls []toolCall, seen int64, progress *live.Run) (stop, error) {
+	for index, call := range calls {
+		ownerSpoke, err := r.store.OwnerSpokeSince(ctx, message.JobID, seen)
+		if err != nil {
+			return stop{}, err
+		}
+		if ownerSpoke {
+			return stop{}, r.saveResults(ctx, message.JobID, calls[index:], notRun(skippedResult))
+		}
 		progress.Begin(live.SourceCommand)
 		result, asking, err := r.runCall(ctx, message, call, progress.Write)
 		if ctx.Err() != nil {
@@ -45,13 +55,20 @@ func (r *Runner) runTools(ctx context.Context, message store.Message, calls []to
 		if err := r.saveResult(ctx, message.JobID, call, result); err != nil {
 			return stop{}, err
 		}
+		if result.asked {
+			return stop{status: store.StatusWaiting}, r.saveResults(ctx, message.JobID, calls[index+1:], notRun(waitingResult))
+		}
 	}
 	return stop{}, nil
 }
 
+func notRun(why string) Result {
+	return Result{Output: why, Failed: true, skipped: true}
+}
+
 func (r *Runner) saveResult(ctx context.Context, jobID int64, call toolCall, result Result) error {
 	output := cutInTheMiddle(result.Output)
-	content, err := toolContent(call, output, result.Failed)
+	content, err := toolContent(call, output, result)
 	if err != nil {
 		return err
 	}

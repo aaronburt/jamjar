@@ -36,6 +36,7 @@ type toolMessage struct {
 	Name       string `json:"name"`
 	Output     string `json:"output"`
 	IsError    bool   `json:"is_error"`
+	Skipped    bool   `json:"skipped,omitempty"`
 }
 
 type ownerMessage struct {
@@ -64,8 +65,8 @@ func agentContent(text, thinking string, calls []toolCall) (string, error) {
 	return string(content), nil
 }
 
-func toolContent(call toolCall, output string, failed bool) (string, error) {
-	content, err := json.Marshal(toolMessage{ToolCallID: call.ID, Name: call.Name, Output: output, IsError: failed})
+func toolContent(call toolCall, output string, result Result) (string, error) {
+	content, err := json.Marshal(toolMessage{ToolCallID: call.ID, Name: call.Name, Output: output, IsError: result.Failed, Skipped: result.skipped})
 	if err != nil {
 		return "", fmt.Errorf("encode tool message: %w", err)
 	}

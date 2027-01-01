@@ -117,3 +117,13 @@ func (s *Store) addRunMessage(ctx context.Context, jobID int64, role, text, cont
 	})
 	return message, err
 }
+
+func (s *Store) OwnerSpokeSince(ctx context.Context, jobID, messageID int64) (spoke bool, err error) {
+	err = s.db.QueryRowContext(ctx,
+		"SELECT EXISTS (SELECT 1 FROM messages WHERE job_id = ? AND role = ? AND id > ?)",
+		jobID, RoleOwner, messageID).Scan(&spoke)
+	if err != nil {
+		return false, fmt.Errorf("look for the owner's messages: %w", err)
+	}
+	return spoke, nil
+}

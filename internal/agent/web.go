@@ -16,6 +16,7 @@ const (
 	refusedResult       = "This call was not allowed. %s"
 	deniedResult        = "The owner did not allow this call. Carry on without it."
 	skippedResult       = "This call was not run, because the owner wrote a message first."
+	waitingResult       = "This call was not run, because the owner was asked a question first."
 	webOffResult        = "Web access is switched off."
 )
 
@@ -141,7 +142,10 @@ func (r *Runner) settle(ctx context.Context, jobID int64, progress *live.Run) (s
 	})
 	if index < 0 {
 		if ownerSpoke {
-			return stop{}, nil
+			if err := r.saveResult(ctx, jobID, first, Result{Output: unfinishedResult, Failed: true}); err != nil {
+				return stop{}, err
+			}
+			return stop{}, r.saveResults(ctx, jobID, unfinished[1:], notRun(skippedResult))
 		}
 		return stop{}, r.saveResults(ctx, jobID, unfinished, Result{Output: interruptedResult, Failed: true})
 	}
@@ -162,9 +166,9 @@ func (r *Runner) settle(ctx context.Context, jobID int64, progress *live.Run) (s
 		return stop{}, err
 	}
 	if ownerSpoke {
-		return stop{}, r.saveResults(ctx, jobID, unfinished[1:], Result{Output: skippedResult, Failed: true})
+		return stop{}, r.saveResults(ctx, jobID, unfinished[1:], notRun(skippedResult))
 	}
-	stopped, err := r.runTools(ctx, message, unfinished[1:], progress)
+	stopped, err := r.runTools(ctx, message, unfinished[1:], lastMessageID(rows), progress)
 	stopped.seen = lastMessageID(rows)
 	return stopped, err
 }

@@ -15,7 +15,7 @@ func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	response := h.do(http.MethodGet, "/api/settings", "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, response.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50}}`, response.Body.String())
 }
 
 func TestTheDefaultModelCanBeSetAndReadBack(t *testing.T) {
@@ -25,8 +25,8 @@ func TestTheDefaultModelCanBeSetAndReadBack(t *testing.T) {
 	changed := h.do(http.MethodPut, "/api/settings", `{"default_model":"anthropic/test-model"}`, cookie)
 
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"anthropic/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
 }
 
 func TestADefaultModelNeedsAProviderWithAKey(t *testing.T) {
@@ -38,7 +38,7 @@ func TestADefaultModelNeedsAProviderWithAKey(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, response.Code, model)
 		assert.Equal(t, "provider_not_configured", readError(t, response).Error.Code, model)
 	}
-	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
 }
 
 func TestADefaultModelMustBeNamedAsProviderAndModel(t *testing.T) {
@@ -68,10 +68,10 @@ func TestTheClassifierSettingsChangeOneAtATime(t *testing.T) {
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
 	changed = h.do(http.MethodPut, "/api/settings", `{"web_access":false}`, cookie)
 	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":false}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":false,"jobs_at_once":3,"pause_after":50}}`, changed.Body.String())
 
 	changed = h.do(http.MethodPut, "/api/settings", `{"web_access":true}`, cookie)
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":true}}`, changed.Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"strict","web_access":true,"jobs_at_once":3,"pause_after":50}}`, changed.Body.String())
 }
 
 func TestABadClassifierSettingChangesNothing(t *testing.T) {
@@ -81,5 +81,18 @@ func TestABadClassifierSettingChangesNothing(t *testing.T) {
 	for _, body := range []string{`{"web_access":false,"classifier_strictness":"none"}`, `{"classifier_model":"openai/test-model"}`, `{"web_access":"off"}`} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", body, cookie), http.StatusBadRequest, "invalid_request")
 	}
-	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+	assert.JSONEq(t, `{"settings":{"default_model":"openai/test-model","classifier_model":"","classifier_strictness":"balanced","web_access":true,"jobs_at_once":3,"pause_after":50}}`, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String())
+}
+
+func TestTheTwoNumbersAreKeptWithinTheirLimits(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.setFirstPassword()
+
+	for _, body := range []string{`{"jobs_at_once":0}`, `{"jobs_at_once":11}`, `{"jobs_at_once":2.5}`, `{"pause_after":9}`, `{"pause_after":501}`} {
+		requireError(t, h.do(http.MethodPut, "/api/settings", body, cookie), http.StatusBadRequest, "invalid_request")
+	}
+	changed := h.do(http.MethodPut, "/api/settings", `{"jobs_at_once":10,"pause_after":500}`, cookie)
+
+	require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+	assert.Contains(t, changed.Body.String(), `"jobs_at_once":10,"pause_after":500`)
 }

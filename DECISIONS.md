@@ -1533,6 +1533,49 @@ Ask level: Strict
 - Revisit when: Something outside JamJar needs to know an address.
 - Check: The stack check reads the sandbox's range from Docker and proves the server cannot be reached through it.
 
+### D143 A working job acts on a new message after its current step
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D26 lets the owner steer a job at any time. The agent often plans several steps in one reply, and until now it read new messages only once all of them had finished.
+- Decision: When the owner writes to a working job, the running step finishes, the planned steps after it are dropped, and the agent reads the message before doing anything else.
+- Options considered: After the current step (soon; no command half done; a long command delays it). After all planned steps (no work; may keep going the wrong way). Straight away (quickest; can leave files half written).
+- Consequences: Each dropped step is told to the agent as not run, so it can plan it again.
+- Revisit when: Waiting for long commands becomes a nuisance.
+- Check: internal/agent/agent_test.go and the container check.
+
+### D144 The agent marks a job as waiting when it has a question
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Under D76 a job that ends by asking something shows as done, so its question can be missed in the job list.
+- Decision: The agent can mark its job as waiting for the owner when it asks a question. This adds to D76, which still holds for a reply with no tool call.
+- Options considered: Agent marks it as waiting (questions stand out; relies on the agent remembering). Keep showing it as done (nothing to build; questions stay hidden).
+- Consequences: A model that forgets leaves the job showing as done, as before.
+- Revisit when: Models often forget.
+- Check: internal/agent/agent_test.go.
+
+### D145 Small details of running several jobs
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D51 and D78 left two numbers fixed in code until Settings existed, and the approved screens left gaps.
+- Decision: Jobs working at once is 1 to 10, starting at 3; lowering it lets working jobs finish. Pause a job after is 10 to 500 model calls, starting at 50. Both save on leaving the box. A queued job's screen says the limit is reached and that it starts when another finishes. Mark as done shows on working, waiting, failed and stopped jobs, and stops a working job first; a job marked done can be continued with a new message. The list has a button that loads 50 older jobs. After a lost connection the page reads its jobs again.
+- Options considered: Approve as listed (matches the drawings; easy to change). Change some.
+- Consequences: More jobs at once share the sandbox's memory and raise model spending faster.
+- Revisit when: Ten jobs at once is too few.
+- Check: The store, server and page tests, and the container check.
+
+### D146 The agent asks the owner through ask_owner
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D144 lets the agent mark a job as waiting, which needs a tool and new words in the standing instructions of D83.
+- Decision: The instructions say "When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question."; the rest of D83 stands. The tool is described "Ask the owner a question and wait for the reply. Use it only when you cannot go on without an answer."
+- Consequences: The question shows as JamJar's message, the job shows Waiting for you and the message box reads "Reply to this job". Steps dropped by a message or a question show "Not run" in grey.
+- Revisit when: Models finish with a question in plain text instead of calling the tool.
+- Check: TestTheStandingInstructionsAreTheApprovedWords and TestTheAskOwnerToolIsDescribedInTheApprovedWords.
+
 ## Proposed
 
 ## Delegations

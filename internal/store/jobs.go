@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -50,10 +51,10 @@ type Message struct {
 	CreatedAt    time.Time
 }
 
-type StopOutcome int
+type EndOutcome int
 
 const (
-	Stopped StopOutcome = iota
+	Ended EndOutcome = iota
 	AlreadyEnded
 	JobMissing
 )
@@ -175,11 +176,23 @@ func (s *Store) AddOwnerMessage(ctx context.Context, jobID int64, text string, a
 	return job, message, found, nil
 }
 
-func (s *Store) StopJob(ctx context.Context, jobID int64, at time.Time) (job Job, outcome StopOutcome, err error) {
+func (s *Store) StopJob(ctx context.Context, jobID int64, at time.Time) (Job, EndOutcome, error) {
+	return s.endJob(ctx, jobID, StatusStopped, []string{StatusDone, StatusFailed, StatusStopped}, at)
+}
+
+func (s *Store) MarkJobDone(ctx context.Context, jobID int64, at time.Time) (Job, EndOutcome, error) {
+	return s.endJob(ctx, jobID, StatusDone, []string{StatusDone}, at)
+}
+
+func (s *Store) endJob(ctx context.Context, jobID int64, status string, endings []string, at time.Time) (job Job, outcome EndOutcome, err error) {
 	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
+		args := []any{status, formatTime(at), jobID}
+		for _, ending := range endings {
+			args = append(args, ending)
+		}
 		result, err := tx.ExecContext(ctx,
-			"UPDATE jobs SET status = ?, status_note = '', updated_at = ? WHERE id = ? AND status IN (?, ?, ?)",
-			StatusStopped, formatTime(at), jobID, StatusQueued, StatusRunning, StatusWaiting)
+			"UPDATE jobs SET status = ?, status_note = '', updated_at = ? WHERE id = ? AND status NOT IN (?"+strings.Repeat(", ?", len(endings)-1)+")",
+			args...)
 		if err != nil {
 			return err
 		}
@@ -197,12 +210,12 @@ func (s *Store) StopJob(ctx context.Context, jobID int64, at time.Time) (job Job
 		case rows == 0:
 			outcome = AlreadyEnded
 		default:
-			outcome = Stopped
+			outcome = Ended
 		}
 		return nil
 	})
 	if err != nil {
-		return Job{}, JobMissing, fmt.Errorf("stop job: %w", err)
+		return Job{}, JobMissing, fmt.Errorf("set job to %s: %w", status, err)
 	}
 	return job, outcome, nil
 }

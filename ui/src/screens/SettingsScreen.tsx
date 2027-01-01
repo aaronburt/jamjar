@@ -1,6 +1,7 @@
 import { useState, type Ref } from "react";
 import type { Jobs, Settings } from "../core/jobs";
 import { Banner } from "../parts/Banner";
+import { NumberField } from "../parts/Field";
 import { RadioGroup } from "../parts/RadioGroup";
 import { Section } from "../parts/Section";
 import { Switch } from "../parts/Switch";
@@ -52,6 +53,13 @@ export function SettingsScreen({
     setSaved(outcome.ok ? "Saved." : "");
   };
 
+  const saveInPlace = async (change: Parameters<Jobs["saveSettings"]>[0]) => {
+    setSaved("");
+    const outcome = await jobs.saveSettings(change);
+    setSaved(outcome.ok ? "Saved." : "");
+    return outcome.ok ? undefined : problemWords(outcome.problem);
+  };
+
   return (
     <Page>
       <div className="flex flex-col gap-2">
@@ -71,11 +79,24 @@ export function SettingsScreen({
           jobs={jobs}
           current={settings.default_model}
           hint="Every new job uses it. A job already started keeps the model it began with."
-          onSave={async (model) => {
-            const outcome = await jobs.saveSettings({ default_model: model });
-            setSaved(outcome.ok ? "Saved." : "");
-            return outcome.ok ? undefined : problemWords(outcome.problem);
-          }}
+          onSave={(default_model) => saveInPlace({ default_model })}
+        />
+        <NumberField
+          label="Jobs working at once"
+          value={settings.jobs_at_once}
+          least={1}
+          most={10}
+          hint="More than this wait in the queue."
+          onSave={(jobs_at_once) => saveInPlace({ jobs_at_once })}
+        />
+        <NumberField
+          label="Pause a job after"
+          value={settings.pause_after}
+          least={10}
+          most={500}
+          unit="model calls"
+          hint="The job waits for your reply, then carries on with a fresh count."
+          onSave={(pause_after) => saveInPlace({ pause_after })}
         />
       </Section>
       <Section title="Outside access">

@@ -59,6 +59,8 @@ const settings: Settings = {
   classifier_model: "openai/checker",
   classifier_strictness: "balanced",
   web_access: true,
+  jobs_at_once: 3,
+  pause_after: 50,
 };
 
 function check(id: number, change: Partial<Check> = {}): Check {
@@ -461,4 +463,83 @@ test("answering a call sends the answer to that call", async () => {
     ["POST", "/api/jobs/1/checks/3", { answer: "denied" }],
   ]);
   expect(store.get().jobs[0]?.status).toBe("queued");
+});
+
+function pagesOf(all: Job[], size: number) {
+  return (_: unknown, address: unknown) => {
+    if (address === "/api/settings") {
+      return { settings };
+    }
+    const before = Number(String(address).split("before=")[1] ?? Infinity);
+    const rest = all.filter((each) => each.id < before);
+    return { jobs: rest.slice(0, size), more: rest.length > size };
+  };
+}
+
+test("older jobs are added a page at a time until there are none left", async () => {
+  const all = [5, 4, 3, 2, 1].map((id) => job(id));
+  const { jobs, store } = jobsAnswering(pagesOf(all, 2));
+  const shown = () => store.get().jobs.map((each) => each.id);
+
+  await jobs.load();
+  expect(shown()).toEqual([5, 4]);
+  expect(store.get().olderBefore).toBe(4);
+
+  expect(await jobs.loadOlder()).toEqual({ ok: true });
+  expect(shown()).toEqual([5, 4, 3, 2]);
+
+  await jobs.loadOlder();
+  expect(shown()).toEqual([5, 4, 3, 2, 1]);
+  expect(store.get().olderBefore).toBeUndefined();
+});
+
+test("loading again reads every job already shown", async () => {
+  const all = [5, 4, 3, 2, 1].map((id) => job(id));
+  const { jobs, store } = jobsAnswering(pagesOf(all, 2));
+  await jobs.load();
+  await jobs.loadOlder();
+  all[3] = job(2, { status: "done" });
+
+  await jobs.load();
+
+  expect(store.get().jobs.find((each) => each.id === 2)?.status).toBe("done");
+  expect(store.get().olderBefore).toBe(2);
+});
+
+test("older jobs that cannot be read are reported", async () => {
+  const { jobs } = jobsAnswering(() => {
+    throw new TypeError("no network");
+  });
+
+  expect(await jobs.loadOlder()).toEqual({ ok: false, problem: "unreachable" });
+});
+
+test("marking a job as done keeps what the server answers", async () => {
+  const { jobs, store, calls } = jobsAnswering(() => ({
+    job: job(1, { status: "done" }),
+  }));
+
+  expect(await jobs.markDone(1)).toEqual({ ok: true });
+
+  expect(calls[0]?.slice(0, 2)).toEqual(["POST", "/api/jobs/1/done"]);
+  expect(store.get().jobs[0]?.status).toBe("done");
+});
+
+test("a step dropped for the owner's message reads as not run", () => {
+  const turns = conversation(
+    [
+      message(1, {
+        role: "agent",
+        steps: [{ id: "a", description: "", command: "ls" }],
+      }),
+      message(2, { role: "tool", step_id: "a", failed: true, skipped: true }),
+    ],
+    [],
+    job(1),
+    undefined,
+  );
+
+  expect(turns[0]).toMatchObject({
+    parts: [{ steps: [{ state: "skipped" }] }],
+  });
 });

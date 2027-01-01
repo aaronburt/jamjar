@@ -19,14 +19,12 @@ import (
 )
 
 const (
-	maxRunningJobs  = 3
-	maxModelCalls   = 50
 	maxOutputTokens = 8192
 	sessionName     = "jamjar-job-%d"
 
-	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, or you need something from the owner, answer in plain text without calling a tool. Say plainly what you did and anything you could not do."
+	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
-	pausedNote = "Paused after 50 model calls. Reply to continue."
+	pausedNote = "Paused after %d model calls. Reply to continue."
 	cutOffNote = "The model's reply was cut off at 8,192 tokens."
 	faultNote  = "JamJar hit an unexpected fault while running this job."
 	askingNote = "Waiting for you to allow or deny a web call."
@@ -45,6 +43,8 @@ type Store interface {
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
 	StartCheck(ctx context.Context, id int64) error
 	DenyPendingChecks(ctx context.Context, jobID int64) error
+	OwnerSpokeSince(ctx context.Context, jobID, messageID int64) (bool, error)
+	NumberSetting(ctx context.Context, key string, unset int) (int, error)
 }
 
 type Model interface {
@@ -135,10 +135,17 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer jobs.Wait()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	finished := make(chan struct{}, maxRunningJobs)
+	finished := make(chan struct{}, JobsAtOnce.Most)
 	running := 0
 	for {
-		for running < maxRunningJobs && ctx.Err() == nil {
+		atOnce, err := r.store.NumberSetting(ctx, JobsAtOnce.Setting, JobsAtOnce.Start)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for running < atOnce && ctx.Err() == nil {
 			job, claimed, err := r.store.ClaimQueuedJob(ctx, r.now())
 			if err != nil {
 				if ctx.Err() != nil {
@@ -219,8 +226,12 @@ func (r *Runner) runJob(ctx context.Context, job store.Job, progress *live.Run) 
 			return nil
 		}
 		if stopped.status == "" {
-			if calls >= maxModelCalls {
-				stopped, err = r.pause(ctx, job.ID)
+			var pauseAfter int
+			if pauseAfter, err = r.store.NumberSetting(ctx, PauseAfter.Setting, PauseAfter.Start); err != nil {
+				return err
+			}
+			if calls >= pauseAfter {
+				stopped, err = r.pause(ctx, job.ID, calls)
 			} else {
 				stopped, err = r.step(ctx, job, progress)
 				calls++
@@ -262,12 +273,12 @@ type stop struct {
 	asking bool
 }
 
-func (r *Runner) pause(ctx context.Context, jobID int64) (stop, error) {
+func (r *Runner) pause(ctx context.Context, jobID int64, calls int) (stop, error) {
 	rows, err := r.store.JobMessages(ctx, jobID)
 	if err != nil {
 		return stop{}, err
 	}
-	return stop{status: store.StatusWaiting, note: pausedNote, seen: lastMessageID(rows)}, nil
+	return stop{status: store.StatusWaiting, note: fmt.Sprintf(pausedNote, calls), seen: lastMessageID(rows)}, nil
 }
 
 func (r *Runner) step(ctx context.Context, job store.Job, progress *live.Run) (stop, error) {
@@ -296,7 +307,7 @@ func (r *Runner) step(ctx context.Context, job store.Job, progress *live.Run) (s
 	if err != nil {
 		return stop{}, err
 	}
-	message, err := r.store.AddAgentMessage(ctx, job.ID, text, content, reply.InputTokens, reply.OutputTokens, r.now())
+	message, err := r.store.AddAgentMessage(ctx, job.ID, withQuestions(text, asked), content, reply.InputTokens, reply.OutputTokens, r.now())
 	if err != nil {
 		return stop{}, err
 	}
@@ -304,7 +315,7 @@ func (r *Runner) step(ctx context.Context, job store.Job, progress *live.Run) (s
 	if len(asked) == 0 {
 		return stop{status: store.StatusDone, seen: seen}, nil
 	}
-	stopped, err := r.runTools(ctx, message, asked, progress)
+	stopped, err := r.runTools(ctx, message, asked, seen, progress)
 	stopped.seen = seen
 	return stopped, err
 }

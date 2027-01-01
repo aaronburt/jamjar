@@ -29,6 +29,7 @@ export interface Message {
   steps?: Step[];
   step_id?: string;
   failed?: boolean;
+  skipped?: boolean;
 }
 
 export interface Check {
@@ -50,6 +51,8 @@ export interface Settings {
   classifier_model: string;
   classifier_strictness: "lenient" | "balanced" | "strict";
   web_access: boolean;
+  jobs_at_once: number;
+  pause_after: number;
 }
 
 export interface Provider {
@@ -83,6 +86,7 @@ export interface OpenJob {
 
 export interface JobsState {
   jobs: Job[];
+  olderBefore?: number;
   reading: "reading" | "ready" | "failed";
   settings?: Settings;
   open?: OpenJob;
@@ -114,6 +118,7 @@ type SettingsChange = Partial<Omit<Settings, "classifier_model">>;
 
 export interface Jobs {
   load(): Promise<void>;
+  loadOlder(): Promise<JobOutcome>;
   open(id: number): Promise<void>;
   leave(): void;
   hear(event: LiveEvent): void;
@@ -121,6 +126,7 @@ export interface Jobs {
   start(message: string): Promise<StartOutcome>;
   reply(id: number, message: string): Promise<JobOutcome>;
   stop(id: number): Promise<JobOutcome>;
+  markDone(id: number): Promise<JobOutcome>;
   answer(
     check: Check,
     jobID: number,
@@ -190,6 +196,7 @@ export function createJobs(
 ): Jobs {
   const heardWhileReading = new Map<number, Job>();
   let readings = 0;
+  let readBackTo = Infinity;
 
   const change = (part: Partial<JobsState>) =>
     store.set({ ...store.get(), ...part });
@@ -235,23 +242,62 @@ export function createJobs(
     });
   };
 
+  const readPage = async (before?: number) => {
+    const page = await call<{ jobs: Job[]; more: boolean }>(
+      "GET",
+      before === undefined ? "/api/jobs" : `/api/jobs?before=${before}`,
+    );
+    const last = page.jobs.at(-1)?.id;
+    return { jobs: page.jobs, next: page.more ? last : undefined, last };
+  };
+
+  const readBack = async () => {
+    const jobs: Job[] = [];
+    let page = await readPage();
+    jobs.push(...page.jobs);
+    while (page.next !== undefined && page.next > readBackTo) {
+      page = await readPage(page.next);
+      jobs.push(...page.jobs);
+    }
+    return { jobs, next: page.next };
+  };
+
+  const end = (id: number, how: "stop" | "done") =>
+    attempt(async () => {
+      const { job } = await call<{ job: Job }>(
+        "POST",
+        `/api/jobs/${id}/${how}`,
+      );
+      keepJob(job);
+    });
+
   return {
     load: () =>
       reading(async () => {
         try {
           const [list, settings] = await Promise.all([
-            call<{ jobs: Job[] }>("GET", "/api/jobs"),
+            readBack(),
             call<{ settings: Settings }>("GET", "/api/settings"),
           ]);
           keepRead(list.jobs);
           change({
             reading: "ready",
+            olderBefore: list.next,
             settings: settings.settings,
           });
         } catch {
           change({ reading: "failed" });
         }
       }),
+    loadOlder: () =>
+      attempt(() =>
+        reading(async () => {
+          const page = await readPage(store.get().olderBefore);
+          readBackTo = page.last ?? readBackTo;
+          keepRead(page.jobs);
+          change({ olderBefore: page.next });
+        }),
+      ),
     open: (id) =>
       reading(async () => {
         const already = store.get().open;
@@ -359,14 +405,8 @@ export function createJobs(
       attempt(async () => {
         await call("POST", `/api/jobs/${id}/messages`, { message });
       }),
-    stop: (id) =>
-      attempt(async () => {
-        const { job } = await call<{ job: Job }>(
-          "POST",
-          `/api/jobs/${id}/stop`,
-        );
-        keepJob(job);
-      }),
+    stop: (id) => end(id, "stop"),
+    markDone: (id) => end(id, "done"),
     answer: (check, jobID, answer) =>
       attempt(async () => {
         const { job } = await call<{ job: Job }>(
@@ -401,12 +441,22 @@ export function createJobs(
         );
         return answer.models;
       }),
-    clear: () => store.set(emptyJobs),
+    clear() {
+      readBackTo = Infinity;
+      store.set(emptyJobs);
+    },
   };
 }
 
 export interface ShownStep extends Step {
-  state: "done" | "failed" | "working" | "waiting" | "next" | "unfinished";
+  state:
+    | "done"
+    | "failed"
+    | "skipped"
+    | "working"
+    | "waiting"
+    | "next"
+    | "unfinished";
   output?: string;
   check?: Check;
 }
@@ -479,7 +529,8 @@ export function conversation(
       case "tool": {
         const step = shown.findLast((each) => each.id === message.step_id);
         if (step) {
-          step.state = message.failed ? "failed" : "done";
+          const ended = message.failed ? "failed" : "done";
+          step.state = message.skipped ? "skipped" : ended;
           step.output = message.text;
         }
       }

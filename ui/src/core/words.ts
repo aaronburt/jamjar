@@ -1,4 +1,4 @@
-import type { Check, JobStatus } from "./jobs";
+import type { Check, Job, JobStatus } from "./jobs";
 
 const words: Record<JobStatus, string> = {
   queued: "Queued",
@@ -11,6 +11,24 @@ const words: Record<JobStatus, string> = {
 
 export function isEnded(status: JobStatus): boolean {
   return status === "done" || status === "failed" || status === "stopped";
+}
+
+export const pausedQuestion = "Keep going with this job?";
+
+export function isPaused(job: Job): boolean {
+  return job.status === "waiting" && job.status_note.startsWith("Paused after");
+}
+
+export function queueLine(working: number, limit: number): string | undefined {
+  if (working < limit) {
+    return undefined;
+  }
+  if (working > limit) {
+    return `${working} jobs are working and the limit in Settings is ${limit}. This one starts when enough of them finish.`;
+  }
+  return working === 1
+    ? "1 job is working, which is the limit in Settings. This one starts when it finishes."
+    : `${working} jobs are working, which is the limit in Settings. This one starts when one of them finishes.`;
 }
 
 export function statusWord(status: JobStatus): string {

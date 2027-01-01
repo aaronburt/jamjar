@@ -8,13 +8,14 @@ interface ShellProps {
   jobs: Job[];
   currentID?: number;
   at: Screen["name"];
+  onOlder?: () => Promise<string | undefined>;
   children: ReactNode;
 }
 
 export const startLink =
   "flex min-h-control flex-none items-center justify-center rounded-pill border-2 border-ink px-5 text-ui font-bold text-ink no-underline hover:bg-surface-hover";
 
-export function Shell({ jobs, currentID, at, children }: ShellProps) {
+export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
   return (
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
       <JobBar
@@ -44,7 +45,7 @@ export function Shell({ jobs, currentID, at, children }: ShellProps) {
         >
           Start a job
         </Link>
-        <JobList jobs={jobs} currentID={currentID} />
+        <JobList jobs={jobs} currentID={currentID} onOlder={onOlder} />
       </nav>
       {children}
     </div>

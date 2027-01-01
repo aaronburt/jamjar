@@ -8,14 +8,21 @@ import {
   type JobsState,
   type OpenJob,
 } from "../core/jobs";
-import { isEnded, requestWords, statusLine } from "../core/words";
+import {
+  isEnded,
+  isPaused,
+  pausedQuestion,
+  queueLine,
+  requestWords,
+  statusLine,
+} from "../core/words";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Conversation } from "../parts/Conversation";
 import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
 import { MessageBox } from "../parts/MessageBox";
-import { RequestBlock } from "../parts/RequestBlock";
+import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
 import { problemWords } from "./StartScreen";
 
 interface JobScreenProps {
@@ -63,8 +70,11 @@ export function JobScreen({
   titleRef,
 }: JobScreenProps) {
   const now = useNow();
-  const [stopping, setStopping] = useState(false);
-  const [stopProblem, setStopProblem] = useState<string>();
+  const [ending, setEnding] = useState<"stop" | "markDone">();
+  const [endProblem, setEndProblem] = useState<{
+    headline: string;
+    words: string;
+  }>();
   const [answerProblem, setAnswerProblem] = useState<string>();
   const live = state.live[job.id];
   const turns = conversation(open.messages, open.checks, job, live);
@@ -75,15 +85,32 @@ export function JobScreen({
   );
   const ended = isEnded(job.status);
 
-  const stop = async () => {
-    setStopping(true);
-    const outcome = await jobs.stop(job.id);
-    setStopping(false);
-    setStopProblem(
-      outcome.ok || outcome.problem === "job_already_ended"
-        ? undefined
-        : problemWords(outcome.problem),
-    );
+  const paused = isPaused(job);
+  const queued =
+    job.status === "queued" && state.settings
+      ? queueLine(
+          state.jobs.filter((each) => each.status === "running").length,
+          state.settings.jobs_at_once,
+        )
+      : undefined;
+  const asked = asking ? requestWords(asking).question : pausedQuestion;
+
+  const end = async (how: "stop" | "markDone") => {
+    setEnding(how);
+    const outcome = await jobs[how](job.id);
+    setEnding(undefined);
+    if (outcome.ok || outcome.problem === "job_already_ended") {
+      setEndProblem(undefined);
+      region.current?.focus();
+      return;
+    }
+    setEndProblem({
+      headline:
+        how === "stop"
+          ? "JamJar could not stop this job."
+          : "JamJar could not mark this job as done.",
+      words: problemWords(outcome.problem),
+    });
   };
 
   const answer = async (check: Check, chosen: "allowed" | "denied") => {
@@ -124,23 +151,35 @@ export function JobScreen({
                 Job {job.id} · {job.model}
               </p>
             </div>
-            {ended ? null : (
-              <div className="basis-full wide:basis-auto">
-                <Button
-                  type="button"
-                  kind="secondary"
-                  busy={stopping}
-                  onPress={() => void stop()}
-                >
-                  Stop this job
-                </Button>
+            {job.status === "done" ? null : (
+              <div className="flex basis-full flex-wrap gap-3 wide:flex-none wide:basis-auto">
+                {job.status === "queued" ? null : (
+                  <Button
+                    type="button"
+                    kind="secondary"
+                    busy={ending === "markDone"}
+                    unavailable={ending === "stop"}
+                    onPress={() => void end("markDone")}
+                  >
+                    Mark as done
+                  </Button>
+                )}
+                {ended ? null : (
+                  <Button
+                    type="button"
+                    kind="secondary"
+                    busy={ending === "stop"}
+                    unavailable={ending === "markDone"}
+                    onPress={() => void end("stop")}
+                  >
+                    Stop this job
+                  </Button>
+                )}
               </div>
             )}
           </header>
-          {stopProblem ? (
-            <Banner headline="JamJar could not stop this job.">
-              {stopProblem}
-            </Banner>
+          {endProblem ? (
+            <Banner headline={endProblem.headline}>{endProblem.words}</Banner>
           ) : null}
           {answerProblem ? (
             <Banner headline="JamJar could not take that answer.">
@@ -175,7 +214,17 @@ export function JobScreen({
               />
             </div>
           ) : null}
-          {job.status_note && !asking ? (
+          {paused ? (
+            <div ref={request}>
+              <AskingBlock question={pausedQuestion}>
+                <p className="text-body">{job.status_note}</p>
+              </AskingBlock>
+            </div>
+          ) : null}
+          {queued ? (
+            <p className="max-w-prose text-body text-ink-muted">{queued}</p>
+          ) : null}
+          {job.status_note && !asking && !paused ? (
             job.status === "failed" ? (
               <Banner headline="This job failed.">{job.status_note}</Banner>
             ) : (
@@ -187,8 +236,8 @@ export function JobScreen({
         </div>
       </section>
       <output className="sr-only">
-        {asking
-          ? `This job is waiting for you. ${requestWords(asking).question}`
+        {asking || paused
+          ? `This job is waiting for you. ${asked}`
           : latestReply
             ? `JamJar said: ${latestReply.text}`
             : ""}
@@ -197,7 +246,11 @@ export function JobScreen({
         <div className="w-full max-w-measure">
           <MessageBox
             key={job.id}
-            label="Add to this job"
+            label={
+              job.status === "waiting" && !asking
+                ? "Reply to this job"
+                : "Add to this job"
+            }
             action="Send"
             hint={ended ? "A new message queues this job again." : undefined}
             onSend={async (message) => {
