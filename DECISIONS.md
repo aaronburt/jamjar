@@ -620,6 +620,61 @@ Ask level: Strict
 - Revisit when: Something other than the built-in page starts calling these addresses.
 - Check: none yet; the sign-in tests will cover it.
 
+### D58 The first visitor sets the owner's password; its scramble lives in the database
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner's password must be set somehow on a fresh install. D24 keeps secrets out of the database, and a scrambled password is borderline.
+- Decision: While no password is set, whoever opens JamJar first sets it, with no key to type. Only its Argon2id scramble (D33) is stored, in the database. This is an accepted exception to D24.
+- Options considered: Setup key from the settings file, then first visit (a stranger cannot claim a fresh install; same D24 exception). Setup command asks and writes the scramble to the settings file (D24 untouched; changing it needs the command and a restart). First visitor sets it (fewest steps; whoever reaches the page first owns it). Switching is a small change while there is one owner.
+- Consequences: Nothing to type at install, and the password can later be changed in the page. Until the owner sets it, anyone who can reach the page could claim it; the loopback-only port (D28) is what limits who that is.
+- Revisit when: JamJar is set up somewhere the page is reachable by others before the owner's first visit.
+- Check: none yet; the sign-in tests will cover it.
+
+### D59 Refuse requests from other websites with Go's built-in check and a same-site cookie
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Once the owner is signed in, a hostile page in the same browser could try to send JamJar commands using the owner's cookie.
+- Decision: Every state-changing request passes Go's built-in cross-origin check (net/http CrossOriginProtection), and the session cookie is one the browser only sends from JamJar's own pages. No tokens in the page.
+- Options considered: Go's built-in check plus same-site cookie, as Jammy (two barriers, no new library; relies on browser headers present since 2023). A hidden token per page (works in very old browsers; more of our own code). Same-site cookie only (least code; one barrier). Switching touches one piece of shared code.
+- Consequences: The page needs no extra code. Very old browsers that send neither header are treated as non-browser callers.
+- Revisit when: A supported browser is found not to send the headers.
+- Check: none yet; the sign-in tests will cover it.
+
+### D60 Passkeys are built with the page, not before it
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Sign-in on the server is built before the page exists. Passwords and sessions can be fully tested there; a passkey needs a browser.
+- Decision: The server sign-in piece covers the password and sessions only. Passkey addresses are built in the piece that adds the page, and tried against a real browser.
+- Options considered: Passkeys with the page (first run against a real browser; password only until then). Passkey addresses now (complete on the server; tested only against a simulated key).
+- Consequences: Sign-in is password only until the page lands. Whether a passkey alone signs the owner in is still to be decided, with that piece.
+- Revisit when: The page piece starts.
+- Check: none
+
+### D61 A signed-in device stays signed in for a fixed 24 hours
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Each signed-in device has a session record (D29). A longer life is convenient; a shorter one limits how long a stolen cookie works.
+- Decision: A session ends 24 hours after sign-in, whether or not it was used. Use does not extend it.
+- Options considered: 30 days without use, as Jammy (rare sign-ins; a stolen cookie in use lasts until ended by hand). 7 days without use. 24 hours fixed (NIST's middle assurance level; daily sign-in). The number is one constant and easy to change.
+- Consequences: A stolen cookie dies within a day whatever happens. The owner signs in every day, by typing the password until passkeys arrive with the page (D60).
+- Revisit when: Daily sign-in proves a burden once passkeys exist.
+- Check: none yet; the sign-in tests will cover it.
+
+### D62 Sign-in addresses and their answers
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The shape of sign-in is fixed by D55 to D61. The exact addresses and error codes were approved as a list so none is implied.
+- Decision: GET /api/session says whether a password is set and whether this browser is signed in. PUT /api/password sets the first password while none is set and signs that browser in; once set, it changes the password, needs the current one, and ends every other session. POST /api/session signs in; DELETE /api/session signs out and deletes the session record. Error codes: wrong_password (401), too_many_attempts (429, with the wait in seconds), not_signed_in (401), password_too_short and password_too_long (400), invalid_request (400), cross_site_request (403), internal_error (500, cause only in the log). Request bodies are JSON of at most 64 KB and unknown fields are refused. Every address under /api needs a session except these three; the health address stays open.
+- Options considered: Approve as listed (the smallest set sign-in needs, in the form of D57). Change some first.
+- Consequences: The page is written against these addresses and codes. Renaming one later means changing the page with it.
+- Revisit when: Passkeys are added with the page (D60).
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
