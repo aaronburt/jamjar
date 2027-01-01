@@ -268,6 +268,17 @@ Ask level: Strict
 - Revisit when: The per-call cost or delay of the classifier becomes a problem.
 - Check: none
 
+### D26 A job is a conversation with a status
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The owner sets JamJar a job and its agent carries it out. Whether a job is an ongoing conversation or a one-off task shapes the main tables and every screen. Jammy has both chat sessions and separate goals.
+- Decision: A job is a conversation that carries a status. The owner can steer or add to it at any time.
+- Options considered: A conversation with a status (one shape for quick and long work; no firm end; core tables hard to undo). A task with one result (clear start, end and result; mid-task correction needs another mechanism; core tables hard to undo).
+- Consequences: One record shape covers questions and long tasks. Done is a status that the owner or the agent sets, not a fixed result.
+- Revisit when: Jobs turn out to be mostly unattended and repeatable.
+- Check: none
+
 ## Proposed
 
 ## Delegations
