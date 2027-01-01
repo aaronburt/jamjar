@@ -1269,6 +1269,17 @@ Ask level: Strict
 - Revisit when: The fixed parts crowd the conversation on small phones.
 - Check: none yet; the job screen's browser tests are to cover it.
 
+### D119 Small details inside the page shell
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the page's frame and password screen to D103 to D111 settled seven small details that were not on a card; they were approved together.
+- Decision: Browser tests run the real core, built in a test-only way that lets them use a throwaway database; the released program cannot do this. The core will not start if its built page is missing or holds an unknown kind of file. A core built without the page starts, logs a warning and shows one line saying so. Packages the page uses cannot run their own install scripts. The lint tool's correctness, suspicious-code, accessibility and Tailwind rules all count as errors, and Prettier keeps its defaults. During a sign-in pause the time left ticks on screen and a screen reader hears it once. The words for an empty or too long password, a server error, an unreachable server and an unknown address are as in pull request 14.
+- Options considered: Approve as listed (the code stays as built and tested). Change some (edited before merging).
+- Consequences: A lint warning stops a pull request.
+- Revisit when: A dependency needs its install script, or a rule blocks good code.
+- Check: The page's tests and the server's page tests.
+
 ## Proposed
 
 ## Delegations
