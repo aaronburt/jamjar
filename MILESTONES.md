@@ -42,6 +42,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: a job's fitting MCP call is allowed and answered, an unfitting call is refused twice and the job waits for the owner, a switched-off server is never called, and the sandbox cannot reach any MCP container.
 - Status: Not started
+- Placed by: user
 
 ### Work
 - [ ] MCP client in the agent loop, through the official Go library, with the gate in front of every call (D9, D13, D37)
