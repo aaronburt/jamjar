@@ -26,7 +26,7 @@ func Open(ctx context.Context, databasePath string) (*Store, error) {
 	source := url.URL{
 		Scheme:   "file",
 		Opaque:   databasePath,
-		RawQuery: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_txlock=immediate",
+		RawQuery: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=secure_delete(ON)&_txlock=immediate",
 	}
 	db, err := sql.Open("sqlite", source.String())
 	if err != nil {

@@ -60,11 +60,14 @@ func (f *fakeJobs) cancelledJobs() []int64 {
 type fakeHeadings struct {
 	heading string
 	woken   int
+	deleted []int64
 }
 
 func (f *fakeHeadings) Heading() string { return f.heading }
 
 func (f *fakeHeadings) Wake() { f.woken++ }
+
+func (f *fakeHeadings) ChatDeleted(jobID int64) { f.deleted = append(f.deleted, jobID) }
 
 type harness struct {
 	t        *testing.T

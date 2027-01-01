@@ -7,6 +7,7 @@ import { useServiceName } from "../parts/ServiceName";
 
 interface ShellProps {
   jobs: Job[];
+  deleted: ReadonlySet<string>;
   currentID?: string;
   at: Screen["name"];
   control?: ReactNode;
@@ -18,6 +19,7 @@ interface ShellProps {
 
 export function Shell({
   jobs,
+  deleted,
   currentID,
   at,
   control,
@@ -42,6 +44,7 @@ export function Shell({
           title={<h2 className="text-small font-bold text-ink-muted">Chats</h2>}
           atStart={at === "start"}
           jobs={jobs}
+          deleted={deleted}
           currentID={currentID}
           onOlder={onOlder}
           onSearch={onSearch}

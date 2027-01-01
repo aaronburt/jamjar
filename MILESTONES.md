@@ -144,6 +144,17 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] A level for each chat and each model in Settings (D251, D252)
 - [ ] The workflow's first run, possible only once it is on main (D249)
 
+## Deleting a chat
+- Goal: The owner can delete a chat for good and keep the notes that came from it.
+- Depends on: M7.
+- Exit check: `go test ./internal/store ./internal/server ./internal/sandboxd`, `npm run test:browser -- delete-chat.spec` and `scripts/stack-check.sh` pass: a deleted chat and its folder are gone, and memory stays.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] Delete a chat with its messages and files, and keep its notes (D255)
+- [ ] The small details of deleting a chat [blocked: the owner's answer on D256]
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
 - Depends on: M1

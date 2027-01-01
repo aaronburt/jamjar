@@ -43,6 +43,7 @@ type Note struct {
 	Text        string
 	JobPublicID string
 	JobTitle    string
+	ChatDeleted bool
 	UpdatedAt   time.Time
 }
 
@@ -53,6 +54,7 @@ type NoteRequest struct {
 	Text        string
 	JobPublicID string
 	JobTitle    string
+	ChatDeleted bool
 	CreatedAt   time.Time
 }
 
@@ -233,7 +235,7 @@ func applyToMemory(ctx context.Context, tx *sql.Tx, request NoteRequest, from *s
 	}
 	switch request.Action {
 	case NoteAdd:
-		_, err = tx.ExecContext(ctx, "INSERT INTO notes (text, job_id, updated_at) VALUES (?, ?, ?)", request.Text, from, formatTime(at))
+		_, err = tx.ExecContext(ctx, "INSERT INTO notes (text, job_id, chat_deleted, updated_at) VALUES (?, ?, ?, ?)", request.Text, from, from != nil && !from.Valid, formatTime(at))
 	case NoteChange:
 		_, err = tx.ExecContext(ctx, "UPDATE notes SET text = ?, job_id = COALESCE(?, job_id), updated_at = ? WHERE id = ?", request.Text, from, formatTime(at), request.NoteID)
 	case NoteRemove:
@@ -266,14 +268,14 @@ func readMemory(ctx context.Context, tx *sql.Tx) (Memory, error) {
 	err := readRows(ctx, tx, func(scan func(dest ...any) error) error {
 		var note Note
 		var at string
-		if err := scan(&note.ID, &note.Text, &note.JobPublicID, &note.JobTitle, &at); err != nil {
+		if err := scan(&note.ID, &note.Text, &note.JobPublicID, &note.JobTitle, &note.ChatDeleted, &at); err != nil {
 			return err
 		}
 		var err error
 		note.UpdatedAt, err = time.Parse(time.RFC3339, at)
 		memory.Notes = append(memory.Notes, note)
 		return err
-	}, `SELECT notes.id, text, COALESCE(public_id, ''), COALESCE(title, ''), notes.updated_at
+	}, `SELECT notes.id, text, COALESCE(public_id, ''), COALESCE(title, ''), job_id IS NULL AND chat_deleted, notes.updated_at
 		FROM notes LEFT JOIN jobs ON jobs.id = job_id ORDER BY notes.updated_at DESC, notes.id DESC`)
 	if err != nil {
 		return Memory{}, err
@@ -281,14 +283,14 @@ func readMemory(ctx context.Context, tx *sql.Tx) (Memory, error) {
 	err = readRows(ctx, tx, func(scan func(dest ...any) error) error {
 		var request NoteRequest
 		var at string
-		if err := scan(&request.ID, &request.Action, &request.NoteID, &request.Text, &request.JobPublicID, &request.JobTitle, &at); err != nil {
+		if err := scan(&request.ID, &request.Action, &request.NoteID, &request.Text, &request.JobPublicID, &request.JobTitle, &request.ChatDeleted, &at); err != nil {
 			return err
 		}
 		var err error
 		request.CreatedAt, err = time.Parse(time.RFC3339, at)
 		memory.Waiting = append(memory.Waiting, request)
 		return err
-	}, `SELECT note_requests.id, action, COALESCE(note_id, 0), text, COALESCE(public_id, ''), COALESCE(title, ''), note_requests.created_at
+	}, `SELECT note_requests.id, action, COALESCE(note_id, 0), text, COALESCE(public_id, ''), COALESCE(title, ''), job_id IS NULL, note_requests.created_at
 		FROM note_requests LEFT JOIN jobs ON jobs.id = job_id ORDER BY note_requests.id`)
 	return memory, err
 }

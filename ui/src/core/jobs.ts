@@ -179,6 +179,7 @@ export type LiveEvent =
       start?: boolean;
     }
   | { type: "notes" }
+  | { type: "deleted"; job_id: string }
   | { type: "heading"; heading: string };
 
 export interface Found {
@@ -196,6 +197,7 @@ export interface OpenJob {
 
 export interface JobsState {
   jobs: Job[];
+  deleted: ReadonlySet<string>;
   olderBefore?: string;
   reading: "reading" | "ready" | "failed";
   settings?: Settings;
@@ -210,6 +212,7 @@ export interface JobsState {
 
 export const emptyJobs: JobsState = {
   jobs: [],
+  deleted: new Set(),
   reading: "reading",
   heading: "",
   providers: [],
@@ -294,6 +297,7 @@ export interface Jobs {
   removeUpload(id: string): Promise<JobOutcome>;
   stop(id: string): Promise<JobOutcome>;
   markDone(id: string): Promise<JobOutcome>;
+  remove(id: string): Promise<JobOutcome>;
   answer(
     check: Check,
     jobID: string,
@@ -374,6 +378,7 @@ export function createJobs(
   onSignedOut: () => void,
 ): Jobs {
   const heardWhileReading = new Map<string, Job>();
+  const removing = new Set<string>();
   let readings = 0;
   let headingsHeard = 0;
   let memoryAsked = 0;
@@ -414,16 +419,33 @@ export function createJobs(
   const keepRead = (read: Job[]) => {
     change({
       jobs: read
+        .filter((job) => !store.get().deleted.has(job.id))
         .map((job) => heardWhileReading.get(job.id) ?? job)
         .reduce(withJob, store.get().jobs),
     });
   };
 
   const keepJob = (job: Job) => {
+    if (store.get().deleted.has(job.id)) {
+      return;
+    }
     const { jobs, live } = store.get();
     change({
       jobs: withJob(jobs, job),
       live: job.status === "running" ? live : without(live, job.id),
+    });
+  };
+
+  const dropJobs = (ids: string[]) => {
+    const { jobs, live, open, deleted } = store.get();
+    change({
+      deleted: new Set([...deleted, ...ids]),
+      jobs: jobs.filter((job) => !ids.includes(job.id)),
+      live: ids.reduce(without, live),
+      open:
+        open && ids.includes(open.id)
+          ? { id: open.id, reading: "missing", messages: [], checks: [] }
+          : open,
     });
   };
 
@@ -491,6 +513,7 @@ export function createJobs(
     load: () =>
       reading(async () => {
         const heardBefore = headingsHeard;
+        const known = store.get().jobs.map((job) => job.id);
         try {
           const [list, settings, { providers }] = await Promise.all([
             readBack(),
@@ -501,7 +524,13 @@ export function createJobs(
             call<{ providers: Provider[] }>("GET", "/api/providers"),
             keepMemory("GET", "/api/notes"),
           ]);
-          keepRead(list.jobs);
+          const { jobs: read, next: oldest = "" } = list;
+          dropJobs(
+            known.filter(
+              (id) => id > oldest && !read.some((job) => job.id === id),
+            ),
+          );
+          keepRead(read);
           change({
             reading: "ready",
             olderBefore: list.next,
@@ -561,6 +590,9 @@ export function createJobs(
         } catch (error) {
           const missing =
             error instanceof ApiError && error.code === "job_not_found";
+          if (missing) {
+            dropJobs([id]);
+          }
           finish(missing ? "missing" : "failed", [], []);
         }
       }),
@@ -602,6 +634,11 @@ export function createJobs(
         case "heading":
           headingsHeard++;
           change({ heading: event.heading });
+          return;
+        case "deleted":
+          if (!removing.has(event.job_id)) {
+            dropJobs([event.job_id]);
+          }
           return;
         case "notes":
           void attempt(() => keepMemory("GET", "/api/notes"));
@@ -664,6 +701,20 @@ export function createJobs(
       attempt(() => call<void>("DELETE", `/api/uploads/${id}`)),
     stop: (id) => end(id, "stop"),
     markDone: (id) => end(id, "done"),
+    remove: (id) =>
+      attempt(async () => {
+        removing.add(id);
+        try {
+          await call<void>("DELETE", `/api/jobs/${id}`);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.code === "job_not_found")) {
+            throw error;
+          }
+        } finally {
+          removing.delete(id);
+        }
+        dropJobs([id]);
+      }),
     answer: (check, jobID, answer) =>
       attempt(() =>
         changeJob("POST", `/api/jobs/${jobID}/checks/${check.id}`, {

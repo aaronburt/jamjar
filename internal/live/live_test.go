@@ -210,3 +210,19 @@ func TestClosingCutsOffEveryPageAndAnyThatJoinLater(t *testing.T) {
 	assert.True(t, page.cut.Load())
 	assert.True(t, join(hub).cut.Load())
 }
+
+func TestADeletedJobIsAnnouncedOnceAndItsRunFallsSilent(t *testing.T) {
+	job := store.Job{ID: 7, PublicID: "chat-7"}
+	hub, jobs := newHub(job)
+	page := join(hub)
+	run := hub.Follow(job)
+	run.Begin(SourceReply)
+	delete(jobs.jobs, 7)
+
+	hub.JobDeleted(job)
+	run.Write("too late")
+	hub.JobChanged(context.Background(), 7)
+
+	assert.Equal(t, []Event{{Deleted: "chat-7"}}, page.received())
+	assert.False(t, page.cut.Load())
+}

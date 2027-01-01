@@ -19,6 +19,7 @@ interface ChatListProps {
   title: ReactNode;
   atStart?: boolean;
   jobs: Job[];
+  deleted: ReadonlySet<string>;
   currentID?: string;
   onOlder?: () => Promise<string | undefined>;
   onSearch: Search;
@@ -28,6 +29,7 @@ export function ChatList({
   title,
   atStart = false,
   jobs,
+  deleted,
   currentID,
   onOlder,
   onSearch,
@@ -67,6 +69,7 @@ export function ChatList({
         {asked?.trim() ? (
           <Results
             asked={asked.trim()}
+            deleted={deleted}
             currentID={currentID}
             onSearch={onSearch}
           />
@@ -128,11 +131,12 @@ function SearchBox({ asked, onAsk, onClose }: SearchBoxProps) {
 
 interface ResultsProps {
   asked: string;
+  deleted: ReadonlySet<string>;
   currentID?: string;
   onSearch: Search;
 }
 
-function Results({ asked, currentID, onSearch }: ResultsProps) {
+function Results({ asked, deleted, currentID, onSearch }: ResultsProps) {
   const now = useNow();
   const [read, setRead] = useState<{
     asked: string;
@@ -157,7 +161,7 @@ function Results({ asked, currentID, onSearch }: ResultsProps) {
   if (!read) {
     return null;
   }
-  const { found } = read;
+  const found = read.found?.filter(({ job }) => !deleted.has(job.id));
   if (!found) {
     return (
       <div className="px-3 py-2">

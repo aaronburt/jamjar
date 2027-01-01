@@ -66,15 +66,21 @@ export function Panel({
 
 interface PanelRowProps {
   icon: Icon;
+  danger?: boolean;
   children: ReactNode;
   onPress: () => void;
 }
 
-export function PanelRow({ icon: Drawing, children, onPress }: PanelRowProps) {
+export function PanelRow({
+  icon: Drawing,
+  danger = false,
+  children,
+  onPress,
+}: PanelRowProps) {
   return (
     <button
       type="button"
-      className="flex min-h-control w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-ui font-semibold hover:bg-surface-hover"
+      className={`flex min-h-control w-full cursor-pointer items-center gap-3 rounded-sm px-3 text-left text-ui font-semibold hover:bg-surface-hover ${danger ? "text-danger" : ""}`}
       onClick={onPress}
     >
       <Drawing weight="bold" className="size-5 flex-none" aria-hidden="true" />

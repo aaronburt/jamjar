@@ -215,3 +215,18 @@ func TestOnlyRealTimesAndTimeZonesAreAccepted(t *testing.T) {
 		assert.Equal(t, good, IsTimeZone(name), name)
 	}
 }
+
+func TestAHeadingThatCouldNameADeletedChatIsDropped(t *testing.T) {
+	h := newHarness(t)
+	h.store.chats = []store.JobSummary{{JobID: 7, Title: "Surprise party", Status: store.StatusDone}}
+	h.check(t)
+
+	h.keeper.ChatDeleted(8)
+	assert.Equal(t, "Morning, Sam.", h.keeper.Heading())
+	h.keeper.ChatDeleted(7)
+	h.check(t)
+
+	assert.Empty(t, h.keeper.Heading())
+	assert.Equal(t, []string{"Morning, Sam.", ""}, h.live.heard)
+	assert.Len(t, h.model.requests, 1)
+}

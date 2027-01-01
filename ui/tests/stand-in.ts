@@ -30,6 +30,7 @@ export interface StandIn {
   webAnswers: string[];
   webCalls: unknown[];
   files: { name: string; text: string }[];
+  removedFolders: string[];
   models: { names: string[] | undefined };
   stop: () => Promise<void>;
 }
@@ -154,6 +155,7 @@ export async function startStandIn(): Promise<StandIn> {
   const webAnswers: string[] = [];
   const webCalls: unknown[] = [];
   const files: StandIn["files"] = [];
+  const removedFolders: string[] = [];
   const models: StandIn["models"] = { names: ["other", "test-model"] };
   const server = createServer((request, response) => {
     void (async () => {
@@ -167,6 +169,11 @@ export async function startStandIn(): Promise<StandIn> {
         response.end(
           JSON.stringify({ data: models.names.map((id) => ({ id })) }),
         );
+        return;
+      }
+      if (request.method === "DELETE") {
+        removedFolders.push(request.url ?? "");
+        response.writeHead(200).end();
         return;
       }
       if (request.method !== "POST") {
@@ -227,6 +234,7 @@ export async function startStandIn(): Promise<StandIn> {
     webAnswers,
     webCalls,
     files,
+    removedFolders,
     models,
     async stop() {
       server.closeAllConnections();

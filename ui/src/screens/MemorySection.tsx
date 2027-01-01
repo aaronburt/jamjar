@@ -42,7 +42,7 @@ interface NoteRowProps {
   before?: string;
   question?: string;
   at: string;
-  from: Pick<Note, "job_id" | "job_title">;
+  from: Pick<Note, "job_id" | "job_title" | "chat_deleted">;
   children: ReactNode;
 }
 
@@ -66,6 +66,8 @@ function NoteRow({ text, before, question, at, from, children }: NoteRowProps) {
             <Link to={messageAddress(from.job_id)} className={textLink}>
               {from.job_title}
             </Link>
+          ) : from.chat_deleted ? (
+            "a deleted chat"
           ) : (
             "you"
           )}

@@ -3,6 +3,7 @@ export interface Note {
   text: string;
   job_id?: string;
   job_title?: string;
+  chat_deleted?: boolean;
   updated_at: string;
 }
 
@@ -13,6 +14,7 @@ export interface NoteRequest {
   text: string;
   job_id?: string;
   job_title?: string;
+  chat_deleted?: boolean;
   created_at: string;
 }
 

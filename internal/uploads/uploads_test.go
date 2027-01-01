@@ -24,7 +24,16 @@ var noon = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 type fakeSandbox struct {
 	taken   map[string]string
 	jobs    []int64
+	removed []int64
 	refusal error
+}
+
+func (f *fakeSandbox) RemoveFolder(_ context.Context, jobID int64) error {
+	if f.refusal != nil {
+		return f.refusal
+	}
+	f.removed = append(f.removed, jobID)
+	return nil
 }
 
 func (f *fakeSandbox) AddFile(_ context.Context, file sandbox.File, content io.Reader) (string, error) {
@@ -196,4 +205,22 @@ func TestNamesAreMadeSafe(t *testing.T) {
 		_, err := cleanName(given)
 		assert.ErrorIs(t, err, ErrName)
 	}
+}
+
+func TestADeletedChatsFilesAreRemovedAndTheFolderIsTriedAgain(t *testing.T) {
+	w := newWorld(t)
+	file := w.add(t, "report.pdf")
+	jobID := w.send(t, file.ID).JobID
+	waiting, _, err := w.store.DeleteJob(t.Context(), jobID)
+	require.NoError(t, err)
+
+	require.NoError(t, w.keeper.ChatDeleted(waiting))
+	assert.Empty(t, w.onDisk(t))
+	w.sandbox.refusal = errors.New("the sandbox is down")
+	require.ErrorContains(t, w.keeper.RemoveFolders(t.Context()), "the sandbox is down")
+	w.sandbox.refusal = nil
+	require.NoError(t, w.keeper.RemoveFolders(t.Context()))
+	require.NoError(t, w.keeper.RemoveFolders(t.Context()))
+
+	assert.Equal(t, []int64{jobID}, w.sandbox.removed)
 }
