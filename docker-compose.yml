@@ -54,8 +54,11 @@ services:
     cpus: 2
     pids_limit: 512
     ipc: none
+    sysctls:
+      kernel.shm_rmid_forced: 1
     tmpfs:
       - /tmp:size=256m,mode=1777,nosuid,nodev
+      - /dev/mqueue:ro,noexec,nosuid,nodev
     environment:
       JAMJAR_SANDBOX_KEY: ${JAMJAR_SANDBOX_KEY:?run ./scripts/setup.sh first}
     networks:

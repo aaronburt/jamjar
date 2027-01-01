@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 health_url=http://127.0.0.1:8080/healthz
 server_service_port=18099
+failures=0
 
 fail() {
   echo "FAIL $1" >&2
@@ -15,7 +16,9 @@ fail() {
 same() {
   local label=$1 wanted=$2 actual=$3
   if [[ "$actual" != "$wanted" ]]; then
-    fail "$label: wanted '$wanted', got '$actual'"
+    echo "FAIL $label: wanted '$wanted', got '$actual'" >&2
+    failures=$((failures + 1))
+    return
   fi
   echo "ok   $label: ${actual//$'\n'/ | }"
 }
@@ -94,9 +97,11 @@ same "a job holds no special rights and cannot gain any" \
   $'CapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t00000000000000e1\nNoNewPrivs:\t1\n{"exit_code":0}' \
   "$(as_job 1 'grep -E "^(CapPrm|CapEff|CapBnd|NoNewPrivs):" /proc/self/status')"
 same "a job can write only in its own folder and /tmp" $'/jobs/1\n/tmp\n{"exit_code":0}' \
-  "$(as_job 1 'find / -path /proc -prune -o -type d -writable -print 2>/dev/null | sort')"
+  "$(as_job 1 'find / "$PWD" -path /proc -prune -o -type d -writable -print 2>/dev/null | sort')"
 same "nothing a command starts outlives it" $'{"exit_code":0}' "$(as_job 1 'sleep 300 >/dev/null 2>&1 &')"
 same "no process of the job is left" $'0\n{"exit_code":1}' "$(as_job 1 'cat /proc/[0-9]*/comm 2>/dev/null | grep -c "^sleep$"')"
+same "shared memory a command leaves behind is freed" $'0\n{"exit_code":0}' \
+  "$(as_job 1 'ipcmk --shmem 1048576 >/dev/null && tail --lines +2 /proc/sysvipc/shm | wc --lines')"
 
 reach() {
   as_job 1 "if timeout 5 bash -c ': </dev/tcp/$1/$2' 2>/dev/null; then echo reached; else echo blocked; fi" | head --lines 1
@@ -123,3 +128,7 @@ same "the sandbox finds no core port on its own network" blocked "$(reach "$core
 same "the sandbox cannot reach the core's front side" blocked "$(reach "$core_front" 8080)"
 same "the sandbox cannot reach the server by its network address" blocked "$(reach 172.29.0.1 "$server_service_port")"
 same "the sandbox cannot reach the server by its own address" blocked "$(reach "$server_address" "$server_service_port")"
+
+if ((failures > 0)); then
+  fail "$failures of the checks above did not hold"
+fi
