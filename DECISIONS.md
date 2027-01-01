@@ -939,6 +939,17 @@ Ask level: Strict
 - Revisit when: Interactive commands or a terminal are wanted, or the link must cross machines.
 - Check: The link's tests.
 
+### D87 The setup command is a shell script in the repository
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D49 says one setup command writes the settings file with fresh random keys and left its form open. The sandbox link needs the first such key.
+- Decision: Setup is a shell script, run as ./scripts/setup.sh, that writes the .env settings file with the public address and random keys and leaves the provider key lines for the owner. Running it again does not replace keys that already exist.
+- Options considered: A shell script (one short readable file, works before anything is built; needs a Unix shell, so WSL or Git Bash on Windows; one file to undo). A command of the core program (runs wherever Docker does, keys from tested Go code; the image must be built first, and the owner redirects output into .env, which old PowerShell garbles).
+- Consequences: Install on Linux or macOS needs nothing but Docker and a shell. A Windows host without WSL cannot run setup.
+- Revisit when: Someone hosts JamJar on Windows without WSL, or setup needs to do more than write a file.
+- Check: The stack check runs the script before starting Compose.
+
 ## Proposed
 
 ## Delegations
