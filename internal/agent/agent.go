@@ -99,6 +99,9 @@ func (r *Runner) Cancel(jobID int64) {
 
 func (r *Runner) Run(ctx context.Context) error {
 	requeued, err := r.store.RequeueRunningJobs(ctx, r.now())
+	if ctx.Err() != nil {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
