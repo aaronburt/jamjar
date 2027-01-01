@@ -202,6 +202,17 @@ Ask level: Strict
 - Revisit when: Merging record updates becomes a chore.
 - Check: none
 
+### D19 Test Go code with the built-in runner only
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The first Go code is written test-first, and the repository had no test setup. Jammy uses only Go's built-in test runner.
+- Decision: Go code is tested with Go's built-in test runner and no added test library.
+- Options considered: Built-in runner only (no dependency; comparisons written by hand; easy to undo). Built-in plus testify (shorter tests, clearer failures; one more dependency in tests; easy to undo).
+- Consequences: Nothing extra to keep updated. Test code is a little longer.
+- Revisit when: The longer tests become hard to read.
+- Check: none
+
 ## Proposed
 
 ## Delegations
