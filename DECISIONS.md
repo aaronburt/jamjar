@@ -2981,17 +2981,18 @@ Ask level: Strict
 - Revisit when: Replies need flowcharts, or a kind of chart that is hard to draw by hand.
 - Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts and ui/tests/charts.spec.ts
 
-## Proposed
-
 ### D279 The small details of charts
 - Date: 2027-01-01
+- Decided by: user; the decimals of money by claude, told to the owner
 - Area: interfaces
-- Context: Building D278 needed details that were not on its card.
-- Recommendation: The model is told: "To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label." A chart holds up to 60 bars or 400 points. A pie with more than 5 parts is drawn as bars. Five chart colours are added to the theme, separate from the chats' colours. An amount of money with pence shows two decimals, as in £49.50, and a whole one shows none. Copying a reply puts a chart in as a table of its numbers, and as its JSON in plain text. A chart that can't be drawn says so and shows what was written.
+- Context: Building D278 needed details that were not on its card. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3DC2KyQzZJVesit4zTeDgvd.
+- Decision: The model is told: "To show a chart, write a code block in the language chart that holds only JSON, such as {"type":"bar","title":"Running cost a year","unit":"£","labels":["Bosch","Beko"],"series":[{"name":"Cost","values":[57,71]}]}. The type is bar to compare, line for change over time, or pie for up to 5 parts of a whole. A bar or line chart takes up to 5 series, each with one value for every label." A chart holds up to 60 bars or 400 points. A pie with more than 5 parts is drawn as bars. Five chart colours are added to the theme, separate from the chats' colours. An amount of money with pence shows two decimals, as in £49.50, and a whole one shows none. Copying a reply puts a chart in as a table of its numbers, and as its JSON in plain text. A chart that can't be drawn says so and shows what was written.
 - Options considered: Keep as built (every chart looks the same; a model can't choose colours or sizes). Change some.
 - Consequences: The look is written down in DESIGN.md under Charts.
 - Revisit when: Models often write charts that can't be drawn.
 - Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts, ui/src/theme/contrast.test.ts and ui/tests/charts.spec.ts
+
+## Proposed
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.

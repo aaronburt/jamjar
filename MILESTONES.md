@@ -177,7 +177,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 ### Work
 - [x] The Visual or Text setting and its words for the model (D276, D277)
 - [x] The Chart part, with bar, line and pie charts (D278)
-- [ ] The small details of charts approved (D279)
+- [x] The small details of charts (D279)
 
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, and install more packages when its internet level allows it.
