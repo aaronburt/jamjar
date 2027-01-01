@@ -279,6 +279,17 @@ Ask level: Strict
 - Revisit when: Jobs turn out to be mostly unattended and repeatable.
 - Check: none
 
+### D27 A separate, owner-named model acts as the classifier
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: The classifier (D25) adds one model call to every outside action, so the judging model sets the running cost and the quality of the judgement.
+- Decision: The classifier uses a separate model that the owner names in the settings file, not the job's own model.
+- Options considered: A separate named model (small and fast, different blind spots; two models to configure; settings change to undo). The job's own model (nothing to set up; costliest and slowest, shares the job model's mistake; settings change to undo). A model on the server (no fee, nothing leaves; model runner and much memory; settings change to undo).
+- Consequences: Cost and delay per outside action stay low and the judge does not share the job model's mistakes. A weak judge lets bad calls through or blocks good ones. No prices were checked.
+- Revisit when: The chosen judge proves too weak, too slow or too costly.
+- Check: none
+
 ## Proposed
 
 ## Delegations
