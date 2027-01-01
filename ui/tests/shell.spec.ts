@@ -12,6 +12,15 @@ test("the page loads from the core with nothing refused by its content rule", as
   await expect(
     page.getByRole("heading", { name: "Set your password" }),
   ).toBeVisible();
+  const logo = page.locator("img");
+  await expect(logo).toBeVisible();
+  const drawn = await logo.evaluate((image: HTMLImageElement) =>
+    image.decode().then(() => image.src),
+  );
+  const tabIcon = await page
+    .locator('link[rel="icon"]')
+    .evaluate((link: HTMLLinkElement) => link.href);
+  expect(tabIcon).toBe(drawn);
   await expect
     .poll(() =>
       page.evaluate(() =>

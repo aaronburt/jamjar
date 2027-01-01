@@ -103,5 +103,5 @@ func TestTheOwnersInstructionsTakeThePlaceOfTheStandingOnes(t *testing.T) {
 	w.waitForStatus(job.ID, store.StatusDone)
 
 	assert.Equal(t, StandingInstructions, w.model.seen()[0].System)
-	assert.Equal(t, "Answer in French.", w.model.seen()[1].System)
+	assert.Equal(t, "Answer in French. Your name is Jammy.", w.model.seen()[1].System)
 }

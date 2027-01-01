@@ -181,7 +181,7 @@ signedInTest(
     const field = page.getByLabel("For every chat");
     const save = page.getByRole("button", { name: "Save instructions" });
     const back = page.getByRole("button", { name: "Back to default" });
-    await expect(field).toHaveValue(/^You are JamJar/);
+    await expect(field).toHaveValue(/^You are Jammy/);
     await expect(back).toBeHidden();
     await expect(save).toHaveAttribute("aria-disabled", "true");
     const first = await field.inputValue();
@@ -198,7 +198,7 @@ signedInTest(
     await page.goto(await startChat(page, "Hello"));
     await expect(page.getByRole("main")).toContainText("Bonjour.");
     expect(JSON.stringify(standIn.asked[0])).toContain("Answer in French.");
-    expect(JSON.stringify(standIn.asked[0])).not.toContain("You are JamJar");
+    expect(JSON.stringify(standIn.asked[0])).not.toContain("You are Jammy");
 
     await page.goto("/settings/instructions");
     await expect(field).toHaveValue("Answer in French.");

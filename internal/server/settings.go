@@ -30,7 +30,7 @@ const (
 	newChatCommandsSetting    = "new_chat_commands"
 	newChatMemorySetting      = "new_chat_memory"
 	newChatInternetSetting    = "new_chat_internet"
-	maxServiceName            = 30
+	maxCalledName             = 30
 )
 
 var limits = []store.Limit{
@@ -74,6 +74,8 @@ type settingsJSON struct {
 	NewChatInternet          string                `json:"new_chat_internet"`
 	Numbers                  map[string]numberJSON `json:"numbers"`
 	ServiceName              string                `json:"service_name"`
+	AgentName                string                `json:"agent_name"`
+	Logo                     string                `json:"logo"`
 	HeadingModel             string                `json:"heading_model"`
 	SuggestedHeading         bool                  `json:"suggested_heading"`
 	HeadingMorning           string                `json:"heading_morning"`
@@ -104,7 +106,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		stored[part.Setting] = part.Start
 		startingTimes[part.Setting] = part.Start
 	}
-	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, newChatInternetSetting, agent.OwnerNameSetting, agent.ServiceNameSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
+	for _, key := range []string{defaultModelSetting, llm.ThinkingSetting(defaultModelSetting), llm.ThinkingSetting(outside.ModelSetting), llm.ThinkingSetting(titles.ModelSetting), llm.ThinkingSetting(headings.ModelSetting), outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, homeQuestionSetting, newChatWebSetting, newChatSafetyCheckSetting, newChatCommandsSetting, newChatMemorySetting, newChatInternetSetting, agent.OwnerNameSetting, agent.ServiceNameSetting, agent.AgentNameSetting, logoSetting, headings.ModelSetting, headings.SwitchSetting, headings.TimeZoneSetting, headings.Morning, headings.Afternoon, headings.Evening, headings.Night} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -160,6 +162,8 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		NewChatInternet:          stored[newChatInternetSetting],
 		Numbers:                  numbers,
 		ServiceName:              stored[agent.ServiceNameSetting],
+		AgentName:                stored[agent.AgentNameSetting],
+		Logo:                     addressOfLogo(stored[logoSetting]),
 		HeadingModel:             stored[headings.ModelSetting],
 		HeadingThinking:          stored[llm.ThinkingSetting(headings.ModelSetting)],
 		SuggestedHeading:         stored[headings.SwitchSetting] != outside.SwitchOff,
@@ -198,6 +202,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NewChatInternet      *string        `json:"new_chat_internet"`
 		Numbers              map[string]int `json:"numbers"`
 		ServiceName          *string        `json:"service_name"`
+		AgentName            *string        `json:"agent_name"`
 		HeadingModel         *string        `json:"heading_model"`
 		HeadingThinking      *string        `json:"heading_model_thinking"`
 		SuggestedHeading     *bool          `json:"suggested_heading"`
@@ -290,7 +295,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		setting     string
 		name        *string
 		least, most int
-	}{{agent.OwnerNameSetting, request.OwnerName, 1, maxOwnerName}, {agent.ServiceNameSetting, request.ServiceName, 0, maxServiceName}} {
+	}{{agent.OwnerNameSetting, request.OwnerName, 1, maxOwnerName}, {agent.ServiceNameSetting, request.ServiceName, 0, maxCalledName}, {agent.AgentNameSetting, request.AgentName, 0, maxCalledName}} {
 		if asked.name == nil {
 			continue
 		}

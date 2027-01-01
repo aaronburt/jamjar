@@ -227,7 +227,7 @@ test("the first start saves the level together with the model", async ({
   expect((await saved(page)).default_model).toBe("");
   await page.getByRole("button", { name: "Save this model" }).click();
 
-  await expect(page.getByText("What should JamJar call you?")).toBeVisible();
+  await expect(page.getByText("What should Jammy call you?")).toBeVisible();
   expect(await saved(page)).toMatchObject({
     default_model: `ollama/${thinker}`,
     default_model_thinking: "high",

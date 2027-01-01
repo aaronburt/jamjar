@@ -2904,6 +2904,40 @@ Ask level: Strict
 - Revisit when: The extra lines get in the way, or thoughts make long chats slow to open.
 - Check: internal/server/jobs_test.go, ui/tests/jobs.spec.ts
 
+### D272 JamJar's logo is the jar from Jammy
+- Date: 2027-01-01
+- Decided by: user (in the prompt); its colours and places on cards
+- Area: interfaces
+- Context: JamJar had no logo, only its name. The owner sent the drawing of the jar with a face from Jammy, the project that JamJar follows, and said that it should be JamJar's default logo. Its pale lid almost disappears on the light theme.
+- Decision: The jar with a face is JamJar's logo, in Jammy's pink with a grey lid, the same in both themes. It stands beside the name above the chats, over the sign-in box and in the browser tab, and doesn't move.
+- Options considered: Pink jar, grey lid (the lid shows in both themes; not quite Jammy's own). Pink jar, pale lid (exactly Jammy's; the lid is faint on light). Raspberry jar, white face (JamJar's palette; less like Jammy, and like a raspberry chat).
+- Consequences: The drawing is one file, `ui/src/theme/logo.svg`, with its own colours, which the theme's contrast check does not cover.
+- Revisit when: none foreseen
+- Check: ui/tests/shell.spec.ts
+
+### D273 The agent has a name of its own, Jammy by default
+- Date: 2027-01-01
+- Decided by: user (in the prompt); where each name is used on a card
+- Area: interfaces
+- Context: One name covered both JamJar and the agent in its chats (D227, D228). The owner asked that the agent be named Jammy by default, as the spiritual successor to Jammy. Every default can be changed in Settings.
+- Decision: The agent is called Jammy until the owner gives it another name, in the row Agent's name in Settings, under Appearance, up to 30 characters. Its name is used in the home page's questions, in "said", "is writing" and "is thinking", and in what the model is told. JamJar's name stays above the chats, in the browser tab and in error messages. When the owner has written their own instructions, "Your name is" and the name always follow them.
+- Options considered: Approve as built (the product and its agent are told apart; two names to set). Change some first.
+- Consequences: Replaces in D227 the name's use in questions and for the speaker, and D228's shared name and its rule that nothing is added when no name is chosen. The first words of D83 become "You are Jammy". A name already given to JamJar no longer renames the agent. It is kept as the setting `agent_name`.
+- Revisit when: Two names confuse.
+- Check: internal/agent/agent_test.go, internal/agent/permissions_test.go, internal/agent/notes_test.go, internal/server/settings_test.go and ui/tests/home.spec.ts
+
+### D274 The owner can put a picture of their own in the logo's place
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The jar is the default logo (D272), and every default can be changed in Settings.
+- Decision: The owner uploads a PNG, JPEG or WebP picture in Logo, the first row in Settings under Appearance, and an arrow brings the jar back. The browser shrinks the picture to fit 256 by 256 pixels, and JamJar redraws it before keeping it, so anything hidden in the file is dropped. It is kept in the database, and only the signed-in owner can open it. It shows above the chats and in the browser tab. The sign-in page keeps the jar. SVG files are refused, because they can carry code.
+- Options considered: Upload your own picture (any logo; JamJar stores and checks a picture). Pick the jar's colour (nothing to store; always the jar). Keep the jar fixed (nothing to build; an exception to the rule on defaults).
+- Consequences: The picture is in every backup of the database. Fine detail is lost, and a very wide logo looks small. It is kept as the setting `logo`, in base64.
+- Revisit when: none foreseen
+- Check: internal/server/logo_test.go and ui/tests/logo.spec.ts
+
+
 ## Proposed
 
 ## Asked for

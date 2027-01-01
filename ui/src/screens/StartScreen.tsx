@@ -11,7 +11,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
-import { useServiceName } from "../parts/ServiceName";
+import { useAgentName } from "../parts/AgentName";
 import {
   ChatMemory,
   ChatModel,
@@ -117,7 +117,7 @@ export function StartScreen({
   onChoose,
   onStarted,
 }: StartScreenProps) {
-  const name = useServiceName();
+  const name = useAgentName();
   const { settings } = state;
   const model = settings?.default_model;
   const hasProvider = state.providers.some((each) => each.state === "on");

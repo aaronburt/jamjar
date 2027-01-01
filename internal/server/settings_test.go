@@ -49,7 +49,7 @@ func inJSON(text string) string {
 	return string(encoded)
 }
 
-var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"new_chat_internet":"limited","numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
+var untouchedInstructions = `,"default_model_thinking":"","classifier_model_thinking":"","title_model_thinking":"","heading_model_thinking":"","service_name":"","agent_name":"","logo":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","title_instructions":` + startingTitleInstructions + `,"default_title_instructions":` + startingTitleInstructions + `,"home_question":"","new_chat_web":true,"new_chat_safety_check":true,"new_chat_commands":true,"new_chat_memory":true,"new_chat_internet":"limited","numbers":` + untouchedNumbers + `,"heading_model":"","suggested_heading":true,"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00","starting_times":{"heading_morning":"05:00","heading_afternoon":"12:00","heading_evening":"17:00","heading_night":"22:00"},"time_zone":""`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -189,18 +189,20 @@ func TestTheOwnersNameIsKeptTrimmed(t *testing.T) {
 	}
 }
 
-func TestTheServicesOwnNameCanBeSetAndEmptied(t *testing.T) {
+func TestTheServiceAndItsAgentCanBeNamedAndTheNamesEmptied(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
 
-	for given, kept := range map[string]string{" Aunt \n Marmalade ": "Aunt Marmalade", strings.Repeat("é", 30): strings.Repeat("é", 30), "  ": "", "": ""} {
-		body, err := json.Marshal(map[string]string{"service_name": given})
-		require.NoError(t, err)
-		changed := h.do(http.MethodPut, "/api/settings", string(body), cookie)
-		require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
-		assert.Contains(t, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String(), `"service_name":"`+kept+`"`)
+	for _, setting := range []string{"service_name", "agent_name"} {
+		for given, kept := range map[string]string{" Aunt \n Marmalade ": "Aunt Marmalade", strings.Repeat("é", 30): strings.Repeat("é", 30), "  ": "", "": ""} {
+			body, err := json.Marshal(map[string]string{setting: given})
+			require.NoError(t, err)
+			changed := h.do(http.MethodPut, "/api/settings", string(body), cookie)
+			require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+			assert.Contains(t, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String(), `"`+setting+`":"`+kept+`"`)
+		}
+		requireError(t, h.do(http.MethodPut, "/api/settings", `{"`+setting+`":"`+strings.Repeat("é", 31)+`"}`, cookie), http.StatusBadRequest, "invalid_request")
 	}
-	requireError(t, h.do(http.MethodPut, "/api/settings", `{"service_name":"`+strings.Repeat("é", 31)+`"}`, cookie), http.StatusBadRequest, "invalid_request")
 }
 
 func TestTheSuggestedHeadingCanBeSetUpAndIsReadWithTheSettings(t *testing.T) {

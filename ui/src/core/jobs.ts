@@ -144,6 +144,8 @@ export interface Settings {
   title_instructions: string;
   default_title_instructions: string;
   service_name: string;
+  agent_name: string;
+  logo: string;
   heading_model: string;
   heading_model_thinking: string;
   suggested_heading: boolean;
@@ -163,7 +165,7 @@ export interface Settings {
 }
 
 export type SettingsChange = Partial<
-  Omit<Settings, "numbers" | "starting_times">
+  Omit<Settings, "numbers" | "starting_times" | "logo">
 > & {
   numbers?: Partial<Record<NumberName, number>>;
 };
@@ -326,6 +328,8 @@ export interface Jobs {
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
   saveSettings(change: SettingsChange): Promise<JobOutcome>;
+  saveLogo(picture: string): Promise<JobOutcome>;
+  removeLogo(): Promise<JobOutcome>;
   saveProvider(id: string, value: string): Promise<JobOutcome>;
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
@@ -589,6 +593,16 @@ export function createJobs(
       }
     });
 
+  const changeLogo = (method: "PUT" | "DELETE", body?: unknown) =>
+    attempt(async () => {
+      const answer = await call<{ settings: Settings }>(
+        method,
+        "/api/logo",
+        body,
+      );
+      change({ settings: answer.settings });
+    });
+
   return {
     load: () =>
       reading(async () => {
@@ -796,6 +810,8 @@ export function createJobs(
           await keepMemory("GET", "/api/notes");
         }
       }),
+    saveLogo: (picture) => changeLogo("PUT", { picture }),
+    removeLogo: () => changeLogo("DELETE"),
     saveProvider: (id, value) => changeProvider("PUT", id, { value }),
     removeProvider: (id) => changeProvider("DELETE", id),
     models: (provider) =>

@@ -42,7 +42,7 @@ test("the first start asks for a provider, then a model, then a name, then a job
 
   const name = page.getByLabel("Your name");
   await expect(
-    page.getByRole("heading", { name: "What should JamJar call you?" }),
+    page.getByRole("heading", { name: "What should Jammy call you?" }),
   ).toBeVisible();
   await expectAccessible(page);
   await expectNoSidewaysScroll(page);
@@ -54,7 +54,7 @@ test("the first start asks for a provider, then a model, then a name, then a job
 
   const box = page.getByLabel("Say what you want done");
   await expect(
-    page.getByRole("heading", { name: "What should JamJar do?" }),
+    page.getByRole("heading", { name: "What should Jammy do?" }),
   ).toBeVisible();
   await expect(
     page
@@ -95,7 +95,7 @@ signedInTest(
     standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
     await page.goto(await startChat(page, "Count the photos"));
 
-    const thinking = page.getByRole("heading", { name: "JamJar is thinking" });
+    const thinking = page.getByRole("heading", { name: "Jammy is thinking" });
     await expect(thinking).toBeAttached();
     await expectAccessible(page);
     await expectNoSidewaysScroll(page);
@@ -162,7 +162,7 @@ signedInTest(
 
     second.open();
     await expect(
-      page.getByRole("heading", { name: "JamJar is writing" }),
+      page.getByRole("heading", { name: "Jammy is writing" }),
     ).toBeAttached();
     await expect(main).toContainText("Only one photo.");
     ending.open();
@@ -207,7 +207,7 @@ signedInTest(
     const main = page.getByRole("main");
     await expect(main).toContainText("I will look first.");
     await expect(
-      page.getByRole("heading", { name: "JamJar is writing" }),
+      page.getByRole("heading", { name: "Jammy is writing" }),
     ).toBeAttached();
     await expect(main).toContainText("Working");
     await expectAccessible(page);
