@@ -30,21 +30,23 @@ var noteRefusals = []struct {
 }
 
 type noteJSON struct {
-	ID        int64  `json:"id"`
-	Text      string `json:"text"`
-	JobID     string `json:"job_id,omitempty"`
-	JobTitle  string `json:"job_title,omitempty"`
-	UpdatedAt string `json:"updated_at"`
+	ID          int64  `json:"id"`
+	Text        string `json:"text"`
+	JobID       string `json:"job_id,omitempty"`
+	JobTitle    string `json:"job_title,omitempty"`
+	ChatDeleted bool   `json:"chat_deleted,omitempty"`
+	UpdatedAt   string `json:"updated_at"`
 }
 
 type noteRequestJSON struct {
-	ID        int64  `json:"id"`
-	Action    string `json:"action"`
-	NoteID    int64  `json:"note_id,omitempty"`
-	Text      string `json:"text"`
-	JobID     string `json:"job_id,omitempty"`
-	JobTitle  string `json:"job_title,omitempty"`
-	CreatedAt string `json:"created_at"`
+	ID          int64  `json:"id"`
+	Action      string `json:"action"`
+	NoteID      int64  `json:"note_id,omitempty"`
+	Text        string `json:"text"`
+	JobID       string `json:"job_id,omitempty"`
+	JobTitle    string `json:"job_title,omitempty"`
+	ChatDeleted bool   `json:"chat_deleted,omitempty"`
+	CreatedAt   string `json:"created_at"`
 }
 
 type memoryJSON struct {
@@ -80,12 +82,12 @@ func (s *server) getNotes(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := memoryJSON{Notes: []noteJSON{}, Waiting: []noteRequestJSON{}, Used: memory.Size(), Most: most, Longest: longest}
 	for _, note := range memory.Notes {
-		answer.Notes = append(answer.Notes, noteJSON{ID: note.ID, Text: note.Text, JobID: note.JobPublicID, JobTitle: note.JobTitle, UpdatedAt: note.UpdatedAt.UTC().Format(time.RFC3339)})
+		answer.Notes = append(answer.Notes, noteJSON{ID: note.ID, Text: note.Text, JobID: note.JobPublicID, JobTitle: note.JobTitle, ChatDeleted: note.ChatDeleted, UpdatedAt: note.UpdatedAt.UTC().Format(time.RFC3339)})
 	}
 	for _, request := range memory.Waiting {
 		answer.Waiting = append(answer.Waiting, noteRequestJSON{
 			ID: request.ID, Action: request.Action, NoteID: request.NoteID, Text: request.Text,
-			JobID: request.JobPublicID, JobTitle: request.JobTitle, CreatedAt: request.CreatedAt.UTC().Format(time.RFC3339),
+			JobID: request.JobPublicID, JobTitle: request.JobTitle, ChatDeleted: request.ChatDeleted, CreatedAt: request.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	s.writeJSON(w, r, http.StatusOK, answer)

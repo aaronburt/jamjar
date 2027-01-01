@@ -157,7 +157,7 @@ func (r *Runner) callWeb(ctx context.Context, check store.Check) (Result, error)
 }
 
 func (r *Runner) question(ctx context.Context, job store.Job, call store.Check, earlier *store.Check) (outside.Question, error) {
-	rows, err := r.store.JobMessages(ctx, job.ID)
+	rows, err := r.messages(ctx, job.ID)
 	if err != nil {
 		return outside.Question{}, err
 	}
@@ -194,7 +194,7 @@ func earlierRefusals(checks []store.Check, messageID int64) (last *store.Check, 
 }
 
 func (r *Runner) settle(ctx context.Context, jobID int64, progress *live.Run) (stop, error) {
-	rows, err := r.store.JobMessages(ctx, jobID)
+	rows, err := r.messages(ctx, jobID)
 	if err != nil {
 		return stop{}, err
 	}

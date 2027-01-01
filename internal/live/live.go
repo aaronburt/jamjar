@@ -25,6 +25,8 @@ type Event struct {
 	Text    *Text
 	Notes   bool
 	Heading *string
+	Deleted string
+	Replies string
 }
 
 type Text struct {
@@ -104,12 +106,23 @@ func (h *Hub) JobChanged(ctx context.Context, jobID int64) {
 	job, found, err := h.jobs.FindJob(context.WithoutCancel(ctx), jobID)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if err != nil || !found {
-		h.logger.ErrorContext(ctx, "changed job could not be read for the live channel", "job", jobID, "found", found, "error", err)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "changed job could not be read for the live channel", "job", jobID, "error", err)
 		h.cutEveryPage()
 		return
 	}
-	h.sendAll(Event{Job: &job})
+	if found {
+		h.sendAll(Event{Job: &job})
+	}
+}
+
+func (h *Hub) JobDeleted(job store.Job) {
+	h.announces.Lock()
+	defer h.announces.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.runs, job.ID)
+	h.sendAll(Event{Deleted: job.PublicID})
 }
 
 func (h *Hub) MessageSaved(message store.Message) {
@@ -119,6 +132,12 @@ func (h *Hub) MessageSaved(message store.Message) {
 		run.text.Reset()
 	}
 	h.sendAll(Event{Message: &message})
+}
+
+func (h *Hub) RepliesChanged(job store.Job) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sendAll(Event{Replies: job.PublicID})
 }
 
 func (h *Hub) CheckSaved(check store.Check) {

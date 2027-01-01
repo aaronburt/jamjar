@@ -896,3 +896,39 @@ func TestEveryModelCallOfAJobCarriesThatJobsSessionName(t *testing.T) {
 	assert.Equal(t, second.PublicID, requests[3].Session)
 	assert.NotEqual(t, first.PublicID, second.PublicID)
 }
+
+func TestDeletingAWorkingJobEndsItsRunWithoutAFault(t *testing.T) {
+	for _, cancelled := range []bool{true, false} {
+		asked := make(chan struct{})
+		deleted := make(chan struct{})
+		w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+			if call == 1 {
+				close(asked)
+				<-deleted
+			}
+			return reply{text: "Done."}
+		})
+		page := w.live.Join(func() { assert.Fail(t, "the page was cut off") })
+		w.start()
+		job := w.newJob("one")
+		<-asked
+
+		_, found, err := w.store.DeleteJob(context.Background(), job.ID)
+		require.NoError(t, err)
+		require.True(t, found)
+		if cancelled {
+			w.runner.Cancel(job.ID)
+		}
+		close(deleted)
+
+		next := w.newJob("two")
+		w.waitForStatus(next.ID, store.StatusDone)
+		w.stop()
+		for len(page.Events) > 0 {
+			event := <-page.Events
+			if event.Job != nil && event.Job.ID == job.ID {
+				assert.NotEqual(t, store.StatusFailed, event.Job.Status)
+			}
+		}
+	}
+}

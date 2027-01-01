@@ -1,5 +1,5 @@
 import { CheckSquareIcon, SquareIcon } from "@phosphor-icons/react";
-import { memo, type ReactNode } from "react";
+import { createElement, memo, type ReactNode } from "react";
 import {
   defaultRemarkPlugins,
   Streamdown,
@@ -178,6 +178,49 @@ export const Reply = memo(function Reply({
     </Streamdown>
   );
 });
+
+const copiedTags =
+  "p h1 h2 h3 h4 h5 h6 strong em del ul li blockquote code pre table thead tbody tr".split(
+    " ",
+  );
+
+const copied: Components = {
+  ...Object.fromEntries(
+    copiedTags.map((tag) => [
+      tag,
+      ({ children }: { children?: ReactNode }) =>
+        createElement(tag, null, children),
+    ]),
+  ),
+  ol: ({ children, start }) => <ol start={start}>{children}</ol>,
+  hr: () => <hr />,
+  th: ({ children, style }) => <th style={style}>{children}</th>,
+  td: ({ children, style }) => <td style={style}>{children}</td>,
+  a: ({ href, children }) => {
+    const address = outsideAddress(href);
+    return address ? <a href={address}>{children}</a> : children;
+  },
+  img: ({ src, alt }) => {
+    const address = outsideAddress(typeof src === "string" ? src : undefined);
+    const name = alt || address || "Picture";
+    return address ? <a href={address}>{name}</a> : name;
+  },
+  input: ({ checked }) => (checked ? "☑" : "☐"),
+};
+
+export function CopiedReply({ text }: { text: string }) {
+  return (
+    <Streamdown
+      mode="static"
+      remarkPlugins={plugins}
+      components={copied}
+      controls={false}
+      linkSafety={{ enabled: false }}
+    >
+      {text}
+    </Streamdown>
+  );
+}
 
 const spokenParts = ["p", "ul", "ol", "li"];
 

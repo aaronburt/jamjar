@@ -104,7 +104,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, Segmented, TextArea, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, ChatMemory, ChatList, JobList, Owner, NameForm, JobHeading, JobBar, Message, Reply, ReplyActions, Step, RequestBlock, NoteRequestBlock, Banner, Toast, EmptyState, Dialog, Menu, Rows, ListRow, ModelRow, NumberRow, IconToggles, InstructionsBox, Fold, AddButton, Well, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -122,11 +122,13 @@ Colours are roles. Use the role, never a value.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.
 - Settings are saved as they are changed, except the instructions, the boxes of the safety check, a note, the owner's name, the password, and a provider's key or address, which have a Save button.
+- Deleting a chat is the last row of the chat's menu, in `danger`, below a line when other rows are above it. It asks in a Dialog first.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
 - In the chat list only a chat that waits for the owner or has failed shows its lid, at the right in place of the time. Those chats come first, waiting before failed, and a rule divides them from the rest. The two parts are lists named for screen readers.
 - The heading of the chat list holds a magnifying glass and a plus. The magnifying glass turns the heading into a search box with a cross, and the results take the list's place: the title and time, then the words around the match.
+- Under a finished reply sits one row of quiet icon buttons, ReplyActions: copy, then under the latest reply regenerate, then, once a reply was regenerated, arrows either side of its place, as in 2 / 3. An arrow with nowhere to go is faded. Copy turns into a check for two seconds.
 - A suggested note is a quiet block on `surface` with a check and a cross, never `jam-solid`, because the chat doesn't wait for it. The same suggestion stands first in Settings, under Memory, which shows how many wait.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen option of Segmented is bold as well as filled. State is never colour alone.

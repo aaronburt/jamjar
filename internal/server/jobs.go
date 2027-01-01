@@ -80,6 +80,7 @@ type jobEnvelope struct {
 	Message  *messageJSON  `json:"message,omitempty"`
 	Messages []messageJSON `json:"messages,omitempty"`
 	Checks   []checkJSON   `json:"checks,omitempty"`
+	Replies  []replyJSON   `json:"replies,omitempty"`
 }
 
 type jobListEnvelope struct {
@@ -296,6 +297,30 @@ func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
 }
 
+func (s *server) deleteJob(w http.ResponseWriter, r *http.Request) {
+	job, ok := s.jobOrRefusal(w, r)
+	if !ok {
+		return
+	}
+	waitingFiles, found, err := s.store.DeleteJob(r.Context(), job.ID)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if !found {
+		s.writeJobNotFound(w, r)
+		return
+	}
+	s.jobs.Cancel(job.ID)
+	s.live.JobDeleted(job)
+	s.live.NotesChanged()
+	s.headings.ChatDeleted(job.ID)
+	if err := s.files.ChatDeleted(waitingFiles); err != nil {
+		s.logger.ErrorContext(r.Context(), "a deleted chat's waiting files are left for the next clean-up", "error", err)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *server) filesAreAllowed(w http.ResponseWriter, r *http.Request, commands bool, message store.NewMessage) bool {
 	if commands || len(message.Files) == 0 {
 		return true
@@ -359,7 +384,15 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	replies, err := s.store.JobReplies(r.Context(), job.ID)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
 	envelope := jobEnvelope{Job: toJobJSON(job), Messages: make([]messageJSON, 0, len(messages))}
+	for _, reply := range replies {
+		envelope.Replies = append(envelope.Replies, toReplyJSON(reply))
+	}
 	for _, check := range checks {
 		answer, err := toCheckJSON(check)
 		if err != nil {

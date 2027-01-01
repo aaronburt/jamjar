@@ -85,6 +85,7 @@ type Keeper struct {
 
 	mu      sync.Mutex
 	heading string
+	told    map[int64]bool
 }
 
 type occasion struct {
@@ -170,8 +171,39 @@ func (k *Keeper) Check(ctx context.Context) error {
 	return err
 }
 
+func (k *Keeper) ChatDeleted(jobID int64) {
+	k.mu.Lock()
+	told := k.told[jobID]
+	if told {
+		k.told = nil
+	}
+	k.mu.Unlock()
+	if told {
+		k.show("")
+	}
+}
+
+func (k *Keeper) recentChats(ctx context.Context, limit int) ([]shownChat, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	recent, err := k.config.Store.RecentJobSummaries(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	k.told = map[int64]bool{}
+	chats := []shownChat{}
+	for _, chat := range recent {
+		k.told[chat.JobID] = true
+		chats = append(chats, shownChat{Title: chat.Title, Summary: chat.Summary, State: stateWord(chat.Status)})
+	}
+	return chats, nil
+}
+
 func (k *Keeper) show(heading string) {
 	k.mu.Lock()
+	if k.told == nil {
+		heading = ""
+	}
 	changed := k.heading != heading
 	k.heading = heading
 	k.mu.Unlock()
@@ -230,15 +262,11 @@ func (k *Keeper) write(ctx context.Context, now occasion) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	recent, err := k.config.Store.RecentJobSummaries(ctx, limit)
+	chats, err := k.recentChats(ctx, limit)
 	if err != nil {
 		return "", err
 	}
-	told := shown{Owner: now.owner, Part: now.part, Chats: []shownChat{}}
-	for _, chat := range recent {
-		told.Chats = append(told.Chats, shownChat{Title: chat.Title, Summary: chat.Summary, State: stateWord(chat.Status)})
-	}
-	text, err := json.Marshal(told)
+	text, err := json.Marshal(shown{Owner: now.owner, Part: now.part, Chats: chats})
 	if err != nil {
 		return "", err
 	}

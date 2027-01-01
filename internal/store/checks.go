@@ -52,7 +52,7 @@ func (s *Store) AddCheck(ctx context.Context, check Check, at time.Time) (Check,
 }
 
 func (s *Store) JobChecks(ctx context.Context, jobID int64) ([]Check, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+checkColumns+" FROM checks WHERE job_id = ? ORDER BY id", jobID)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+checkColumns+" FROM checks WHERE job_id = ? AND message_id IN (SELECT id FROM messages WHERE set_aside IS NULL) ORDER BY id", jobID)
 	if err != nil {
 		return nil, fmt.Errorf("read job checks: %w", err)
 	}

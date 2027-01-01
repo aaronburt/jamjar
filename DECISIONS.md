@@ -2739,6 +2739,83 @@ Ask level: Strict
 - Revisit when: The owner misses a level that is set.
 - Check: internal/server/thinking_test.go, internal/llm/levels_test.go, ui/tests/thinking.spec.ts
 
+### D255 A chat can be deleted, and the notes that came from it stay
+- Date: 2027-01-01
+- Decided by: user (in the prompt)
+- Area: data
+- Context: Chats could only be stopped or marked as done. The owner asked, in message cmsg_01F22mS2wV35v5vJWLbhpnt37SBtTNwQDHp83dWRkqnn9m, for an option to delete a chat, which removes it from the database by its id and keeps the memories derived from it.
+- Decision: The owner can delete a chat. Its row is removed from the database by its id, with its messages and everything else kept for it. The notes in memory that came from it stay.
+- Options considered: None, as the request states the choice.
+- Consequences: Notes can outlive the chat they came from. The details are in D256.
+- Revisit when: Scheduled wake-ups exist (M6), since deleting a chat then has to settle its schedules too.
+- Check: internal/store/deletions_test.go, ui/tests/delete-chat.spec.ts
+
+### D256 The small details of deleting a chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Building D255 needed details that the request leaves open. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3MMZTPtNcUuoSWkMdphVaM9.
+- Decision: "Delete this chat" is last in the chat's menu and asks first. There is no undo. A chat that is working is stopped and deleted. Its files go too, and files it left in the sandbox's shared /tmp stay until the sandbox restarts. Suggested notes still waiting for an answer stay. A kept note names its source as "a deleted chat". A suggested home page heading that the chat may have shaped gives way to the plain one until the next is written. SQLite overwrites deleted text in the database file, though its write-ahead log can hold it a little longer.
+- Options considered: Delete for good (nothing is left to find; a mistake can't be undone). Keep deleted chats for a while first (a mistake can be undone; the text stays in the database, and a bin has to be built).
+- Consequences: Backups and copies made outside JamJar still hold the chat. Claude's calls, not on the card: a folder that can't be removed at once is tried again at each start and every hour; DELETE /api/jobs/{id} answers 204, and every open page drops the chat.
+- Revisit when: A chat is deleted by mistake.
+- Check: internal/store/deletions_test.go, internal/server, internal/sandboxd/folder_test.go, ui/tests/delete-chat.spec.ts, scripts/checks/delete-chat.sh
+
+### D257 A regenerated reply is kept beside the first one
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The owner asked, in message cmsg_01F22mS2wV35v5vJWLbhpnt32oTAifrETzXWxKqxrRedYu, for buttons that copy a reply and regenerate it. The new reply needs somewhere to go. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3MEAsN8GCbpYjWSZQy2xc4g.
+- Decision: Regenerating keeps the old reply. Arrows under the reply move between them, and the chat carries on from the one that is showing.
+- Options considered: Keep both, with arrows (the first reply can come back; old ones stay stored). Replace it (the chat stays simple; the old reply can't be brought back).
+- Consequences: Claude's calls, not on the card: a replies table holds each reply's place, status and start, a message set aside names its reply, and a page is told over the live channel to read the chat again. The addresses are POST /api/jobs/{id}/regenerate and PUT /api/jobs/{id}/replies/{message}. Any code that reads messages for the model or the page must leave out those set aside.
+- Revisit when: Old replies take up noticeable space.
+- Check: internal/store/replies_test.go, internal/server/replies_test.go, ui/tests/regenerate.spec.ts
+
+### D258 Regenerating does the work again
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: A chat often runs commands and searches before it replies. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3JF2nxKgkSwsw8ZUqcuxKZu.
+- Decision: Regenerating starts again from the owner's last message, with its commands and searches. The model doesn't see the first reply or its steps.
+- Options considered: Do the work again (fixes a wrong turn or a stale search; takes as long as the first time). Only rewrite the answer (quick and cheap; repeats any mistake made along the way).
+- Consequences: Files made the first time are still in the chat's folder, so commands may find them.
+- Revisit when: Leftover files spoil second tries.
+- Check: internal/agent/replies_test.go
+
+### D259 Only the latest reply can be regenerated
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Later messages build on earlier replies. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3LZEa4J1ejBkzgo2KDpGrXf.
+- Decision: The regenerate button is under the latest reply only. Every reply has a copy button.
+- Options considered: Only the latest (nothing the owner wrote is lost; an older reply can't be redone). Any reply (any point can be redone; the messages after it leave the chat).
+- Consequences: An older reply can be redone only by asking again.
+- Revisit when: The owner wants to go back to an earlier point in a chat.
+- Check: ui/tests/regenerate.spec.ts
+
+### D260 Copying puts both formatting and Markdown on the clipboard
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Replies are written in Markdown and shown formatted. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt37TdvBZ8iGJZKMGnkxVsTuY.
+- Decision: The copy button puts the reply on the clipboard twice: as formatted text for programs that take it, such as Word and email, and as Markdown for the rest.
+- Options considered: Formatting where it fits (documents and emails look right; plain text programs show the Markdown marks). Always Markdown (the same text everywhere; documents and emails show the marks).
+- Consequences: The same copy can look different in two programs. Browsers let a page copy only over HTTPS or on localhost; elsewhere the button says so.
+- Revisit when: The marks get in the way where the owner pastes most.
+- Check: ui/src/parts/Reply.test.ts, ui/tests/regenerate.spec.ts
+
+### D261 The small details of copying and regenerating
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building D257 to D260 needed details that no card had covered. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3F3ZoXADLdnGUSGh751teqX.
+- Decision: The buttons are icons that are always in sight. Copy takes the answer only, not the steps before it. Regenerate uses the chat's current model and switches. A chat that failed or stopped without a reply gets the button too, to try again. An older reply can also be switched: later messages stay, and the model reads whichever reply is showing. Search finds only the reply that is showing. Notes that the first reply suggested still wait for the owner's yes.
+- Options considered: Keep as built (always one press away; every reply has an icon under it). Older ones on hover (calmer on a computer; hidden until the mouse is over a reply).
+- Consequences: Claude's calls, not on the card: nothing can be regenerated or switched while the chat works or waits for an allow or deny, and a second try that never got an answer isn't kept once the owner goes back.
+- Revisit when: The icons get in the way of reading.
+- Check: ui/tests/regenerate.spec.ts, internal/store/replies_test.go
+
 ## Proposed
 
 ## Asked for

@@ -13,8 +13,10 @@ import {
 import { useState } from "react";
 import {
   commandTool,
+  splitAnswer,
   type AgentPart,
   type Check,
+  type ShownReply,
   type ShownStep,
   type Turn,
 } from "../core/jobs";
@@ -22,6 +24,7 @@ import { FileName } from "./FileName";
 import { useServiceName } from "./ServiceName";
 import { countWords, foldedWords, sizeWords, verdictLine } from "../core/words";
 import { Reply } from "./Reply";
+import { ReplyActions } from "./ReplyActions";
 import { Spinner } from "./Spinner";
 
 type AgentTurn = Extract<Turn, { who: "agent" }>;
@@ -223,27 +226,24 @@ interface AgentSaidProps {
 
 function AgentSaid({ turn, folds, found }: AgentSaidProps) {
   const { parts, took } = turn;
-  const lastAtWork = parts.findLastIndex((part) => part.steps.length > 0);
-  if (!folds || took === undefined || lastAtWork < 0) {
+  const { work, answer, text } = splitAnswer(turn);
+  if (!folds || took === undefined || work.length === 0) {
     return took === undefined ? (
       <AtWork parts={parts} />
     ) : (
       <Parts parts={parts} />
     );
   }
-  const answer = parts.slice(lastAtWork + 1);
-  const folded = parts.slice(0, lastAtWork + 1);
-  const holdsFound = folded.some((part) => part.key === found);
-  const lastWords = parts[lastAtWork]?.text;
+  const holdsFound = work.some((part) => part.key === found);
   return (
     <>
       <Folded
         key={holdsFound ? found : "folded"}
         took={took}
-        parts={folded}
+        parts={work}
         unfolded={holdsFound}
       />
-      {answer.length === 0 && lastWords ? <Reply text={lastWords} /> : null}
+      {answer.length === 0 && text ? <Reply text={text} /> : null}
       <Parts parts={answer} />
     </>
   );
@@ -253,11 +253,23 @@ interface ConversationProps {
   turns: Turn[];
   folds: boolean;
   found?: number;
+  busy: boolean;
+  onCopyFail: () => void;
+  onRegenerate: () => void;
+  onShowReply: (reply: ShownReply, place: number) => void;
 }
 
-export function Conversation({ turns, folds, found }: ConversationProps) {
+export function Conversation({
+  turns,
+  folds,
+  found,
+  busy,
+  onCopyFail,
+  onRegenerate,
+  onShowReply,
+}: ConversationProps) {
   const name = useServiceName();
-  return turns.map((turn) =>
+  return turns.map((turn, place) =>
     turn.who === "owner" ? (
       <article
         key={turn.key}
@@ -288,13 +300,13 @@ export function Conversation({ turns, folds, found }: ConversationProps) {
       </article>
     ) : (
       <article
-        key={turn.key}
+        key={`reply-to-${turns[place - 1]?.key}`}
         className="flex w-full flex-col gap-2 text-body text-ink"
       >
         <h2 className="sr-only">
           {turn.writing === undefined ? `${name} said` : `${name} is writing`}
         </h2>
-        <AgentSaid turn={turn} folds={folds} found={found} />
+        <AgentSaid key={turn.key} turn={turn} folds={folds} found={found} />
         {turn.writing === undefined ? null : (
           <div>
             <Reply text={turn.writing} writing />
@@ -303,6 +315,16 @@ export function Conversation({ turns, folds, found }: ConversationProps) {
               className="mt-1 inline-block h-5 w-2 rounded-sm bg-ink-muted align-middle"
             />
           </div>
+        )}
+        {busy && place === turns.length - 1 ? null : (
+          <ReplyActions
+            text={splitAnswer(turn).text}
+            reply={turn.reply}
+            held={busy}
+            onCopyFail={onCopyFail}
+            onRegenerate={place === turns.length - 1 ? onRegenerate : undefined}
+            onShow={onShowReply}
+          />
         )}
       </article>
     ),

@@ -1,4 +1,4 @@
-import { CheckIcon, DotsThreeIcon } from "@phosphor-icons/react";
+import { CheckIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { fileLimits } from "../core/added-files";
 import {
@@ -9,6 +9,7 @@ import {
   type Job,
   type Jobs,
   type JobsState,
+  type JobOutcome,
   type OpenJob,
 } from "../core/jobs";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../core/words";
 import { Banner } from "../parts/Banner";
 import { useServiceName } from "../parts/ServiceName";
+import { Dialog } from "../parts/Dialog";
 import { Conversation } from "../parts/Conversation";
 import { NoteRequestBlock } from "../parts/NoteRequestBlock";
 import { Lid } from "../parts/Lid";
@@ -45,6 +47,7 @@ interface JobScreenProps {
   jobs: Jobs;
   found?: number;
   titleRef: Ref<HTMLHeadingElement>;
+  onDeleted: () => void;
 }
 
 const nearTheEnd = 48;
@@ -100,6 +103,7 @@ export function JobScreen({
   jobs,
   found,
   titleRef,
+  onDeleted,
 }: JobScreenProps) {
   const name = useServiceName();
   const now = useNow();
@@ -108,9 +112,16 @@ export function JobScreen({
     headline: string;
     words: string;
   }>();
+  const [deleting, setDeleting] = useState<"asking" | "busy">();
   const [answerProblem, setAnswerProblem] = useState<string>();
   const live = state.live[job.id];
-  const turns = conversation(open.messages, open.checks, job, live);
+  const turns = conversation(
+    open.messages,
+    open.checks,
+    job,
+    live,
+    open.replies,
+  );
   const asking = waitingCheck(open.checks, job);
   const { region, request, onScroll } = useStayingAtTheEnd(found);
   const latestReply = open.messages.findLast(
@@ -161,6 +172,44 @@ export function JobScreen({
           : "JamJar could not mark this chat as done.",
       words: problemWords(outcome.problem),
     });
+  };
+
+  const remove = async () => {
+    setDeleting("busy");
+    const outcome = await jobs.remove(job.id);
+    if (outcome.ok) {
+      onDeleted();
+      return;
+    }
+    setDeleting(undefined);
+    setEndProblem({
+      headline: "JamJar could not delete this chat.",
+      words: problemWords(outcome.problem),
+    });
+  };
+
+  const changeReplies = async (
+    headline: string,
+    calling: Promise<JobOutcome>,
+  ) => {
+    const outcome = await calling;
+    setEndProblem(
+      outcome.ok
+        ? undefined
+        : { headline, words: problemWords(outcome.problem) },
+    );
+    return outcome.ok;
+  };
+
+  const regenerate = async () => {
+    if (
+      await changeReplies(
+        "JamJar could not regenerate this reply.",
+        jobs.regenerate(job.id),
+      )
+    ) {
+      region.current?.focus();
+    }
   };
 
   const answer = async (check: Check, chosen: "allowed" | "denied") => {
@@ -227,7 +276,7 @@ export function JobScreen({
               onChange={change}
             />
           </div>
-          <div className={`flex-none ${canEnd ? "" : "wide:hidden"}`}>
+          <div className="flex-none">
             <Panel
               name="More for this chat"
               width="menu"
@@ -251,20 +300,28 @@ export function JobScreen({
                     ) : null}
                     <MemorySwitch on={job.memory} onChange={switchPermission} />
                   </div>
+                  <hr className="my-1 border-t-2 border-hairline wide:hidden" />
                   {canEnd ? (
-                    <>
-                      <hr className="my-1 border-t-2 border-hairline wide:hidden" />
-                      <PanelRow
-                        icon={CheckIcon}
-                        onPress={() => {
-                          close();
-                          void end("markDone");
-                        }}
-                      >
-                        Mark as done
-                      </PanelRow>
-                    </>
+                    <PanelRow
+                      icon={CheckIcon}
+                      onPress={() => {
+                        close();
+                        void end("markDone");
+                      }}
+                    >
+                      Mark as done
+                    </PanelRow>
                   ) : null}
+                  <PanelRow
+                    icon={TrashIcon}
+                    danger
+                    onPress={() => {
+                      close();
+                      setDeleting("asking");
+                    }}
+                  >
+                    Delete this chat
+                  </PanelRow>
                 </>
               )}
             </Panel>
@@ -305,6 +362,25 @@ export function JobScreen({
             turns={turns}
             found={found}
             folds={state.settings?.fold_steps ?? true}
+            busy={
+              job.status === "running" ||
+              job.status === "queued" ||
+              asking !== undefined
+            }
+            onCopyFail={() =>
+              setEndProblem({
+                headline: "JamJar could not copy this reply.",
+                words:
+                  "Browsers let a page copy only over HTTPS or on localhost. Select the text and copy it yourself.",
+              })
+            }
+            onRegenerate={() => void regenerate()}
+            onShowReply={(reply, place) =>
+              void changeReplies(
+                "JamJar could not show that reply.",
+                jobs.showReply(job.id, reply.message_id, place),
+              )
+            }
           />
           {state.memory.waiting
             .filter(({ job_id }) => job_id === job.id)
@@ -346,6 +422,19 @@ export function JobScreen({
           ) : null}
         </div>
       </section>
+      {deleting ? (
+        <Dialog
+          title="Delete this chat?"
+          keep="Keep it"
+          remove="Delete this chat"
+          busy={deleting === "busy"}
+          onKeep={() => setDeleting(undefined)}
+          onRemove={() => void remove()}
+        >
+          Its messages and files can’t be brought back. Notes it added to memory
+          stay.
+        </Dialog>
+      ) : null}
       <output className="sr-only">
         {asking || paused ? (
           `This chat is waiting for you. ${asked}`

@@ -5,6 +5,7 @@ import {
   createJobs,
   emptyJobs,
   needingOwner,
+  splitAnswer,
   waitingCheck,
   type Check,
   type Job,
@@ -170,6 +171,7 @@ test("opening a job reads it with its messages", async () => {
 
   expect(store.get().open).toEqual({
     id: "1",
+    replies: [],
     reading: "ready",
     messages: [message(1)],
     checks: [],
@@ -186,6 +188,7 @@ test("opening a job that does not exist says so", async () => {
 
   expect(store.get().open).toEqual({
     id: "7",
+    replies: [],
     reading: "missing",
     messages: [],
     checks: [],
@@ -215,6 +218,48 @@ test("what the live channel said while a job was being read is kept", async () =
 
   expect(store.get().open?.messages.map((each) => each.id)).toEqual([1, 2]);
   expect(store.get().jobs[0]?.status).toBe("done");
+});
+
+test("a chat whose replies changed is read again, without the reply set aside", async () => {
+  const answers = [
+    [message(1), message(2, { role: "agent" })],
+    [message(1)],
+    [message(1)],
+  ];
+  const { jobs, store, calls } = jobsAnswering(() => ({
+    job: job("1"),
+    messages: answers.shift(),
+    replies: [
+      { message_id: 1, place: 2, count: 2, started_at: "2027-01-01T13:00:00Z" },
+    ],
+  }));
+  await jobs.open("1");
+
+  jobs.hear({ type: "replies", job_id: "2" });
+  jobs.hear({ type: "replies", job_id: "1" });
+  jobs.hear({ type: "replies", job_id: "1" });
+  jobs.hear({
+    type: "message",
+    job_id: "1",
+    message: message(3, { role: "agent" }),
+  });
+  await expect.poll(() => store.get().open?.messages.length).toBe(2);
+
+  expect(calls).toHaveLength(3);
+  expect(store.get().open?.messages.map(({ id }) => id)).toEqual([1, 3]);
+  expect(store.get().open?.replies[0]?.place).toBe(2);
+});
+
+test("regenerating and going back to a reply call the job's own addresses", async () => {
+  const { jobs, calls } = jobsAnswering(() => ({ job: job("1") }));
+
+  await jobs.regenerate("1");
+  await jobs.showReply("1", 7, 2);
+
+  expect(calls).toEqual([
+    ["POST", "/api/jobs/1/regenerate"],
+    ["PUT", "/api/jobs/1/replies/7", { place: 2 }],
+  ]);
 });
 
 test("live jobs are added newest first and replaced in place", () => {
@@ -695,6 +740,58 @@ test("a turn says how long it took once it is over and its steps are settled", (
   expect(tookOf(messages.slice(0, 2), "stopped")).toEqual(["owner", 60_000]);
 });
 
+test("a regenerated reply is timed from when it was asked for again", () => {
+  const messages = [
+    message(1, { created_at: minuteOf(0) }),
+    message(4, { role: "agent", created_at: minuteOf(9) }),
+  ];
+  const reply = {
+    message_id: 1,
+    place: 2,
+    count: 2,
+    started_at: minuteOf(8),
+  };
+
+  const [, turn] = conversation(
+    messages,
+    [],
+    job("1", { status: "done" }),
+    undefined,
+    [reply],
+  );
+
+  expect(turn).toMatchObject({ reply, took: 60_000 });
+});
+
+test("a reply that never came has a turn of its own once the chat stopped", () => {
+  const reply = { message_id: 1, place: 2, count: 2, started_at: minuteOf(1) };
+  const shown = (read: Message[], status: Job["status"]) =>
+    conversation(read, [], job("1", { status }), undefined, [reply]);
+  const empty = { key: "after-1", who: "agent", parts: [], reply };
+
+  expect(shown([message(1)], "failed")[1]).toEqual(empty);
+  expect(shown([message(1)], "queued")).toHaveLength(1);
+  expect(shown([message(1), message(2)], "running")[1]).toEqual(empty);
+  expect(
+    conversation([message(1)], [], job("1", { status: "failed" }), undefined),
+  ).toHaveLength(2);
+});
+
+const said = (id: number, text: string, steps = [] as Message["steps"]) =>
+  message(id, { role: "agent", text, steps });
+const answerOf = (read: Message[]) => {
+  const [turn] = conversation(read, [], job("1"), undefined);
+  return turn?.who === "agent" ? splitAnswer(turn).text : undefined;
+};
+
+test("a turn's answer is what follows its last step, or else its last words", () => {
+  expect(answerOf([said(1, "Looking.", [step("a")]), said(2, "Plum.")])).toBe(
+    "Plum.",
+  );
+  expect(answerOf([said(1, "Looking.", [step("a")])])).toBe("Looking.");
+  expect(answerOf([said(1, "One."), said(2, "Two.")])).toBe("One.\n\nTwo.");
+});
+
 test("news heard before an answer arrives is newer than the answer", async () => {
   const { jobs, store } = jobsAnswering(() => {
     jobs.hear({ type: "job", job: job("1", { status: "done" }) });
@@ -865,4 +962,63 @@ test("a search asks for the words as they were typed", async () => {
 
   expect(await jobs.search("a & b")).toEqual(found);
   expect(calls).toEqual([["GET", "/api/search?q=a%20%26%20b"]]);
+});
+
+test("a deleted chat leaves the list and does not come back", async () => {
+  const { jobs, store, calls } = jobsAnswering((method) =>
+    method === "DELETE" ? undefined : { jobs: [job("2"), job("1")] },
+  );
+  await jobs.load();
+
+  expect(await jobs.remove("2")).toEqual({ ok: true });
+  jobs.hear({ type: "deleted", job_id: "2" });
+  jobs.hear({ type: "job", job: job("2") });
+  await jobs.load();
+
+  expect(calls.filter(([method]) => method === "DELETE")).toEqual([
+    ["DELETE", "/api/jobs/2"],
+  ]);
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["1"]);
+});
+
+test("a chat that another device already deleted counts as deleted", async () => {
+  const { jobs } = jobsAnswering(() => {
+    throw new ApiError(404, "job_not_found");
+  });
+  expect(await jobs.remove("1")).toEqual({ ok: true });
+});
+
+test("a chat that could not be deleted stays", async () => {
+  const { jobs, store } = jobsAnswering(
+    () => {
+      throw new ApiError(500, "internal_error");
+    },
+    { ...emptyJobs, jobs: [job("1")] },
+  );
+  expect(await jobs.remove("1")).toEqual({ ok: false, problem: "failed" });
+  expect(store.get().jobs).toHaveLength(1);
+});
+
+test("an open chat that another device deletes is shown as gone", async () => {
+  const { jobs, store } = jobsAnswering(openJobOne);
+  await jobs.open("1");
+
+  jobs.hear({ type: "deleted", job_id: "1" });
+
+  expect(store.get().jobs).toEqual([]);
+  expect(store.get().open?.reading).toBe("missing");
+});
+
+test("a chat deleted while the page was offline is gone after the next read", async () => {
+  let listed = [job("3"), job("2")];
+  const { jobs, store } = jobsAnswering(() => ({ jobs: listed, more: true }), {
+    ...emptyJobs,
+    jobs: [job("1")],
+  });
+  await jobs.load();
+  listed = [job("3"), job("15")];
+
+  await jobs.load();
+
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["3", "15", "1"]);
 });
