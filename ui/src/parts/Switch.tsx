@@ -1,4 +1,7 @@
+import type { Icon } from "@phosphor-icons/react";
+
 interface SwitchProps {
+  icon?: Icon;
   label: string;
   hint?: string;
   on: boolean;
@@ -7,6 +10,7 @@ interface SwitchProps {
 }
 
 export function Switch({
+  icon: Drawing,
   label,
   hint,
   on,
@@ -14,8 +18,17 @@ export function Switch({
   onChange,
 }: SwitchProps) {
   return (
-    <label className="relative flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-ui text-ink has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50">
-      <span className="flex min-w-0 flex-col">
+    <label className="relative flex min-h-control cursor-pointer items-center gap-3 py-2 text-ui text-ink has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50">
+      {Drawing ? (
+        <Drawing
+          weight="bold"
+          className={`size-5 flex-none ${on ? "" : "text-ink-muted"}`}
+          aria-hidden="true"
+        />
+      ) : null}
+      <span
+        className={`flex min-w-0 flex-1 flex-col ${Drawing && !on ? "text-ink-muted" : ""}`}
+      >
         <span className="font-semibold">{label}</span>
         {hint ? (
           <span className="text-small text-ink-muted">{hint}</span>

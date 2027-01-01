@@ -23,11 +23,16 @@ const (
 
 	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
-	pausedNote = "Paused after %d model calls. Reply to continue."
-	cutOffNote = "The model's reply was cut off at 8,192 tokens."
-	fileNote   = "%s could not be added to this chat: %s"
-	faultNote  = "JamJar hit an unexpected fault while running this chat."
-	askingNote = "Waiting for you to allow or deny a web call."
+	pausedNote        = "Paused after %d model calls. Reply to continue."
+	cutOffNote        = "The model's reply was cut off at 8,192 tokens."
+	fileNote          = "%s could not be added to this chat: %s"
+	faultNote         = "JamJar hit an unexpected fault while running this chat."
+	askingWebNote     = "Waiting for you to allow or deny a web call."
+	askingCommandNote = "Waiting for you to allow or deny a command."
+
+	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
+	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
+	switchedOffInstruction = " Only the owner can switch it back on. If the work needs it, say so and do what you can without it."
 )
 
 var retryWaits = []time.Duration{2 * time.Second, 8 * time.Second, 30 * time.Second}
@@ -57,6 +62,7 @@ type Outside interface {
 	Tools(ctx context.Context, checked bool) ([]outside.Tool, error)
 	Check(ctx context.Context, question outside.Question) outside.Verdict
 	Call(ctx context.Context, tool string, arguments json.RawMessage) (output string, failed bool)
+	ChecksCommands(ctx context.Context) (bool, error)
 }
 
 type Files interface {
@@ -337,13 +343,15 @@ func (r *Runner) findJob(ctx context.Context, jobID int64) (store.Job, error) {
 }
 
 func (r *Runner) step(ctx context.Context, jobID int64, progress *live.Run) (stop, error) {
-	note, err := r.deliverFiles(ctx, jobID)
-	if err != nil {
-		return stop{}, err
-	}
 	job, err := r.findJob(ctx, jobID)
 	if err != nil {
 		return stop{}, err
+	}
+	var note string
+	if job.Commands {
+		if note, err = r.deliverFiles(ctx, jobID); err != nil {
+			return stop{}, err
+		}
 	}
 	rows, err := r.store.JobMessages(ctx, job.ID)
 	if err != nil {
@@ -391,17 +399,24 @@ func lastMessageID(rows []store.Message) int64 {
 }
 
 func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
+	instructions, err := r.instructions(ctx, job)
+	if err != nil {
+		return "", nil, err
+	}
 	request := llm.Request{
 		Model:           job.Model,
 		Session:         job.PublicID,
-		System:          standingInstructions,
+		System:          instructions,
 		Messages:        conversation,
 		MaxOutputTokens: maxOutputTokens,
 	}
 	for _, tool := range r.tools {
+		if !job.Commands && tool.Name == outside.CommandTool {
+			continue
+		}
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}
-	webTools, err := r.webTools(ctx, job.SafetyCheck)
+	webTools, err := r.webTools(ctx, job)
 	if err != nil {
 		return "", nil, err
 	}
@@ -422,6 +437,28 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 			return "", nil, err
 		}
 	}
+}
+
+func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error) {
+	webOn := job.Web
+	if webOn && r.gate != nil {
+		open, err := r.gate.Open(ctx, false)
+		if err != nil {
+			return "", err
+		}
+		webOn = open
+	}
+	instructions := standingInstructions
+	if !webOn {
+		instructions += webOffInstruction
+	}
+	if !job.Commands {
+		instructions += commandsOffInstruction
+	}
+	if !webOn || !job.Commands {
+		instructions += switchedOffInstruction
+	}
+	return instructions, nil
 }
 
 func (r *Runner) askOnce(ctx context.Context, request llm.Request, progress *live.Run) (string, *llm.End, error) {

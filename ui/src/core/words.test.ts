@@ -67,6 +67,7 @@ test.each([
 test.each([
   ["web_search", "Allow this web search?"],
   ["read_page", "Allow this web page?"],
+  ["run_command", "Allow this command?"],
   ["other", "Allow this call?"],
 ])("with the safety check off, a %s call asks %s", (tool, question) => {
   expect(requestWords({ ...check, tool, verdict: "unchecked" })).toEqual({

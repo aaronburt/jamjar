@@ -87,3 +87,28 @@ func TestAChatsModelAndSafetyCheckCanBeSetAtTheStartAndChangedLater(t *testing.T
 	}
 	assert.Equal(t, http.StatusNotFound, h.do(http.MethodPut, "/api/jobs/nothing", `{"safety_check":true}`, cookie).Code)
 }
+
+func TestAChatStartsWithEverythingOnAndEachSwitchChangesAlone(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := decode[jobResponse](t, h.do(http.MethodPost, "/api/jobs", withMessage("one"), cookie)).Job
+	assert.True(t, job.Web && job.Commands && job.SafetyCheck)
+
+	limited := decode[jobResponse](t, h.do(http.MethodPost, "/api/jobs", `{"message":"two","web":false,"commands":false}`, cookie)).Job
+	assert.False(t, limited.Web || limited.Commands)
+	assert.True(t, limited.SafetyCheck)
+
+	job.Commands = false
+	assert.Equal(t, job, decode[jobResponse](t, h.do(http.MethodPut, "/api/jobs/"+job.ID, `{"commands":false}`, cookie)).Job)
+	job.Web = false
+	assert.Equal(t, job, decode[jobResponse](t, h.do(http.MethodPut, "/api/jobs/"+job.ID, `{"web":false}`, cookie)).Job)
+}
+
+func TestAChatWithoutCommandsTakesNoFiles(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	job := decode[jobResponse](t, h.do(http.MethodPost, "/api/jobs", `{"message":"one","commands":false}`, cookie)).Job
+
+	requireError(t, h.do(http.MethodPost, "/api/jobs", `{"message":"two","files":["a"],"commands":false}`, cookie), http.StatusConflict, "commands_off")
+	requireError(t, h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", `{"message":"two","files":["a"]}`, cookie), http.StatusConflict, "commands_off")
+}

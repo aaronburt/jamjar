@@ -18,6 +18,7 @@ interface MessageBoxProps {
   tall?: boolean;
   stopping?: boolean;
   uploads: Uploads;
+  takesFiles: boolean;
   onStop?: () => void;
   onSend: (message: string, files: string[]) => Promise<string | undefined>;
 }
@@ -29,6 +30,7 @@ export function MessageBox({
   tall = false,
   stopping = false,
   uploads,
+  takesFiles,
   onStop,
   onSend,
 }: MessageBoxProps) {
@@ -49,7 +51,11 @@ export function MessageBox({
       return;
     }
     if (empty) {
-      setError("Type a message or add a file first.");
+      setError(
+        takesFiles
+          ? "Type a message or add a file first."
+          : "Type a message first.",
+      );
       box.current?.focus();
       return;
     }
@@ -67,7 +73,7 @@ export function MessageBox({
     box.current?.focus();
   };
 
-  const clip = (
+  const clip = takesFiles ? (
     <IconButton
       type="button"
       quiet
@@ -79,7 +85,7 @@ export function MessageBox({
         }
       }}
     />
-  );
+  ) : null;
 
   return (
     <form
