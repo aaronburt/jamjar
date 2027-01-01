@@ -191,6 +191,490 @@ Ask level: Strict
 - Revisit when: The owner wants to publish JamJar or merge it with Jammy.
 - Check: none
 
+### D18 Every change reaches main through a pull request
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: The repository's first commit went straight to main because an empty repository has no branch to open a pull request against. Jammy's history shows pull requests the owner merges.
+- Decision: Nothing reaches main without the owner merging a pull request, including updates to this record.
+- Options considered: Code by pull request, records direct (no merge per answered card; record changes unreviewed; easy to undo). Everything by pull request (one rule for every change; recorded answers wait in open pull requests; easy to undo).
+- Consequences: The owner reviews every change. Recorded answers sit in an open pull request until merged.
+- Revisit when: Merging record updates becomes a chore.
+- Check: none
+
+### D20 Test Go code with the built-in runner plus testify
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The first Go code is written test-first, and the repository had no test setup. The owner first picked the built-in runner alone (D19), asked about testify, and switched after a fuller comparison.
+- Decision: Go code is tested with Go's built-in test runner and testify's check helpers (assert and require). Its mock and suite helpers are not used without asking.
+- Options considered: Built-in runner only (no dependency; each check written by hand; easy to undo). Built-in plus testify (one-line checks, uniform failures; one more library in tests; easy to undo).
+- Consequences: Tests read faster with uniform failure output. One MIT-licensed library and its few dependencies join the test build only.
+- Revisit when: testify stops being maintained, or its upkeep outweighs the shorter tests.
+- Check: none
+
+### D21 One Go module at the repository root
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The repository holds a Go core, a Go sandbox helper and a React page, and every file written fits its layout. Jammy keeps everything in one Go module.
+- Decision: One Go module at the root, laid out as go.mod, cmd/jamjar-core/, cmd/jamjar-sandboxd/, internal/, ui/, docker/ and docker-compose.yml.
+- Options considered: One Go module (one set of commands, shared link code; core and helper share a dependency list; moving most files to undo). A module per program (helper's dependencies separate and tiny; third module for link code, more build setup; moving most files to undo).
+- Consequences: A change to the core-to-sandbox link is checked against both programs at once. The helper's dependencies are not listed separately from the core's.
+- Revisit when: The helper's dependencies need auditing apart from the core's.
+- Check: none
+
+### D22 The sandbox helper listens and the core connects to it
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: On the private network (D15) one side must listen, and untrusted job programs inside the sandbox can reach whatever is listening. In Jammy the core is always the caller.
+- Decision: The sandbox helper listens on the private network and the core opens every connection. The core listens for nothing on that network.
+- Options considered: Helper listens (core exposes nothing; job programs can reach the helper's port; moderate to undo). Core listens (helper needs no port; hostile code can reach a core port; moderate to undo).
+- Consequences: A probe from the sandbox finds no core port. The helper must prove each command really comes from the core; how is still to be decided.
+- Revisit when: The helper cannot be made to verify the core reliably.
+- Check: none
+
+### D23 The helper accepts commands that carry a shared secret key
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The helper listens on a network port (D22) that job programs in the sandbox can also reach, so without a check one job could order commands as another job's user (against D2).
+- Decision: Every command from the core carries a random secret key that the core and the helper both hold, and the helper refuses anything without it.
+- Options considered: Shared secret key (simple, independent of addresses; key made at setup and kept from jobs; moderate to undo). Certificates on both sides (strongest proof, encrypted; most setup and code; moderate to undo). Core's address only (no secret; rests on Docker address settings; moderate to undo).
+- Consequences: The check does not depend on network settings staying right. The key must be generated at install and kept where no job user can read it.
+- Revisit when: The link ever crosses machines, or the key proves hard to keep from jobs.
+- Check: none
+
+### D24 Secrets live in the settings file only
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Model providers (D8) and MCP servers (D9) need API keys. Jammy stores them encrypted in its database under a master key from the settings file.
+- Decision: Provider keys and other secrets are kept only in the .env settings file beside docker-compose.yml. Nothing secret is stored in the database.
+- Options considered: Encrypted in the database (manage keys in the page, backups reveal nothing; master key to guard; migration to undo). Settings file only (no encryption code; edit and restart to change, plain text; migration to undo). Docker secret files (out of container details; more setup files; migration to undo).
+- Consequences: No encryption code and a database that can be copied freely. Changing a key means editing the file and restarting, keys sit in plain text there and show in Docker's container details, and providers cannot be added from the page.
+- Revisit when: The owner wants to add or rotate keys from the web page.
+- Check: none
+
+### D25 The MCP call classifier is part of the first version
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D9 gates every MCP call with a classifier that checks it against the conversation, plus an off switch per server. The first version needed either that or a stand-in.
+- Decision: The classifier is built in the first version. There is no stand-in approval scheme.
+- Options considered: A setting per server (off, ask or allow; no check on allowed servers; easy to extend). Ask for every call (simplest; unattended jobs barely usable; easy to extend). Build the classifier first (real design from day one; longer first version and a cost per call; nothing to replace later).
+- Consequences: No stand-in to replace later. Every outside action adds a model call and its cost, and the first version takes longer. Which model judges, what it sees and what happens on a refusal are still to be decided.
+- Revisit when: The per-call cost or delay of the classifier becomes a problem.
+- Check: none
+
+### D26 A job is a conversation with a status
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The owner sets JamJar a job and its agent carries it out. Whether a job is an ongoing conversation or a one-off task shapes the main tables and every screen. Jammy has both chat sessions and separate goals.
+- Decision: A job is a conversation that carries a status. The owner can steer or add to it at any time.
+- Options considered: A conversation with a status (one shape for quick and long work; no firm end; core tables hard to undo). A task with one result (clear start, end and result; mid-task correction needs another mechanism; core tables hard to undo).
+- Consequences: One record shape covers questions and long tasks. Done is a status that the owner or the agent sets, not a fixed result.
+- Revisit when: Jobs turn out to be mostly unattended and repeatable.
+- Check: none
+
+### D27 A separate, owner-named model acts as the classifier
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: The classifier (D25) adds one model call to every outside action, so the judging model sets the running cost and the quality of the judgement.
+- Decision: The classifier uses a separate model that the owner names in the settings file, not the job's own model.
+- Options considered: A separate named model (small and fast, different blind spots; two models to configure; settings change to undo). The job's own model (nothing to set up; costliest and slowest, shares the job model's mistake; settings change to undo). A model on the server (no fee, nothing leaves; model runner and much memory; settings change to undo).
+- Consequences: Cost and delay per outside action stay low and the judge does not share the job model's mistakes. A weak judge lets bad calls through or blocks good ones. No prices were checked.
+- Revisit when: The chosen judge proves too weak, too slow or too costly.
+- Check: none
+
+### D28 Listen on loopback only; the owner's proxy adds HTTPS
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Passkeys (D10) need HTTPS on a domain name or localhost. Jammy listens only on the server's loopback address and leaves HTTPS to a reverse proxy or VPN.
+- Decision: JamJar publishes its web port on the server's loopback address only. HTTPS and remote access come from the owner's own reverse proxy or VPN.
+- Options considered: Loopback with the owner's proxy (nothing exposed by default, no certificate code; setup needs a proxy or VPN; easy to undo). Built-in HTTPS (one install gives an HTTPS address; needs a domain, open web ports and a library, clashes with an existing proxy; easy to undo).
+- Consequences: No certificate handling or extra open ports in the trusted program. Remote use and passkeys are not available until a proxy or VPN is in place.
+- Revisit when: The owner wants one install with no proxy at all.
+- Check: none
+
+### D29 Keep a session record per signed-in device in the database
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: After sign-in (D6, D10) the browser must prove itself on every request. Jammy keeps a record per signed-in device that the owner can end from the page.
+- Decision: The browser holds a random session number in a cookie and the server looks it up in a sessions table on each request.
+- Options considered: Session records in the database (each device listed and ended at once; one lookup per request; one forced sign-out to undo). Signed tokens with no records (no lookup; a stolen token works until it expires; one forced sign-out to undo).
+- Consequences: A stolen session dies the moment the owner ends it. One more table is read on every request.
+- Revisit when: The per-request lookup becomes a measurable cost.
+- Check: none
+
+### D30 The classifier reads the owner's words, the call and the stated reason
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25) judges MCP calls only, not sandbox commands. The owner said it needs what they asked for, the call and its target, and the job model's reason. Tool results such as web pages are where hostile text arrives.
+- Decision: For each MCP call the classifier reads the owner's messages in the job, the proposed call with its target, and the job model's stated reason. It does not read tool results.
+- Options considered: Owner's words, call and reason (hostile text never reaches the judge, cheapest; fair follow-ups to a page may be refused; easy to undo). The whole conversation (fewer false alarms; hostile text can sway the judge, cost grows with the job; easy to undo).
+- Consequences: Attacker-written text cannot reach the judge and each check is small. The judge treats the stated reason as a claim to check against the owner's request, and may refuse a fair call that follows from something the agent read.
+- Revisit when: False refusals on multi-step jobs become frequent.
+- Check: none
+
+### D31 A refused call gets one guided retry, then the job stalls for the owner
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25, D30) is sometimes wrong, so what follows a refusal decides whether a job waits, works around it or fails. The owner proposed a hybrid of refusing and asking.
+- Decision: On a first refusal the classifier gives the agent a brief, structured instruction on how to make the call acceptably, and the agent may retry once. A second refusal stalls the job until the owner allows or denies it. The classifier is instructed not to trust what the agent says and to validate only against what the owner asked for.
+- Options considered: Refuse once then ask (mistakes fix themselves; the instruction hints at what to disguise; easy to undo). Pause and ask every time (agent learns nothing; owner interrupted often; easy to undo). Refuse and tell the agent (fully unattended; a wrong refusal spoils a job; easy to undo).
+- Consequences: Clumsy calls are corrected without waking the owner, and anything refused twice reaches them. Refusals stay short so they do not teach evasion. The retry is judged as strictly as the first attempt, with the earlier refusal in view.
+- Revisit when: Jobs stall too often, or retries are seen slipping disguised calls through.
+- Check: none
+
+### D32 One strictness level for the classifier, covering every MCP server
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wanted a toggle for how aggressive the classifier (D25) is. Where the setting lives decides how finely it can be tuned and how much there is to configure.
+- Decision: The classifier has a single strictness setting, lenient, balanced or strict, that applies to every MCP server.
+- Options considered: One level for everything (one thing to set; harmless and sensitive tools share it; easy to undo). A level per MCP server (sensitive servers exact, harmless ones free; more settings, quiet weak spots; easy to undo). Always strict with no setting (nothing to get wrong; no way to ease off; easy to undo).
+- Consequences: One setting that is easy to reason about. A level strict enough for a sensitive server is stricter than a harmless one needs. The starting level is still to be decided.
+- Revisit when: A sensitive MCP server such as mail is connected.
+- Check: none
+
+### D33 Store the owner's password with Argon2id
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Built-in sign-in (D6, D10) must keep a form of the password that is slow to guess. OWASP's password storage guidance, read 2026-12-31, lists Argon2id first; Jammy uses it.
+- Decision: The password is stored with Argon2id at OWASP's published minimum settings: 19 MiB of memory, 2 iterations, 1 thread.
+- Options considered: Argon2id (OWASP's first choice, resists graphics-card guessing; settings need care; re-scramble at next sign-in to undo). bcrypt (simplest, long scrutiny; listed for legacy systems, ignores input past 72 bytes; re-scramble at next sign-in to undo).
+- Consequences: Follows current guidance using Go's extended crypto library. Each sign-in briefly uses about 19 MB of memory.
+- Revisit when: OWASP's guidance or its minimum settings change.
+- Check: none
+
+### D34 Change the database with our own numbered SQL files
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The SQLite file (D5) must be upgraded safely when a release adds a table or column. Jammy ships numbered SQL files inside the server and applies new ones at start.
+- Decision: Database changes are numbered SQL files built into the server, applied in order at start by a small runner of our own that records each one.
+- Options considered: Own numbered SQL files (no dependency, automatic at start; no command to step backwards; moderate to undo). A migration library (ready upgrade, undo and status commands; one more dependency in the core; moderate to undo).
+- Consequences: The trusted program stays small and upgrades need no manual step. Undoing a change means writing a new file.
+- Revisit when: A live database needs stepping backwards.
+- Check: none
+
+### D35 Route web requests with Go's built-in router
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The Go server (D4) must match each web address to its code, and every handler is written against that choice. Jammy uses the router built into Go.
+- Decision: The server uses the router in Go's standard library, with no routing library or framework.
+- Options considered: Go's built-in router (no dependency; shared steps wrapped by hand; moderate to undo). A small router library (tidy groups and shared steps; third-party code on every request; cheap to leave).
+- Consequences: Nothing third-party sits in front of every request. Grouping routes under one sign-in check takes a little code of our own.
+- Revisit when: Route grouping by hand becomes unwieldy.
+- Check: none
+
+### D36 JamJar is for everyday, non-private work; the classifier is a reasonable check, not a vault
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: An agent can place what it holds into the arguments of an allowed MCP call, so no classifier fully prevents leaks. The owner set the intended use when this was raised.
+- Decision: JamJar is built for things the owner could discuss in ordinary day-to-day conversation, run by an agent they trust and judge competent. Highly private material is not a supported use, and leak prevention is proportionate, not absolute.
+- Options considered: Everyday use with a proportionate check (simple, cheap judge; a determined leak can succeed; easy to tighten later). Treating all job data as secret (stronger guarantees; far more machinery and refusals; not wanted).
+- Consequences: The classifier checks that a call fits the request and looks plainly wrong calls over, without heavy leak-proofing. Private material in a job is at the owner's own risk.
+- Revisit when: The owner wants to run private or sensitive material through JamJar.
+- Check: none
+
+### D37 Call MCP servers with the official MCP Go library
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: MCP carries all outside access (D9), called only by the agent loop (D13) behind the classifier (D25). Jammy uses the community library mcp-go.
+- Decision: The core calls MCP servers through the official library, github.com/modelcontextprotocol/go-sdk, with our gate in front of every call.
+- Options considered: Official MCP Go library (maintained by the protocol's project with Google; no experience from Jammy; one module to undo). mcp-go (proven in Jammy; volunteer-maintained; one module to undo). Bifrost's MCP support (no new dependency; control over each call unverified; one module to undo).
+- Consequences: Most likely to track protocol changes first. Licence is Apache 2.0 and MIT per its page (copy dated 2026-10-29); which connection types its client supports was not confirmed.
+- Revisit when: It lacks a connection type JamJar needs.
+- Check: none
+
+### D38 Use coder/websocket for the WebSocket
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Live updates use a WebSocket (D7) and Go's standard library has none. Jammy uses coder/websocket.
+- Decision: The server uses github.com/coder/websocket.
+- Options considered: coder/websocket (no dependencies of its own, proven in Jammy; smaller user base, new maintainers in 2024; easy to undo). gorilla/websocket (most widely used; older interface, upkeep unverified; easy to undo).
+- Consequences: Nothing is added beyond the library itself, and Jammy's origin-checking approach carries over. Licence is ISC per its page (copy dated 2026-10-30).
+- Revisit when: The library stops being maintained.
+- Check: none
+
+### D39 Use the go-webauthn library for passkeys
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Passkeys (D10) follow the WebAuthn standard, whose server-side checks are intricate and security-critical. Jammy uses go-webauthn.
+- Decision: The server uses github.com/go-webauthn/webauthn for passkey registration and sign-in checks.
+- Options considered: go-webauthn (tested checks, proven in Jammy; one more dependency with smaller ones of its own; moderate to undo). Writing it ourselves (no dependency; hundreds of lines where a mistake is a sign-in bypass; moderate to undo).
+- Consequences: The standard's checks are done by tested code. Licence is BSD 3-clause per its page (copy dated 2026-11-08). The web addresses and the page's side are still ours to write.
+- Revisit when: The library stops being maintained or drops support for the Go version in use.
+- Check: none
+
+### D40 Build with Go 1.27
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The Go version is written into the module file and the build images. Go's release history, read 2026-12-31, shows 1.27 as the newest major release with 1.27.5 its latest fix; Jammy builds with 1.27.
+- Decision: JamJar is built with Go 1.27, at its latest fix release.
+- Options considered: Go 1.27 (longest support ahead, same as Jammy; four months old; easy to move up). Go 1.26 (more settled; loses support when 1.28 arrives; upgrade forced within months).
+- Consequences: The longest support window and the same toolchain as Jammy.
+- Revisit when: Go 1.28 is released, or a chosen library does not support 1.27.
+- Check: none
+
+### D41 Ship the core in a distroless static image
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: The core is one static Go program with the page inside it (D4, D12). Its base image decides what else sits in the trusted container. Jammy uses Google's distroless static image.
+- Decision: The core container is built on the distroless static image, running as its unprivileged user.
+- Options considered: Distroless static (no shell or package tool, maintained certificates; harder to debug; easy to undo). Empty image (smallest; certificates and time zones ours to refresh; easy to undo). Alpine (shell for debugging; more to patch, tools for an intruder; easy to undo).
+- Consequences: Near-minimal attack surface with certificates and time zone data maintained upstream. No shell can be opened in the container.
+- Revisit when: Debugging without a shell becomes a real obstacle.
+- Check: none
+
+### D42 The sandbox runs Ubuntu
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The sandbox is sealed and all its software is baked in (D9, D16), so the agent must succeed with what is there. Jammy's sandbox is Ubuntu 26.04.
+- Decision: The sandbox image is built on Ubuntu 26.04, as Jammy's is.
+- Options considered: Ubuntu (most familiar to agents, widest tool choice; largest image; moderate to undo). Debian slim (same package family, smaller; some older packages; moderate to undo). Alpine (smallest; prebuilt packages need extra work, unfamiliar commands; moderate to undo).
+- Consequences: Commands the agent tries first usually work. More software inside means more to rebuild for fixes.
+- Revisit when: Image size becomes a problem, or a newer Ubuntu long-term release replaces 26.04.
+- Check: none
+
+### D43 Bake the everyday set of software into the sandbox
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: Jobs use only what the sandbox image ships with (D16). Too little and jobs fail on a missing tool; too much and the image is large with more to patch.
+- Decision: The sandbox image holds a shell, common command-line tools, git, Python, Node, popular Python data and document libraries, and tools for PDFs, images and archives. It holds no compilers for Go, Rust, C or Java.
+- Options considered: Everyday set (covers scripts, spreadsheets, PDFs, web data; no compiled languages; rebuild to change). Lean set (smallest, least to patch; many jobs hit a missing library; rebuild to change). Broad set (almost any coding job; much larger, mostly unused; rebuild to change).
+- Consequences: Ordinary jobs run without bloat. A job that needs a compiler cannot run. The exact package list is still to be named.
+- Revisit when: Jobs keep failing for want of a compiler or another missing tool.
+- Check: none
+
+### D44 GitHub runs only the necessary checks, on pull requests, in parallel
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Every change arrives as a pull request (D18). The repository is private for now, where GitHub Actions has a monthly allowance; the owner intends to make the project public eventually.
+- Decision: GitHub Actions runs the checks on each pull request. Only necessary checks run, they run as parallel jobs, and a check that passed on the pull request is not run again when it is merged to main.
+- Options considered: Run checks on GitHub (independent pass or fail on a clean machine; uses the allowance; easy to undo). No automatic checks (no quota; nothing independent before merge; easy to undo).
+- Consequences: Each pull request shows a trustworthy result quickly. Main itself is untested, which is sound only while a pull request is up to date with main when merged.
+- Revisit when: A merge breaks main despite green checks, or the repository goes public.
+- Check: none
+
+### D45 Go and page checks on every pull request; the stack test only when relevant
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D44 limits GitHub to necessary checks. Jammy runs Go checks, page checks and a whole-stack test on every pull request; the stack test builds all containers and is the slowest.
+- Decision: Every pull request runs the Go checks (formatting, vet, tests with the race detector) and the page checks (lint, tests, build). The whole-stack test runs only when container or security files change.
+- Options considered: Stack test only when relevant (ordinary pull requests stay fast; an indirect break could slip past; easy to undo). Everything every time (nothing depends on guessing files; slowest, most minutes; easy to undo). Go and page checks only (fastest; security promises checked by hand; easy to undo).
+- Consequences: Ordinary pull requests finish quickly and the sandbox walls are proven whenever they are touched. Which files count as relevant must be listed and kept current.
+- Revisit when: A stack break slips through, or the repository goes public.
+- Check: none
+
+### D46 The classifier starts on the balanced level
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier has one strictness setting with three levels (D32), and a fresh install must start on one of them. JamJar is for everyday, non-private use (D36).
+- Decision: A fresh install starts with the classifier on balanced: calls the request plainly needs and calls that reasonably serve it are allowed.
+- Options considered: Balanced (jobs run smoothly from day one; a disguised bad call has more room; one setting to change). Strict (safest unconfigured; more retries and stalls; one setting to change). Lenient (fewest interruptions; weakest against a hijacked agent; one setting to change).
+- Consequences: Supporting calls such as a second search pass without a retry. An untuned install is not in its safest state.
+- Revisit when: Others start installing JamJar, or a sensitive MCP server is connected.
+- Check: none
+
+### D47 Ordinary settings live in the database and are changed in the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Secrets stay in the settings file (D24). Other settings remain, such as classifier strictness (D32), which MCP servers are on (D9) and the default model, and the owner wants to toggle some of them.
+- Decision: Non-secret settings are stored in the database and changed from the web page, taking effect at once.
+- Options considered: Database, changed in the page (immediate toggles, works mid-job; configuration in two places, a page break-in can loosen the classifier; small migration to undo). Settings file only (one file, page cannot change settings; edit and restart that interrupts jobs; small migration to undo).
+- Consequences: An MCP server can be switched off mid-job from any signed-in device. Anyone who gets into the page can change these settings.
+- Revisit when: The owner wants the page to be unable to weaken security settings.
+- Check: none
+
+### D48 Log with Go's built-in structured logger
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The core and the sandbox helper need one way of logging that all code follows. Go has a structured logger built in.
+- Decision: Both Go programs log through Go's built-in structured logger, written to the container's output for Docker to collect.
+- Options considered: Go's built-in logger (no dependency, other libraries plug into it; slower at extreme volume; tedious to undo). A logging library such as zap or zerolog (fastest; one more dependency used everywhere, speed not needed; tedious to undo).
+- Consequences: Events carry named fields that can be filtered, with nothing added to the dependency list.
+- Revisit when: Logging volume becomes heavy enough to measure.
+- Check: none
+
+### D49 One setup command creates the settings file and its keys
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Secrets live in the settings file (D24), which needs random keys such as the core-to-helper key (D23) before first start. Jammy has the installer run several openssl commands by hand.
+- Decision: A single setup command writes the settings file with fresh random keys. The owner adds only their provider keys.
+- Options considered: One setup command (no weak or mistyped keys, simplest install; one more small program or script to maintain; easy to undo). By hand from the README (nothing to build, each key visible; steps easily skipped or left blank; easy to undo).
+- Consequences: Install is one command plus pasting provider keys. The form of the command is still to be decided.
+- Revisit when: The setup command becomes a burden to keep working across systems.
+- Check: none
+
+### D50 Containers are locked down in Compose
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Docker's defaults leave a container's extra system rights, writable file system and unlimited memory in place. Jammy's Compose file removes them.
+- Decision: Every container drops all special system rights except the few it needs, cannot gain rights later, has a read-only file system where possible, and has memory and process limits. The sandbox helper keeps only the rights needed to switch between job users.
+- Options considered: Locked down as Jammy (a break-in finds little to do, locks are testable; limits need tuning; easy to loosen). Docker's defaults (works untuned; a compromised container has far more room, a runaway job can exhaust memory; easy to tighten).
+- Consequences: The sandbox is a real wall at no run-time cost. A tool needing a missing right fails until it is granted, and the limit numbers are still to be agreed.
+- Revisit when: A needed tool cannot work within the locks.
+- Check: none
+
+### D51 Several jobs run at once, up to a limit
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Jobs are conversations (D26), each with its own user in one sandbox (D2) that has one shared memory limit. Whether several can work at once shapes the agent loop.
+- Decision: Several jobs run at the same time, each with its own independent loop. A limit, starting at three and changeable in the page, caps how many; extra jobs queue.
+- Options considered: Several with a limit (a quick job need not wait, extras queue; jobs share memory and model costs add up faster; hard to add later). One at a time (simplest, never overloads the sandbox; a long job blocks everything; easy to start with).
+- Consequences: A long job does not block a quick one. Parallel jobs share the sandbox's memory and can raise model spending faster.
+- Revisit when: The server or the model bill cannot carry parallel jobs.
+- Check: none
+
+### D52 Fixed names and numbers for the core skeleton
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The first code is a bare running skeleton, and the owner wants no detail defaulted silently. These are the names and numbers it needs that no other entry covers.
+- Decision: Module path github.com/aaronburt/jamjar. Program, service and container jamjar-core. Port 8080 in the container, published on 127.0.0.1:8080. Health address GET /healthz, no sign-in, returning ok or an error. Database /data/jamjar.db on volume jamjar_data, in write-ahead mode with foreign keys enforced. First SQL file 001_init.sql creates only the table tracking applied files. Checks in .github/workflows/ci.yml as parallel formatting, vet and test jobs. A short README with run and test commands.
+- Options considered: Approve as listed (conventional, matches Jammy). Change some first.
+- Consequences: The skeleton follows Jammy's conventions under a new name. The module path is referred to by every Go file, so it is the one item that is hard to change.
+- Revisit when: The repository moves or is renamed.
+- Check: none
+
+### D53 Container settings for jamjar-core and a stack check
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Containers are locked down (D50) and the numbers were left to agree with the first Compose file. The build machine has no Docker, so only a check on GitHub proves the container build.
+- Decision: jamjar-core runs with 512 MB of memory, at most 128 processes, all special rights dropped, no gaining rights, a read-only file system, a memory-only /tmp of 64 MB that cannot run programs, and restart unless stopped by hand. Base images are pinned by digest: golang 1.27-bookworm to build and distroless static-debian13 nonroot to run, at the digests Jammy pinned on this date. A second checks file, .github/workflows/stack.yml, runs only when container files change and builds the image, starts Compose, calls the health address and confirms the lock-down settings.
+- Options considered: Approve as listed (Jammy's proven values). Change some first.
+- Consequences: An upstream image change cannot slip in unnoticed; updating an image is a deliberate edit. The limits may need raising as the core gains features.
+- Revisit when: The core nears its memory or process limit, or a pinned image needs a security update.
+- Check: .github/workflows/stack.yml
+
+### D54 Six small details inside the skeleton
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: No detail is to be implied. Six details in the skeleton pull request had not been on a card and were approved as a list.
+- Decision: When the database does not respond, the health address answers status 503 with "database unavailable" and the cause goes only to the log. The table tracking applied SQL files is schema_migrations (name, applied_at). The stack check is the script scripts/stack-check.sh. GitHub's own build steps are named by major version (actions/checkout@v7, actions/setup-go@v7) and a newer push cancels a check still running on the same pull request. On a stop signal the core waits up to 10 seconds for open requests. .gitignore and .dockerignore list .env.
+- Options considered: Approve as listed (each follows Jammy or the plainest common form). Change some first.
+- Consequences: Later code copies these forms. Each is a one-line change if it proves wrong.
+- Revisit when: The repository goes public, when pinning GitHub's build steps to exact versions is worth reconsidering.
+- Check: internal/server and internal/store tests, and scripts/stack-check.sh
+
+### D55 JamJar's public address is set in the settings file
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in cookies and passkeys must know the address the owner reaches JamJar at. The core sees only plain requests from the owner's proxy (D28), so it cannot tell that address by itself, and a wrong value locks sign-in out.
+- Decision: The public address is one line in the .env settings file, starting as http://localhost:8080. The core trusts nothing a caller sends to work it out.
+- Options considered: Settings file (strictest; one line to edit when a proxy is added; easy to undo). Read from each request, as Jammy (no setting; relies on the proxy passing the address faithfully). Kept in the database (changed in the page; must be signed in to change what sign-in depends on).
+- Consequences: A fresh install works untouched on localhost. Adding a proxy means editing one line and restarting. This non-secret setting lives outside the database, unlike the ordinary settings of D47.
+- Revisit when: The owner needs to reach JamJar at more than one address at once.
+- Check: none yet; the sign-in tests will cover it.
+
+### D56 Slow wrong password guesses with one shared counter
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in needs a brake on guessing. Behind the owner's proxy (D28) every caller looks like the proxy unless JamJar trusts an address header.
+- Decision: One counter shared by all callers: after 10 wrong guesses in 5 minutes, password sign-in is refused for everyone until the 5 minutes end. The count is held in memory and starts again when the core restarts.
+- Options considered: One shared counter (no caller addresses to configure or fake; easy to undo). Per caller address, as Jammy (a stranger cannot lock the owner out; needs a trusted-proxy setting). No limit (rely on slow checking only).
+- Consequences: Works the same with or without a proxy and adds no setting. Someone hammering sign-in can keep password sign-in paused; passkeys still work.
+- Revisit when: The owner is locked out by someone else's guessing.
+- Check: none yet; the sign-in tests will cover it.
+
+### D57 Web addresses carry no version; errors carry a code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Sign-in adds the first JSON addresses (D7), and every later one will copy their form. The page ships inside the server (D12), so the two always match.
+- Decision: JSON addresses sit under /api with no version number, such as POST /api/session. An error answer is {"error": {"code": "...", "message": "..."}}: a fixed short code the page reacts to, and a readable sentence.
+- Options considered: No version, coded errors (wording can change freely; no version promise for outside scripts; adding a version later changes every address once). Version in the address (room for a second version; a promise nobody needs yet). No version, plain message, as Jammy (smallest; rewording can break the page).
+- Consequences: Every handler returns errors in this one form. Outside scripts must follow the page's release.
+- Revisit when: Something other than the built-in page starts calling these addresses.
+- Check: none yet; the sign-in tests will cover it.
+
+### D58 The first visitor sets the owner's password; its scramble lives in the database
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner's password must be set somehow on a fresh install. D24 keeps secrets out of the database, and a scrambled password is borderline.
+- Decision: While no password is set, whoever opens JamJar first sets it, with no key to type. Only its Argon2id scramble (D33) is stored, in the database. This is an accepted exception to D24.
+- Options considered: Setup key from the settings file, then first visit (a stranger cannot claim a fresh install; same D24 exception). Setup command asks and writes the scramble to the settings file (D24 untouched; changing it needs the command and a restart). First visitor sets it (fewest steps; whoever reaches the page first owns it). Switching is a small change while there is one owner.
+- Consequences: Nothing to type at install, and the password can later be changed in the page. Until the owner sets it, anyone who can reach the page could claim it; the loopback-only port (D28) is what limits who that is.
+- Revisit when: JamJar is set up somewhere the page is reachable by others before the owner's first visit.
+- Check: none yet; the sign-in tests will cover it.
+
+### D59 Refuse requests from other websites with Go's built-in check and a same-site cookie
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Once the owner is signed in, a hostile page in the same browser could try to send JamJar commands using the owner's cookie.
+- Decision: Every state-changing request passes Go's built-in cross-origin check (net/http CrossOriginProtection), and the session cookie is one the browser only sends from JamJar's own pages. No tokens in the page.
+- Options considered: Go's built-in check plus same-site cookie, as Jammy (two barriers, no new library; relies on browser headers present since 2023). A hidden token per page (works in very old browsers; more of our own code). Same-site cookie only (least code; one barrier). Switching touches one piece of shared code.
+- Consequences: The page needs no extra code. Very old browsers that send neither header are treated as non-browser callers.
+- Revisit when: A supported browser is found not to send the headers.
+- Check: none yet; the sign-in tests will cover it.
+
+### D60 Passkeys are built with the page, not before it
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Sign-in on the server is built before the page exists. Passwords and sessions can be fully tested there; a passkey needs a browser.
+- Decision: The server sign-in piece covers the password and sessions only. Passkey addresses are built in the piece that adds the page, and tried against a real browser.
+- Options considered: Passkeys with the page (first run against a real browser; password only until then). Passkey addresses now (complete on the server; tested only against a simulated key).
+- Consequences: Sign-in is password only until the page lands. Whether a passkey alone signs the owner in is still to be decided, with that piece.
+- Revisit when: The page piece starts.
+- Check: none
+
+### D61 A signed-in device stays signed in for a fixed 24 hours
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Each signed-in device has a session record (D29). A longer life is convenient; a shorter one limits how long a stolen cookie works.
+- Decision: A session ends 24 hours after sign-in, whether or not it was used. Use does not extend it.
+- Options considered: 30 days without use, as Jammy (rare sign-ins; a stolen cookie in use lasts until ended by hand). 7 days without use. 24 hours fixed (NIST's middle assurance level; daily sign-in). The number is one constant and easy to change.
+- Consequences: A stolen cookie dies within a day whatever happens. The owner signs in every day, by typing the password until passkeys arrive with the page (D60).
+- Revisit when: Daily sign-in proves a burden once passkeys exist.
+- Check: none yet; the sign-in tests will cover it.
+
+### D62 Sign-in addresses and their answers
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The shape of sign-in is fixed by D55 to D61. The exact addresses and error codes were approved as a list so none is implied.
+- Decision: GET /api/session says whether a password is set and whether this browser is signed in. PUT /api/password sets the first password while none is set and signs that browser in; once set, it changes the password, needs the current one, and ends every other session. POST /api/session signs in; DELETE /api/session signs out and deletes the session record. Error codes: wrong_password (401), too_many_attempts (429, with the wait in seconds), not_signed_in (401), password_too_short and password_too_long (400), invalid_request (400), cross_site_request (403), internal_error (500, cause only in the log). Request bodies are JSON of at most 64 KB and unknown fields are refused. Every address under /api needs a session except these three; the health address stays open.
+- Options considered: Approve as listed (the smallest set sign-in needs, in the form of D57). Change some first.
+- Consequences: The page is written against these addresses and codes. Renaming one later means changing the page with it.
+- Revisit when: Passkeys are added with the page (D60).
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
@@ -199,3 +683,4 @@ Ask level: Strict
 ## Claude's calls
 
 ## Superseded
+- D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
