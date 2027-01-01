@@ -1412,6 +1412,17 @@ Ask level: Strict
 - Revisit when: The idle memory, once measured with the browser, is too much for a small server.
 - Check: none yet; the stack check of milestone 2.
 
+### D132 The browser runs in its own container behind our guard
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The browser that reads pages (D128) runs scripts from unknown sites, so what it could reach if a site breaks into it matters.
+- Decision: The browser has a container of its own with no internet connection. Its traffic passes through our web server, which refuses addresses on the owner's own network.
+- Options considered: Its own container (Docker itself keeps it behind the guard; one more container). Inside the web server's container (one fewer; a broken-into browser could skip the guard).
+- Consequences: A site that breaks into the browser still cannot go around the guard. Web access has three containers: web server, browser and SearXNG.
+- Revisit when: The third container's memory is too much for small servers.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
