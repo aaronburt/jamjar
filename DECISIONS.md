@@ -543,6 +543,17 @@ Ask level: Strict
 - Revisit when: A needed tool cannot work within the locks.
 - Check: none
 
+### D51 Several jobs run at once, up to a limit
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Jobs are conversations (D26), each with its own user in one sandbox (D2) that has one shared memory limit. Whether several can work at once shapes the agent loop.
+- Decision: Several jobs run at the same time, each with its own independent loop. A limit, starting at three and changeable in the page, caps how many; extra jobs queue.
+- Options considered: Several with a limit (a quick job need not wait, extras queue; jobs share memory and model costs add up faster; hard to add later). One at a time (simplest, never overloads the sandbox; a long job blocks everything; easy to start with).
+- Consequences: A long job does not block a quick one. Parallel jobs share the sandbox's memory and can raise model spending faster.
+- Revisit when: The server or the model bill cannot carry parallel jobs.
+- Check: none
+
 ## Proposed
 
 ## Delegations
