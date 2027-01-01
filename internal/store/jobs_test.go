@@ -19,7 +19,7 @@ const versionSeven = `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 
 func newJob(t *testing.T, s *Store, title string) Job {
 	t.Helper()
-	job, _, err := s.CreateJob(context.Background(), title, "openai/test-model", "first message", noon)
+	job, _, err := s.CreateJob(context.Background(), NewJob{Title: title, Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "first message"}}, noon)
 	require.NoError(t, err)
 	return job
 }
@@ -28,10 +28,10 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	s, _ := openTemp(t)
 	ctx := context.Background()
 
-	job, message, err := s.CreateJob(ctx, "Sort the photos", "openai/test-model", "Sort the photos\nby year", noon)
+	job, message, err := s.CreateJob(ctx, NewJob{Title: "Sort the photos", Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "Sort the photos\nby year"}}, noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Job{ID: 1, PublicID: job.PublicID, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", SafetyCheck: true, Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
 	assert.Equal(t, Message{ID: 1, JobID: 1, JobPublicID: job.PublicID, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestChatsCreatedAtOnceGetDifferentRandomIDs(t *testing.T) {
 	for range together {
 		all.Go(func() {
 			<-start
-			job, _, err := s.CreateJob(context.Background(), "at once", "openai/test-model", "hello", noon)
+			job, _, err := s.CreateJob(context.Background(), NewJob{Title: "at once", Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "hello"}}, noon)
 			assert.NoError(t, err)
 			created <- job
 		})
@@ -162,7 +162,7 @@ func TestAJobKeepsItsJamColourWhenItChanges(t *testing.T) {
 
 	stopped, _, err := s.StopJob(ctx, second.ID, noon)
 	require.NoError(t, err)
-	replied, _, _, err := s.AddOwnerMessage(ctx, second.ID, "go on", noon)
+	replied, _, _, err := s.AddOwnerMessage(ctx, second.ID, NewMessage{Text: "go on"}, noon)
 	require.NoError(t, err)
 
 	assert.Equal(t, "apricot", stopped.Jam)
@@ -239,6 +239,20 @@ func TestListJobsIsNewestFirstInPages(t *testing.T) {
 	assert.Equal(t, []int64{3, 2}, []int64{secondPage[0].ID, secondPage[1].ID})
 }
 
+func TestListJobsNeedingTheOwnerLeavesOutTheRest(t *testing.T) {
+	s, _ := openTemp(t)
+	for _, status := range []string{StatusFailed, StatusQueued, StatusRunning, StatusWaiting, StatusDone, StatusStopped} {
+		job := newJob(t, s, status)
+		require.NoError(t, s.SetJobStatus(context.Background(), job.ID, status, noon))
+	}
+
+	jobs, err := s.ListJobsNeedingTheOwner(context.Background())
+
+	require.NoError(t, err)
+	require.Len(t, jobs, 2)
+	assert.Equal(t, []string{StatusWaiting, StatusFailed}, []string{jobs[0].Status, jobs[1].Status})
+}
+
 func TestAddOwnerMessageQueuesAJobThatWasNotMoving(t *testing.T) {
 	later := noon.Add(time.Hour)
 	for before, after := range map[string]string{
@@ -254,7 +268,7 @@ func TestAddOwnerMessageQueuesAJobThatWasNotMoving(t *testing.T) {
 		job := newJob(t, s, "one")
 		require.NoError(t, s.SetJobStatus(ctx, job.ID, before, noon))
 
-		updated, message, found, err := s.AddOwnerMessage(ctx, job.ID, "and another thing", later)
+		updated, message, found, err := s.AddOwnerMessage(ctx, job.ID, NewMessage{Text: "and another thing"}, later)
 
 		require.NoError(t, err, before)
 		assert.True(t, found, before)
@@ -267,7 +281,7 @@ func TestAddOwnerMessageQueuesAJobThatWasNotMoving(t *testing.T) {
 func TestAddOwnerMessageReportsAMissingJobAndStoresNothing(t *testing.T) {
 	s, _ := openTemp(t)
 
-	_, _, found, err := s.AddOwnerMessage(context.Background(), 7, "hello", noon)
+	_, _, found, err := s.AddOwnerMessage(context.Background(), 7, NewMessage{Text: "hello"}, noon)
 
 	require.NoError(t, err)
 	assert.False(t, found)

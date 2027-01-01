@@ -2,28 +2,43 @@ import type { Icon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 
-export const bubble =
-  "inline-flex h-control min-w-control flex-none items-center justify-center gap-2 rounded-pill border-2 border-transparent text-small font-semibold text-ink wide:h-control-sm wide:min-w-control-sm";
+const bubble =
+  "inline-flex h-control min-w-control max-w-full cursor-pointer items-center justify-center gap-2 rounded-pill border-2 border-transparent text-small font-semibold text-ink hover:bg-surface-hover aria-expanded:border-ink wide:h-control-sm wide:min-w-control-sm";
+
+const widths = {
+  menu: "p-2 max-wide:w-panel",
+  form: "w-panel p-4",
+};
 
 interface PanelProps {
   name: string;
-  icon: Icon;
+  hover?: string;
+  face: ReactNode;
+  onBar?: boolean;
+  width: keyof typeof widths;
   children: (close: () => void) => ReactNode;
 }
 
-export function Panel({ name, icon: Drawing, children }: PanelProps) {
+export function Panel({
+  name,
+  hover = name,
+  face,
+  onBar = false,
+  width,
+  children,
+}: PanelProps) {
   return (
     <DialogTrigger>
       <Button
-        aria-label={name}
-        className={`${bubble} cursor-pointer bg-surface hover:bg-surface-hover aria-expanded:border-ink`}
-        render={(props) => <button {...props} title={name} />}
+        aria-label={hover}
+        className={`${bubble} ${onBar ? "bg-page" : "bg-surface"}`}
+        render={(props) => <button {...props} title={hover} />}
       >
-        <Drawing weight="bold" className="size-5" aria-hidden="true" />
+        {face}
       </Button>
       <Popover
         placement="bottom end"
-        className="max-w-field rounded-md border-2 border-outline bg-page p-2 font-sans text-ink shadow-float"
+        className={`rounded-md border-2 border-outline bg-page font-sans text-ink shadow-float ${widths[width]}`}
       >
         <Dialog
           aria-label={name}

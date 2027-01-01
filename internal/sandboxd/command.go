@@ -45,14 +45,27 @@ func asUser(user uint32) *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: user, Gid: user}}
 }
 
+func (h *helper) jobFolder(jobID int64) (string, error) {
+	folder := filepath.Join(h.config.JobsFolder, strconv.FormatInt(jobID, 10))
+	if err := os.Mkdir(folder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return "", fmt.Errorf("make the job's folder: %w", err)
+	}
+	user := int(jobUser(jobID))
+	if err := os.Chown(folder, user, user); err != nil {
+		return "", fmt.Errorf("hand the job's folder to its user: %w", err)
+	}
+	return folder, nil
+}
+
+func jobEnvironment(folder string) []string {
+	return []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + folder, "LANG=C.UTF-8"}
+}
+
 func (h *helper) start(command sandbox.Command) (*runningCommand, error) {
 	user := jobUser(command.JobID)
-	folder := filepath.Join(h.config.JobsFolder, strconv.FormatInt(command.JobID, 10))
-	if err := os.Mkdir(folder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-		return nil, fmt.Errorf("make the job's folder: %w", err)
-	}
-	if err := os.Chown(folder, int(user), int(user)); err != nil {
-		return nil, fmt.Errorf("hand the job's folder to its user: %w", err)
+	folder, err := h.jobFolder(command.JobID)
+	if err != nil {
+		return nil, err
 	}
 
 	output, printed, err := os.Pipe()
@@ -61,7 +74,7 @@ func (h *helper) start(command sandbox.Command) (*runningCommand, error) {
 	}
 	process := exec.Command(shell, "-c", runAsJob, shell, command.Command)
 	process.Dir = folder
-	process.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + folder, "LANG=C.UTF-8"}
+	process.Env = jobEnvironment(folder)
 	process.Stdout = printed
 	process.Stderr = printed
 	process.SysProcAttr = asUser(user)

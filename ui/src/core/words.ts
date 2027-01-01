@@ -83,6 +83,16 @@ export function durationWords(milliseconds: number): string {
   return minutes % 60 === 0 ? `${hours} hr` : `${hours} hr ${minutes % 60} min`;
 }
 
+export function sizeWords(bytes: number): string {
+  if (bytes < 1000) {
+    return bytes === 1 ? "1 byte" : `${bytes} bytes`;
+  }
+  const kilobytes = Math.round(bytes / 1000);
+  return kilobytes < 1000
+    ? `${kilobytes} KB`
+    : `${Number((bytes / 1_000_000).toFixed(1))} MB`;
+}
+
 export function countWords(count: number): string {
   return count === 1 ? "1 step" : `${count} steps`;
 }
@@ -177,27 +187,45 @@ interface Request {
   question: string;
   call: string;
   allow: string;
+  deny: string;
 }
 
+const uncheckedQuestions: Record<string, string> = {
+  web_search: "Allow this web search?",
+  read_page: "Allow this web page?",
+};
+
 export function requestWords(check: Check): Request {
+  if (check.verdict === "unchecked") {
+    return {
+      question: uncheckedQuestions[check.tool] ?? "Allow this call?",
+      call: check.call,
+      allow: "Allow",
+      deny: "Deny",
+    };
+  }
+  const deny = "Deny and carry on";
   switch (check.tool) {
     case "web_search":
       return {
         question: "Let this chat search the web?",
         call: `Web search · “${check.call}”`,
         allow: "Allow this search",
+        deny,
       };
     case "read_page":
       return {
         question: "Let this chat open a web page?",
         call: `Web page · ${check.call}`,
         allow: "Allow this page",
+        deny,
       };
   }
   return {
     question: "Let this chat make this call?",
     call: `${check.tool} · ${check.call}`,
     allow: "Allow this call",
+    deny,
   };
 }
 
@@ -209,6 +237,9 @@ export function verdictLine(check: Check): string | undefined {
     return check.answer === "allowed"
       ? "You allowed this."
       : "You denied this.";
+  }
+  if (check.verdict === "unchecked") {
+    return undefined;
   }
   return check.verdict === "allowed"
     ? "Allowed by the safety check."

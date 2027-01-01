@@ -66,10 +66,12 @@ func New(config Config) *Gate {
 	}
 }
 
-func (g *Gate) Open(ctx context.Context) (bool, error) {
-	model, _, err := g.settings.Setting(ctx, ModelSetting)
-	if err != nil || model == "" {
-		return false, err
+func (g *Gate) Open(ctx context.Context, checked bool) (bool, error) {
+	if checked {
+		model, _, err := g.settings.Setting(ctx, ModelSetting)
+		if err != nil || model == "" {
+			return false, err
+		}
 	}
 	value, _, err := g.settings.Setting(ctx, SwitchSetting)
 	if err != nil {
@@ -78,8 +80,8 @@ func (g *Gate) Open(ctx context.Context) (bool, error) {
 	return value != SwitchOff, nil
 }
 
-func (g *Gate) Tools(ctx context.Context) ([]Tool, error) {
-	open, err := g.Open(ctx)
+func (g *Gate) Tools(ctx context.Context, checked bool) ([]Tool, error) {
+	open, err := g.Open(ctx, checked)
 	if err != nil || !open {
 		return nil, err
 	}

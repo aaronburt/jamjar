@@ -6,7 +6,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
-import type { Job, JobStatus } from "../core/jobs";
+import { needingOwner, needsOwner, type Job } from "../core/jobs";
 import { statusLine, statusWord, timeBeside } from "../core/words";
 import { Button } from "./Button";
 import { FieldError } from "./Field";
@@ -45,9 +45,50 @@ interface JobListProps {
   onOlder?: () => Promise<string | undefined>;
 }
 
-export function JobList({ jobs, currentID, onOlder }: JobListProps) {
+interface RowsProps {
+  name: string;
+  jobs: Job[];
+  currentID?: string;
+}
+
+function Rows({ name, jobs, currentID }: RowsProps) {
   const now = useNow();
-  const list = useRef<HTMLUListElement>(null);
+  return (
+    <ul aria-label={name} className="flex flex-col gap-1">
+      {jobs.map((job) => {
+        const current = job.id === currentID;
+        return (
+          <li key={job.id}>
+            <Link
+              to={`/chats/${job.id}`}
+              jam={job.jam}
+              current={current}
+              hover={`${job.title}, ${statusLine(job.status, job.updated_at, now)}`}
+              className={`flex h-12 items-center gap-3 rounded-md px-3 text-small text-ink no-underline -outline-offset-2 wide:h-control ${current ? "bg-page" : "hover:bg-surface-hover"}`}
+            >
+              <span
+                className={`min-w-0 flex-1 truncate ${current || job.status === "waiting" ? "font-bold" : ""}`}
+              >
+                {job.title}
+              </span>
+              <span className="sr-only">{statusWord(job.status)}</span>
+              {needsOwner(job) ? (
+                <Lid status={job.status} size="small" />
+              ) : (
+                <span className="flex-none text-ink-muted tabular-nums">
+                  {timeBeside(job.status, job.updated_at, now)}
+                </span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function JobList({ jobs, currentID, onOlder }: JobListProps) {
+  const list = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
 
@@ -69,35 +110,21 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
       </p>
     );
   }
+  const needing = needingOwner(jobs);
+  const others = jobs.filter((job) => !needsOwner(job));
   return (
     <div className="flex flex-col gap-3">
-      <ul ref={list} className="flex flex-col gap-1">
-        {jobs.map((job) => {
-          const current = job.id === currentID;
-          return (
-            <li key={job.id}>
-              <Link
-                to={`/chats/${job.id}`}
-                jam={job.jam}
-                current={current}
-                hover={`${job.title}, ${statusLine(job.status, job.updated_at, now)}`}
-                className={`flex h-12 items-center gap-3 rounded-md px-2 text-small text-ink no-underline -outline-offset-2 wide:h-control ${current ? "bg-page" : "hover:bg-surface-hover"}`}
-              >
-                <Lid status={job.status} size="small" />
-                <span
-                  className={`min-w-0 flex-1 truncate ${current || job.status === "waiting" ? "font-bold" : ""}`}
-                >
-                  {job.title}
-                </span>
-                <span className="sr-only">{statusWord(job.status)}</span>
-                <span className="flex-none text-ink-muted tabular-nums">
-                  {timeBeside(job.status, job.updated_at, now)}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div ref={list} className="flex flex-col gap-3">
+        {needing.length > 0 ? (
+          <Rows name="Need you" jobs={needing} currentID={currentID} />
+        ) : null}
+        {needing.length > 0 && others.length > 0 ? (
+          <hr className="mx-3 border-t-2 border-hairline" />
+        ) : null}
+        {others.length > 0 ? (
+          <Rows name="Other chats" jobs={others} currentID={currentID} />
+        ) : null}
+      </div>
       {onOlder ? (
         <Button
           type="button"
@@ -136,11 +163,6 @@ export function StartLink({ current = false }: { current?: boolean }) {
   );
 }
 
-const urgency: Partial<Record<JobStatus, number>> = {
-  waiting: 0,
-  running: 1,
-  queued: 2,
-};
 const lidsInBar = 2;
 
 interface JobBarProps {
@@ -150,9 +172,7 @@ interface JobBarProps {
 }
 
 export function JobBar({ jobs, currentID, children }: JobBarProps) {
-  const active = jobs
-    .filter((job) => job.status in urgency && job.id !== currentID)
-    .toSorted((a, b) => (urgency[a.status] ?? 0) - (urgency[b.status] ?? 0));
+  const active = needingOwner(jobs).filter((job) => job.id !== currentID);
   const more = active.length - lidsInBar;
   return (
     <div className="flex flex-none items-center gap-1 bg-surface py-1 pr-2 pl-1 wide:hidden">
@@ -160,7 +180,7 @@ export function JobBar({ jobs, currentID, children }: JobBarProps) {
         <IconLink to="/chats" name="All chats" icon={CaretLeftIcon} />
         {active.length > 0 ? (
           <ul
-            aria-label="Other chats in progress"
+            aria-label="Other chats that need you"
             className="flex items-center"
           >
             {active.slice(0, lidsInBar).map((job) => (
@@ -179,7 +199,7 @@ export function JobBar({ jobs, currentID, children }: JobBarProps) {
               <li>
                 <Link
                   to="/chats"
-                  name={`${more} more in progress`}
+                  name={`${more} more ${more === 1 ? "needs" : "need"} you`}
                   className="inline-flex size-control items-center justify-center rounded-sm text-small font-semibold text-ink no-underline"
                 >
                   +{more}

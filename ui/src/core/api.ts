@@ -54,6 +54,16 @@ async function refusalFrom(answer: Response): Promise<ApiError> {
   );
 }
 
+export async function readAnswer<Answer>(answer: Response): Promise<Answer> {
+  if (!answer.ok) {
+    throw await refusalFrom(answer);
+  }
+  if (answer.status === 204) {
+    return undefined as Answer;
+  }
+  return (await answer.json()) as Answer;
+}
+
 export function createApi(fetcher: Fetcher): Api {
   return {
     async call<Answer>(method: Method, address: string, body?: unknown) {
@@ -65,14 +75,7 @@ export function createApi(fetcher: Fetcher): Api {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(body),
             };
-      const answer = await fetcher(address, init);
-      if (!answer.ok) {
-        throw await refusalFrom(answer);
-      }
-      if (answer.status === 204) {
-        return undefined as Answer;
-      }
-      return (await answer.json()) as Answer;
+      return readAnswer<Answer>(await fetcher(address, init));
     },
   };
 }

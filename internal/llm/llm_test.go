@@ -673,5 +673,16 @@ func TestStreamSendsEarlierThinkingBackWithEveryAgentMessage(t *testing.T) {
 	assert.Equal(t, "thought before the command", *thinking["Looking."])
 	require.NotNil(t, thinking["You are jamjar."])
 	assert.Equal(t, "thought before the answer", *thinking["You are jamjar."])
-	assert.Nil(t, thinking["No thinking came with this one."])
+	require.NotNil(t, thinking["No thinking came with this one."])
+	assert.Equal(t, "none", *thinking["No thinking came with this one."])
+}
+
+func TestOnlyADeepSeekModelIsToldThatThinkingIsMissing(t *testing.T) {
+	asked := Request{Messages: []Message{{Role: RoleAssistant, Text: "Hello"}}}
+	for model, wanted := range map[string]bool{"deepseek/v4.1": true, "openrouter/DeepSeek/v4.1": true, "groq/other": false} {
+		provider, name, _ := SplitModel(model)
+		chat, err := chatRequest(provider, name, asked)
+		require.NoError(t, err)
+		assert.Equal(t, wanted, chat.Input[0].ChatAssistantMessage != nil, model)
+	}
 }

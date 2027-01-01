@@ -28,6 +28,9 @@ const (
 	openCodeGo        = string(schemas.OpencodeGo)
 	openCodeGoAddress = "https://opencode.ai/inference/go/openai"
 	clientName        = "jamjar"
+
+	deepSeek   = "deepseek"
+	noThinking = "none"
 )
 
 var (
@@ -324,11 +327,15 @@ func chatRequest(provider, model string, request Request) (*schemas.BifrostChatR
 		}
 		switch message.Role {
 		case RoleAssistant:
-			if len(message.ToolCalls) > 0 || message.Thinking != "" {
+			thinking := message.Thinking
+			if thinking == "" && needsThinking(provider, model) {
+				thinking = noThinking
+			}
+			if len(message.ToolCalls) > 0 || thinking != "" {
 				converted.ChatAssistantMessage = &schemas.ChatAssistantMessage{ToolCalls: chatToolCalls(message.ToolCalls)}
 			}
-			if message.Thinking != "" {
-				converted.ChatAssistantMessage.Reasoning = &message.Thinking
+			if thinking != "" {
+				converted.ChatAssistantMessage.Reasoning = &thinking
 			}
 		case RoleTool:
 			converted.ChatToolMessage = &schemas.ChatToolMessage{ToolCallID: &message.ToolCallID}
@@ -358,6 +365,10 @@ func chatRequest(provider, model string, request Request) (*schemas.BifrostChatR
 		})
 	}
 	return chat, nil
+}
+
+func needsThinking(provider, model string) bool {
+	return strings.Contains(strings.ToLower(provider+"/"+model), deepSeek)
 }
 
 func chatToolCalls(calls []ToolCall) []schemas.ChatAssistantMessageToolCall {

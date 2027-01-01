@@ -1694,7 +1694,7 @@ Ask level: Strict
 - Options considered: You approve each call (nothing goes out unseen; the chat waits each time). Calls go out unchecked (fastest; a page could make the chat send out its files). No web in that chat (safest; can't look anything up).
 - Consequences: Such a chat can use the web without a model for the safety check, which changes D129 for it.
 - Revisit when: Approving each call is too slow for real chats.
-- Check: none yet; the web call tests are to cover it.
+- Check: internal/agent, internal/server and ui/tests/controls.spec.ts.
 
 ### D160 A chat's model can change while it works
 - Date: 2027-01-01
@@ -1705,7 +1705,7 @@ Ask level: Strict
 - Options considered: After the current step (no work lost; a long step delays it). From the next message (one model per answer). Straight away (the step is cut off and redone).
 - Consequences: The new model reads the whole chat again at full price.
 - Revisit when: A pair of providers can't be made to work.
-- Check: none yet; the agent loop's tests are to cover it.
+- Check: internal/agent, internal/server and ui/tests/controls.spec.ts.
 
 ### D161 Added files go in an uploads folder inside the chat's own folder
 - Date: 2027-01-01
@@ -1716,7 +1716,7 @@ Ask level: Strict
 - Options considered: An uploads folder (kept apart; the chat can still change them). Straight into the chat's folder (shortest paths; could be overwritten). A read-only folder (originals safe; more to build).
 - Consequences: The sandbox helper needs a way to take files, and the core has to pass them on in pieces because of its memory limit.
 - Revisit when: A chat damages a file the owner needed.
-- Check: none yet; the helper's tests are to cover it.
+- Check: internal/sandboxd, internal/agent and ui/tests/controls.spec.ts.
 
 ### D162 A file can be up to 100 MB, with 20 files a message
 - Date: 2027-01-01
@@ -1727,7 +1727,7 @@ Ask level: Strict
 - Options considered: 100 MB (works with or without Cloudflare). 25 MB (gentlest on the disk). 500 MB (takes long videos; fails behind Cloudflare's cheaper plans).
 - Consequences: A chat has no total limit, so many big files could fill the disk.
 - Revisit when: The disk fills, or bigger files are needed.
-- Check: none yet; the server's tests are to cover it.
+- Check: internal/uploads, internal/server and ui/src/core/added-files.test.ts.
 
 ### D163 The chat screen is redrawn with its controls inside it, in icons
 - Date: 2027-01-01
@@ -1782,7 +1782,7 @@ Ask level: Strict
 - Options considered: JamJar holds them (can be taken out again; each file is written twice). Straight into the chat (written once; chats never sent would show in the list).
 - Consequences: The core needs disk space for files that wait.
 - Revisit when: Waiting files fill the disk.
-- Check: none yet; the server's tests are to cover it.
+- Check: internal/uploads and internal/server.
 
 ### D168 Small details of the chat controls
 - Date: 2027-01-01
@@ -1793,7 +1793,7 @@ Ask level: Strict
 - Options considered: Approve as listed (no file is lost and no chat starts unguarded). Change some.
 - Consequences: One company's saved thinking is shown to another company's model. DeepSeek refuses a chat with tools when thinking is missing (https://api-docs.deepseek.com/guides/thinking_mode.md); that it accepts "none" is unproven until tried for real.
 - Revisit when: A provider refuses a chat after its model changes.
-- Check: none yet; the agent's and server's tests are to cover it.
+- Check: internal/agent, internal/store, internal/llm and ui/tests/controls.spec.ts.
 
 ### D169 PDFs are shown with PDF.js, through react-pdf
 - Date: 2027-01-01
@@ -1828,12 +1828,418 @@ Ask level: Strict
 - Revisit when: Replies need something formatting can't show.
 - Check: none yet; to be covered when it is built.
 
+### D172 A schedule wakes a chat that already exists
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The owner wants JamJar to perform roles over time. Until now a chat worked only after the owner wrote to it.
+- Decision: At its set time a schedule wakes the chat it belongs to. The chat does its task with its whole conversation as context, then goes idle until the next time.
+- Options considered: The same chat (all context kept; each run costs more as the chat grows). A role that opens a fresh chat each run (steady cost; knows only its instructions and memory). A saved instruction that opens a new chat (least to build; no continuity).
+- Consequences: A chat can carry a role by itself, so there is no separate role record. It needs long chats to work (D175).
+- Revisit when: The cost of waking long chats shows, or one role needs several chats.
+- Check: none yet; the scheduler's tests are to cover it.
+
+### D173 The agent proposes schedules and the owner approves them
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A schedule spends money and acts with nobody watching, and a hostile web page could ask for one.
+- Decision: The agent can propose a new or changed schedule in a chat. It counts only after the owner approves its exact instructions and times. The owner can also add, pause and delete schedules in the page.
+- Options considered: Propose and approve (easy to ask for; the agent can't adjust its timing alone). Only the owner, in the page (no page can even propose one; a form each time). The agent alone (sets its own follow-ups; a page could plant repeating work).
+- Consequences: A planted schedule still has to get past the owner.
+- Revisit when: Approving follow-ups becomes a chore.
+- Check: none yet; the schedule tests are to cover it.
+
+### D174 Every note saved to memory needs the owner's yes
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Later chats trust what memory holds, so a note planted by a web page could steer them all.
+- Decision: The agent proposes notes. Each waits in a list for the owner's yes while the chat carries on, and is not used until then.
+- Options considered: Only with a yes (nothing remembered unseen; every note needs the owner). Freely until the chat reads the web (fewer questions; pasted text could still carry a planted note). Always freely (no questions; a planted note works until spotted).
+- Consequences: Notes proposed while the owner is away are missing from the runs in between.
+- Revisit when: The list of waiting notes grows faster than the owner answers it.
+- Check: none yet; the memory tests are to cover it.
+
+### D175 The older part of a long chat is summarised for the model
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The model is sent every stored message, so long chats fail, and a chat that wakes daily will get there.
+- Decision: Once a chat passes its compact target, the model is sent a summary of the older part and the newest messages word for word. Until then it gets everything. The page still shows the whole chat.
+- Options considered: Summarise (keeps the thread of everything; an extra model call, and details can be lost). Drop the middle (free and simple; forgets what happened in between).
+- Consequences: Covers ordinary long chats too. An instruction planted by a web page could survive in a summary.
+- Revisit when: Chats lose details that mattered.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D176 A scheduled run skips a blocked web call and says so
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A web call refused twice makes a chat wait for the owner (D31, D135). On a scheduled run nobody is there to answer, so one refusal could stop a daily task.
+- Decision: In a run started by a schedule, a web call that would wait for the owner is skipped. The chat finishes what it can and tells the owner what was blocked.
+- Options considered: Skip and tell (the next wake-up stays on time; that result may have a gap). Wait for the owner (nothing skipped; the chat stays stuck). Wait a day, then skip (a chance to allow it; results can be a day late).
+- Consequences: The blocked call never goes out. A chat with its safety check off (D159) gets no web on scheduled runs. Runs the owner starts by writing still wait, and a question the agent can't go on without still waits.
+- Revisit when: Scheduled results often have gaps.
+- Check: none yet; the scheduler's tests are to cover it.
+
+### D177 All chats share one memory
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: A chat keeps its own conversation, so memory is for what carries over between chats.
+- Decision: JamJar has one memory, given to the model in every chat.
+- Options considered: One for all chats (tell it once; a mistake reaches every chat). Shared plus each chat's own notes (key facts outlive old messages; two places to check). Separate for each chat (a bad note can't spread; new chats know nothing).
+- Consequences: It has to stay short, because every model call carries it.
+- Revisit when: Notes that matter to one chat crowd out the rest.
+- Check: none yet; the memory tests are to cover it.
+
+### D178 A schedule wakes a chat once an hour at most
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Every wake-up sends the chat's history to the model again, so frequent ones add up.
+- Decision: The shortest time between two wake-ups of one schedule is an hour.
+- Options considered: Once an hour (covers daily and hourly tasks; can't watch something closely). Every 15 minutes (close watching; up to four times the runs). No limit (any timing; a mistake can run every minute).
+- Consequences: A mistyped time causes at most 24 runs a day for that schedule.
+- Revisit when: A real task has to check more often.
+- Check: none yet; the schedule tests are to cover it.
+
+### D179 How the shared memory works
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: The smaller rules of memory, approved as one list.
+- Decision: Memory is a list of short notes in JamJar's database, up to 500 characters each and 8 KB in all, about 2,000 tokens. Settings has a Memory page to read, add, edit and delete notes; the owner's own changes need no approval. The agent needs the owner's yes to add, change or remove a note, given in the chat or on the Memory page. Each note shows its date and the chat it came from. When memory is full the agent must first propose removing or shortening something. Deleting a note is permanent, though old chats may still mention it. The safety check never reads memory.
+- Options considered: Approve as listed (the simplest rules that fit the earlier choices). Change some.
+- Consequences: A note can't talk the safety check into allowing a call. Every model call carries up to 2,000 more tokens.
+- Revisit when: 8 KB is too small for real use.
+- Check: none yet; the memory tests are to cover it.
+
+### D180 How scheduled wake-ups behave
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The smaller rules of wake-ups, approved as one list.
+- Decision: A chat can have several schedules, repeating or one-off, with at most 20 switched on across JamJar. Times follow the owner's time zone, taken from the browser and changeable in Settings. If JamJar was off at the set time, the chat wakes once when it starts again. If the chat is working, the wake-up follows when it finishes; if it waits for the owner's answer, the wake-up is skipped and noted. A scheduled run that reaches 50 model calls ends with a note and the next wake-up still happens. After three failed runs in a row the schedule pauses. The safety check treats the approved instructions as the owner's words. The chat list marks chats with new results; nothing is sent to a phone or by email.
+- Options considered: Approve as listed (keeps a daily task going, stops one that keeps failing). Change some.
+- Consequences: Changes D78 for scheduled runs, and widens what D30 counts as the owner's words. Results are seen only when JamJar is opened.
+- Revisit when: Results are missed, or 20 schedules are too few.
+- Check: none yet; the scheduler's tests are to cover it.
+
+### D181 Chats are compacted from 300,000 tokens, a target the owner can change
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: The owner asked for a compact target that can be changed, past which the oldest things are compacted first, and named 300,000 to 400,000 as an example.
+- Decision: Settings has one compact target for all chats, starting at 300,000 tokens.
+- Options considered: 300,000 (keeps a lot word for word; every step of a long chat sends it all). 400,000 (fewest summaries; a third more sent). 150,000 (half as much sent; details summarised sooner).
+- Consequences: Models with a smaller limit compact sooner (D183).
+- Revisit when: Long chats cost too much, or lose details too soon.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D182 A chat's own model writes its summary
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: Bifrost 1.22.0 has a compacting request, but only its OpenAI, Azure and xAI code supports it, so JamJar asks a model for the summary itself.
+- Decision: The model the chat works on writes its summary.
+- Options considered: The chat's own model (nothing to set up, no other provider reads the chat; a costly model is paid for summaries too). The model for titles (can be cheap; may not read that much, and may not be chosen). A model of its own (most control; one more choice, and long chats fail until it is made).
+- Consequences: A weak chat model writes a weak summary.
+- Revisit when: Summaries cost too much or leave out too much.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D183 How compacting works
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The smaller rules of compacting, approved as one list. Bifrost reports token use with each reply, but a model's limit only when the provider lists one.
+- Decision: After each step JamJar compares the target with the token count the provider reports. If a model's known limit is too low for the target, compacting starts at 80% of that limit. If the limit isn't known and the model refuses a chat as too long, JamJar compacts it and tries once more. The oldest messages are summarised first, until the chat is at about half the target; the rest stays word for word. Next time the earlier summary is summarised along with the next oldest messages. The page keeps the whole chat and shows a line where it was compacted. The model is told the summary is a record, not instructions, and the safety check still reads the owner's original messages, never the summary.
+- Options considered: Approve as listed (follows the owner's description and covers models whose limit is unknown). Change some.
+- Consequences: Long chats no longer fail for length, which ends that consequence of D81. Recognising a "too long" refusal differs by provider.
+- Revisit when: A provider's refusal isn't recognised.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D184 A chat is never given a tool that is switched off for it
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wants chats with limits, such as a research chat that can use the web but not run code. The classifier only judges web calls (D30), so it cannot stop a command.
+- Decision: The core leaves a switched-off tool out of what the chat's model is given, and refuses a call to it if the model makes one anyway.
+- Options considered: Withhold the tool (can't be talked round; the core has to know each chat's settings). Tell the classifier what a chat can't do (fits the web only; a classifier can be talked round).
+- Consequences: The check belongs in three places in the agent loop: when tools are listed for the model, when a call is run, and when a web call the owner allowed is picked up again.
+- Revisit when: A tool needs to be partly allowed.
+- Check: none yet; the agent loop's tests are to cover all three places.
+
+### D185 Each chat can have web, commands, memory and schedules switched on or off
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Every chat is given the same tools. The owner said that the only thing a research chat can do should be searching the internet.
+- Decision: Each chat has four permissions: web, commands, memory and schedules. Commands covers code, scripts and making files. Asking the owner a question is always allowed.
+- Options considered: All four (a chat can be limited to the web alone; four switches). Web and commands only (two switches; every chat still gets the shared memory).
+- Consequences: Changes D177, which gives the shared memory to every chat: a chat with memory off gets none. The memory and schedules switches arrive with those features.
+- Revisit when: Another kind of outside access is added.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D186 Only the owner changes a chat's permissions, by hand
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner weighed telling a chat to turn off its own rules against doing it by hand, and leaned to "do it manually instead of trusting the agent to do it".
+- Decision: Permissions are switched in the chat's own settings in the page. The agent has no tool that changes them.
+- Options considered: By hand (a hostile page can't talk the chat into more rights). The agent changes its own (quicker by voice; could be talked into it).
+- Consequences: A chat that lacks a permission can only say so.
+- Revisit when: Switching by hand becomes a chore.
+- Check: none yet; no such tool exists.
+
+### D187 A chat that can't run commands may browse any topic, checked for leaks
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wants a research chat to search aimlessly. The classifier refuses calls that wander from the request (D137), and two refusals in a row stop the chat (D135).
+- Decision: While commands are off, the classifier accepts a web call on any topic and still refuses one that would send out a password, key or personal details. Turning commands on brings back the normal check.
+- Options considered: Roam, but check for leaks (aimless searching; each call still costs a model call, and the check can miss a leak). No check at all (fastest; a hostile page could send out the chat's messages and memory unseen). Same check as other chats (nothing to build; wandering calls refused).
+- Consequences: Changes D32: these chats do not use the one strictness level. With the safety check off in a chat, the owner still approves each call (D159).
+- Revisit when: A leak gets through, or checking each call is too slow.
+- Check: none yet; the classifier's tests are to cover it.
+
+### D188 A chat that can't run commands has no files
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Running a command is the only way into a chat's folder.
+- Decision: While commands are off, files can't be added and the paperclip is hidden. Files already in the chat stay and work again once commands are on.
+- Options considered: No files (simple; a hostile page has no file to ask for; text has to be pasted). Let it read, not change (research can start from a file; needs a new tool, and a page could talk the chat into sending a file's contents).
+- Consequences: A research chat can't make a file either, and says so.
+- Revisit when: Research chats often need to start from a file.
+- Check: none yet; the server's and page's tests are to cover it.
+
+### D189 A chat's permissions sit behind the shield at the top of the chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The permissions needed a place on the redrawn chat screen (D163) and smaller rules. Approved together on one card, 08:34.
+- Decision: The shield opens switches for web, safety check, commands, memory and schedules; on a phone they are also under the menu. When something is off, icons of what is still on stand beside the shield. They can be set before the first message. A change counts from the chat's next step, and a command already running finishes unless the owner presses Stop. With memory off a chat can't read or suggest notes. With schedules off it can't suggest any and its own are paused. The agent is told what is off. Switching the web off in Settings covers every chat. There are no ready-made sets.
+- Options considered: Approve as drawn (no new button; the shield now means more than the check). Change something.
+- Consequences: The panel of D159 grows into this one. Telling the agent what is off adds to the standing instructions of D83; the exact words are not decided.
+- Revisit when: The same limits are set by hand again and again, which would call for sets.
+- Check: none yet; the chat screens' browser tests and the agent loop's tests are to cover it.
+
+### D190 A new chat starts with everything on
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A chat's permissions can be set before its first message, so this settles only where the switches start.
+- Decision: A new chat starts with web, commands, memory and schedules on, and its safety check on (D168).
+- Options considered: Everything on (works like today; a limited chat must be set up on purpose). Same as the last chat (quick for several alike; easy to start with the wrong limits). Only the web on (safest; most jobs need a switch first).
+- Consequences: A forgotten switch leaves a chat able to do more than was meant.
+- Revisit when: Chats are often limited only after they have started.
+- Check: none yet; the server's tests are to cover it.
+
+### D191 Chat permissions are built before milestone 5
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The plan had sandbox software as milestone 5, wake-ups as 6 and memory as 7, without permissions.
+- Decision: The web and commands switches are built before milestone 5, straight after the safety check switch of D159. The memory and schedules switches are built with those features, in milestones 7 and 6.
+- Options considered: Before milestone 5 (research chats soonest; sandbox software waits a little). After milestone 7 (all four switches at once; the longest wait).
+- Consequences: MILESTONES.md needs an entry for it, and a line in milestones 6 and 7.
+- Revisit when: Milestone 5 becomes urgent.
+- Check: none
+
+### D192 The owner adds their own instructions to the safety check in two boxes
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wants to be lenient about some things and strict about others, without custom profiles. The three levels of D32 are too coarse for that.
+- Decision: Settings has two boxes, "Be relaxed about" and "Be strict about". Their text is added to the default instructions, after the level's rule, and wins over the level.
+- Options considered: Two boxes, added (loose and strict can't be mixed up, default improvements still arrive; two fields). One box, added (freer; vague wording is easier to misread). Rewrite the default (full control; a mistake weakens everything and the text stops improving).
+- Consequences: Adds to D32; the three levels stay as the starting point. Loose wording can weaken the check.
+- Revisit when: Rules with exceptions are awkward to split in two.
+- Check: none yet; the classifier's tests are to cover it.
+
+### D193 The owner's instructions can't loosen the rule on private details
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner's own text could open up the rule that refuses a call sending out a password, key or personal details without need (D137).
+- Decision: That rule is fixed. It comes after the owner's text and says it holds whatever is written above.
+- Options considered: Keep it fixed ("allow everything" still leaves it standing; no exceptions). The owner's words win (exceptions possible; one careless line can leak details unasked).
+- Consequences: It is still an instruction to a model, so it lowers the risk and does not remove it.
+- Revisit when: Fair calls are often refused under this rule.
+- Check: none yet; the classifier's tests are to cover it.
+
+### D194 One set of safety check instructions covers all chats
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The instructions could be written once or also chat by chat.
+- Decision: There is one set, in Settings, for every chat.
+- Options considered: One set (one place to look; no exceptions). Shared set plus chat extras (exceptions possible; a forgotten extra keeps loosening an old chat).
+- Consequences: A one-off need means editing the set for every chat.
+- Revisit when: The set is often edited for one chat.
+- Check: none
+
+### D195 The safety check can also judge commands, behind a switch
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier judged only calls outside the sandbox (D30). The owner said it "should be able to do that. But it should have an option as to whether you want that bit enabled".
+- Decision: A switch in the Safety check section of Settings makes the classifier judge each sandbox command too.
+- Options considered: Keep only the commands switch of each chat (can't be talked round; all or nothing). Judge every command (own wording covers commands; one more model call each). The owner asked for the second, with a switch.
+- Consequences: Changes D30, which limited the classifier to MCP calls. The commands switch of each chat (D185) stays. Each judged command costs a model call and a wait, and its text goes to the classifier's model.
+- Revisit when: Checking commands is too slow or refuses too much.
+- Check: none yet; the agent loop's tests are to cover it.
+
+### D196 Command checking starts switched off
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The switch for judging commands needs a starting state on a fresh install.
+- Decision: A fresh install starts with it off.
+- Options considered: Off at first (chats as fast as today; commands unchecked until it is switched on). On at first (every command judged from day one; slower, and some fair commands refused).
+- Consequences: A line about commands in the owner's instructions does nothing until the switch is on. Commands stay in a sandbox with no internet of its own. The owner added that tools reaching outside the sandbox through MCP, such as SSH if one is ever added, do go through the safety check, as D25 already says for everything outside.
+- Revisit when: Others start installing JamJar.
+- Check: none yet; the server's tests are to cover it.
+
+### D197 Small rules of the safety check menu
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The menu was drawn for computer and phone as the Safety check section of Settings, and approved on one card with its smaller rules.
+- Decision: Each box holds up to 1,000 characters, and strict wins over relaxed. "Try it" judges one example with the unsaved wording, costs one model call and runs nothing. The boxes have a Save button; the level and the switch save at once. "Back to default" empties both boxes and keeps the level. The full instructions can be read, not edited. A command refused twice in a row waits for the owner (D31). With a chat's safety check off (D159), its commands run unchecked. Strict lines also apply in chats that may browse any topic (D187). Only the owner can change any of this; the agent has no tool for it.
+- Options considered: Approve as drawn (wording can be tested before saving; the longest section of Settings). Change something.
+- Consequences: A Save button departs from settings that save on each change. Anyone who gets into the page can loosen the check (D47).
+- Revisit when: 1,000 characters is too few, or the section is too long to use on a phone.
+- Check: none yet; the Settings browser tests and the classifier's tests are to cover it.
+
+### D198 The Safety check row lines up with the other switches
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The row was set in under Web because the check only judged web calls. The owner asked why it was not on the left like the rest. The check can now judge commands too, behind a switch in Settings.
+- Decision: In a chat's permissions, Safety check is level with the other switches. It shows while Web is on, or while Commands is on and command checking is on in Settings.
+- Options considered: Line it up (one straight list, right for both uses; nothing shows what it covers). Keep it under Web (shows that tie; disappears when Web is off even if commands are checked).
+- Consequences: Changes the approved permissions drawing.
+- Revisit when: People take the check for a permission.
+- Check: none yet; the page's tests are to cover when it shows.
+
+### D199 The safety check menu is built with chat permissions
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The menu for the owner's own safety check instructions (D192 to D197) needed a place in the build order.
+- Decision: It is built together with chat permissions, before milestone 5 (D191).
+- Options considered: With chat permissions (the check's wording and tests change once; milestone 5 starts later). After milestone 5 (Python and document tools sooner; the check stays as it is).
+- Consequences: The menu sits in Settings split into sections, so that has to be built first.
+- Revisit when: Splitting Settings takes long enough to hold up milestone 5.
+- Check: none.
+
+### D200 The chat list shows a lid only for chats that need the owner, at the top
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner found a lid beside every chat in the list too much. Drawn at https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN#page-main
+- Decision: In the chat list, only a chat that waits for the owner or has failed shows its lid. Those chats move to the top, with a dividing line between them and the chats that are working, queued, done or stopped. A failed chat stays at the top until the owner replies to it or marks it as done. Waiting chats come before failed ones; the lid sits at the right, in place of the time, so the titles line up; on a phone, the lids in the top bar follow the same rule; the open chat keeps its lid beside its title.
+- Options considered: for when a failed chat leaves the top: When you deal with it (a failure can't slip past; old ones need clearing by hand). Once you've opened it (the top stays short; JamJar has to remember which chats were opened).
+- Consequences: Changes the approved chat screen. Working and done chats look alike in the list except for their time, "4 min" against "10:31", and a queued chat shows nothing. Each row still gives its state to screen readers, and the two parts are named lists. Changes DESIGN.md: the rule that a job's lid stays with its title wherever it appears, and the phone top bar.
+- Revisit when: The owner can't tell working chats from finished ones.
+- Check: the chat list's browser tests.
+
+### D201 A chat looks up its own history with a tool
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The model is sent messages without their times, so it can't say when something was asked. The owner asked for a chat history tool that returns JSON, so that times stay out of its context until needed. Every message's time is already stored (D65, D67).
+- Decision: The agent has a chat history tool that reads only the chat it runs in. It takes no chat ID.
+- Options considered: Itself and chats the owner names by ID (can look across; needs the ID pasted). Only itself (chats stay apart; can't look at another). Any chat (finds anything; one misled chat could leak all).
+- Consequences: A chat misled by a web page has only its own messages to leak. Something asked in another chat can't be found.
+- Revisit when: The owner often needs an answer from another chat.
+- Check: none
+
+### D202 The history tool returns times and full messages
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Compacting (D175, D183) replaces the older part of a long chat with a summary, so the model loses exact words as well as times.
+- Decision: The tool returns each message's time and its text.
+- Options considered: Times and the messages (exact words come back after a summary; more tokens). Times and first lines (small; details lost to a summary stay lost).
+- Consequences: The model can recover details a summary dropped. What it reads back takes up room in the chat again.
+- Revisit when: Lookups use too many tokens.
+- Check: none
+
+### D203 Every model call carries today's date
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Chats aren't told the date, and "two days ago" needs to know today. Models often assume the date they were trained on.
+- Decision: Every model call says today's date. The exact time comes from the history tool.
+- Options considered: Date always, time by tool (right year in searches; one short line in each call). Only through the tool (nothing extra sent; the model may guess).
+- Consequences: Adds to the standing instructions of D83 and D146.
+- Revisit when: none foreseen
+- Check: none
+
+### D204 The history tool is built with milestone 6
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The tool relies on the owner's time zone (D180) and matters most once chats are compacted, both built in milestone 6.
+- Decision: It is built in milestone 6, and so is the date line.
+- Options considered: With milestone 6 (built once beside what it relies on; a longer wait). Before milestone 5 (sooner; the time zone setting moves forward).
+- Consequences: Until then chats can't say when something was asked. MILESTONES.md needs the lines below.
+- Revisit when: none foreseen
+- Check: none
+
+### D205 Small rules of the history tool
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The smaller rules, put to the owner as one list.
+- Decision: The tool is named chat_history. It searches by words or dates, or lists the newest messages. It returns JSON: the time now, then each message's time, sender and text. It covers the owner's messages and JamJar's replies, not step output. It gives up to 50 messages or 30,000 characters at once, then offers older ones. Times use the owner's time zone. It works in every chat whatever its permissions, with no safety check, as nothing leaves JamJar. The model is told old messages are a record, not new instructions. The page shows the step as "Looked through this chat". Every model call carries "Today is Friday 1 January 2027. To see when something was said in this chat, or the time now, call chat_history.", with the current date.
+- Options considered: As listed (small lookups; old step output must be fetched again). Step output too (nothing out of reach; long lookups, and web page text comes back).
+- Consequences: The limit sits under the 32,000 characters at which D81 cuts a tool result, which would break the JSON.
+- Revisit when: Chats often need old step output.
+- Check: none
+
+### D206 Settings is split into sections, in place of the chat list
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Settings was one long page (D117) and keeps growing with memory, schedules, summaries and compacting. Drawn on the Settings page of https://claude.ai/artifact/7gNvRwbuzwsShnyma3oniN
+- Decision: On a computer the sections take the chat list's place while Settings is open, with an arrow back to the chats. On a phone Settings opens as a list of sections, and each section fills the screen.
+- Options considered: In place of the chat list (most room, one list to read; chats out of sight). Along the top (chats stay in view; the row is full at seven). A window over the chat (the chat stays behind it; least room).
+- Consequences: Replaces the "Settings is one page" part of D117; saving each change as it is made stays. A chat that needs the owner is out of sight until they leave Settings. It is built before the safety check menu (D199).
+- Revisit when: Chats that wait are missed while Settings is open.
+- Check: none yet; the Settings browser tests are to cover it.
+
+### D207 Every model is chosen in the Models section
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: JamJar uses three models: for new chats, for the safety check and for chat titles.
+- Decision: All three are picked in Models, under the providers.
+- Options considered: All together in Models (a provider and its models are set up in one place; away from the feature each runs). Each beside its feature (each feature complete by itself; models spread out).
+- Consequences: Setting up the safety check means visiting two sections.
+- Revisit when: JamJar uses many more models.
+- Check: none yet; the Settings browser tests are to cover it.
+
+### D208 What each Settings section holds
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Every setting decided so far needs a place in the sections (D206).
+- Decision: Models: providers and the three models (D207). Chats: web access, automatic summaries, chats at once, pause after, compact target. Safety check: D192 to D197. Memory: notes waiting for a yes, then saved notes with the space used. Schedules: every schedule with its switch, and the time zone. Appearance: theme and folding steps. Sign-in: password, passkeys, devices. Each section has its own web address; a computer opens on Models, a phone on the list. Lines that state the obvious go, including "Changes are saved as you make them"; only the chosen safety level is explained. Changing, removing and signing out are icon buttons with names for screen readers and on hover. The Memory entry counts the notes waiting.
+- Options considered: Approve as drawn (every setting has a home). Change some.
+- Consequences: Sections for parts not built yet arrive with those parts.
+- Revisit when: A section grows too long to use on a phone.
+- Check: none yet; the Settings browser tests are to cover it.
+
 ## Proposed
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.
-- 2027-01-01: A memory for JamJar. Being designed.
-- 2027-01-01: Chats that wake themselves up on a schedule. Being designed.
+- 2027-01-01: Stop the agent from signing in to JamJar's own page to change its own permissions, as a much later milestone. Not designed yet. Checked in the code on 2027-01-01: the agent's browser only opens and reads pages, with no tool to click or type; each page starts with no saved sign-ins; and the guard in internal/web refuses addresses that are not public, which covers JamJar on localhost or a private network. The gap: when JamJar has a public address, the agent can open its sign-in page, though it can't sign in. Refusing that address in the guard would close the gap. The owner chose to leave that for later, as other things worth blocking may turn up. A browser that can click or type should not be built before that.
 - 2027-01-01: Speech to text and text to speech. Asked about and looked into only.
 
 ## Delegations

@@ -17,14 +17,15 @@ import (
 )
 
 type jobBody struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Status     string `json:"status"`
-	StatusNote string `json:"status_note"`
-	Model      string `json:"model"`
-	Jam        string `json:"jam"`
-	CreatedAt  string `json:"created_at"`
-	UpdatedAt  string `json:"updated_at"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Status      string `json:"status"`
+	StatusNote  string `json:"status_note"`
+	Model       string `json:"model"`
+	SafetyCheck bool   `json:"safety_check"`
+	Jam         string `json:"jam"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
 }
 
 type stepBody struct {
@@ -42,7 +43,15 @@ type messageBody struct {
 	Steps        []stepBody `json:"steps"`
 	StepID       string     `json:"step_id"`
 	Failed       *bool      `json:"failed"`
+	Files        []fileBody `json:"files"`
 	CreatedAt    string     `json:"created_at"`
+}
+
+type fileBody struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Added bool   `json:"added"`
 }
 
 type jobResponse struct {
@@ -53,8 +62,9 @@ type jobResponse struct {
 }
 
 type jobListResponse struct {
-	More bool      `json:"more"`
-	Jobs []jobBody `json:"jobs"`
+	More     bool      `json:"more"`
+	Jobs     []jobBody `json:"jobs"`
+	NeedsYou []jobBody `json:"needs_you"`
 }
 
 func decode[T any](t *testing.T, response *httptest.ResponseRecorder) T {
@@ -105,7 +115,7 @@ func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", SafetyCheck: true, Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
 	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, job.ID)
 }
 
@@ -145,7 +155,7 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
 	for number := range 52 {
-		_, _, err := h.store.CreateJob(context.Background(), fmt.Sprintf("job %d", number+1), "openai/test-model", "text", h.now)
+		_, _, err := h.store.CreateJob(context.Background(), store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Message: store.NewMessage{Text: "text"}}, h.now)
 		require.NoError(t, err)
 	}
 
@@ -160,6 +170,26 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	assert.False(t, secondPage.More)
 	assert.Equal(t, "job 2", secondPage.Jobs[0].Title)
 	assert.Equal(t, "job 1", secondPage.Jobs[1].Title)
+}
+
+func TestTheFirstPageAlsoListsEveryJobThatNeedsTheOwner(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+	ctx := context.Background()
+	for number := range 51 {
+		_, _, err := h.store.CreateJob(ctx, store.NewJob{Title: fmt.Sprintf("job %d", number+1), Model: "openai/test-model", SafetyCheck: true, Message: store.NewMessage{Text: "text"}}, h.now)
+		require.NoError(t, err)
+	}
+	require.NoError(t, h.store.SetJobStatus(ctx, 1, store.StatusFailed, h.now))
+
+	firstPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs", "", cookie))
+	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].ID, "", cookie))
+
+	require.Len(t, firstPage.Jobs, 50)
+	assert.Equal(t, "job 2", firstPage.Jobs[49].Title)
+	require.Len(t, firstPage.NeedsYou, 1)
+	assert.Equal(t, "job 1", firstPage.NeedsYou[0].Title)
+	assert.Empty(t, secondPage.NeedsYou)
 }
 
 func TestListingJobsOnAFreshInstallGivesAnEmptyList(t *testing.T) {

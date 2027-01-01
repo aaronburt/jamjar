@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	VerdictAllowed = "allowed"
-	VerdictRefused = "refused"
-	VerdictUnclear = "unclear"
+	VerdictAllowed   = "allowed"
+	VerdictRefused   = "refused"
+	VerdictUnclear   = "unclear"
+	VerdictUnchecked = "unchecked"
 
 	AnswerAllowed = "allowed"
 	AnswerDenied  = "denied"

@@ -63,9 +63,11 @@ export function SearchSelect({
       }}
     >
       <Label className="block text-ui font-semibold text-ink">{label}</Label>
-      <Text slot="description" className="text-small text-ink-muted">
-        {hint}
-      </Text>
+      {hint === "" ? null : (
+        <Text slot="description" className="text-small text-ink-muted">
+          {hint}
+        </Text>
+      )}
       <div className="relative">
         <Input
           onKeyDownCapture={(event) => {

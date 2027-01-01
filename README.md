@@ -14,7 +14,7 @@ docker compose up --build --detach
 curl http://127.0.0.1:8080/healthz
 ```
 
-The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume and chat files in `jamjar_jobs`.
+The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume, with the files you add until their message is sent, and chat files in `jamjar_jobs`.
 
 ## Sign-in
 
@@ -57,6 +57,8 @@ Only OpenCode Go is checked against the real service. The others rest on Bifrost
 
 Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
 
+The model at the top right of a chat changes the model of that chat alone, from its next step on. The new model reads the whole chat again, along with the thinking saved from the old one. On the start page the same button sets the model for the chat you are about to start.
+
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the chat's later calls. The addresses below do not return it.
 
 Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.
@@ -73,6 +75,8 @@ The agent's commands go through its `run_command` tool. Each command runs in the
 
 All chats share the sandbox's 2 GB of memory, two processors and 512 processes. Chat folders have no size limit of their own.
 
+Files you add with the paperclip go into a folder named `uploads` inside the chat's folder, where its commands can read and change them. A file can be up to 100 MB, and a message can have 20. JamJar holds a file until you send the message, and deletes one that was never sent after a day. PDFs can be added, but the sandbox has no tools to read them yet.
+
 ## Web access
 
 A chat has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the chat, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
@@ -81,6 +85,7 @@ To switch web access on, choose the model for the safety check in Settings, unde
 
 - A refused call is not sent. The agent is told in one sentence what would fit and may try again.
 - If its next web call is refused too, or the classifier gives no usable answer twice, the chat waits for you to allow or deny that one call.
+- The shield at the top of a chat switches the safety check off for that chat. Every web call in it then waits for you to allow or deny it, and no classifier is needed.
 - The settings hold an off switch for web access and how strict the classifier is: lenient, balanced or strict.
 
 Three containers do the work:
