@@ -8,6 +8,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { ChatList } from "../parts/ChatList";
 import { Link, textLink } from "../parts/Link";
+import { useWide } from "../parts/useWide";
 import { ChatModel } from "./ChatControls";
 import { JobScreen } from "./JobScreen";
 import { Owner } from "./Owner";
@@ -81,6 +82,7 @@ export function SignedIn({
   titleRef,
   title,
 }: SignedInProps) {
+  const wide = useWide();
   const openID = screen.name === "job" ? screen.id : undefined;
   useEffect(() => {
     if (openID === undefined) {
@@ -168,6 +170,7 @@ export function SignedIn({
                   </h1>
                 }
                 jobs={state.jobs}
+                deleted={state.deleted}
                 onOlder={onOlder}
                 onSearch={jobs.search}
               />
@@ -220,6 +223,7 @@ export function SignedIn({
             jobs={jobs}
             found={screen.message}
             titleRef={titleRef}
+            onDeleted={() => router.go(wide ? "/" : "/chats")}
           />
         );
       }
@@ -240,6 +244,7 @@ export function SignedIn({
   return (
     <Shell
       jobs={state.jobs}
+      deleted={state.deleted}
       currentID={openID}
       at={screen.name}
       owner={owner}

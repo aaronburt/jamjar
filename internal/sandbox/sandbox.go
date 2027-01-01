@@ -129,6 +129,18 @@ func (c *Client) AddFile(ctx context.Context, file File, content io.Reader) (str
 	return added.Name, nil
 }
 
+func (c *Client) RemoveFolder(ctx context.Context, jobID int64) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.address+"/folders/"+strconv.FormatInt(jobID, 10), http.NoBody)
+	if err != nil {
+		return fmt.Errorf("address the sandbox: %w", err)
+	}
+	answer, err := c.send(request, "removal of a folder")
+	if err != nil {
+		return err
+	}
+	return answer.Close()
+}
+
 func (c *Client) send(request *http.Request, what string) (io.ReadCloser, error) {
 	request.Header.Set("Authorization", Authorization(c.key))
 	response, err := c.http.Do(request)

@@ -295,7 +295,7 @@ type stop struct {
 }
 
 func (r *Runner) pause(ctx context.Context, jobID int64, calls int) (stop, error) {
-	rows, err := r.store.JobMessages(ctx, jobID)
+	rows, err := r.messages(ctx, jobID)
 	if err != nil {
 		return stop{}, err
 	}
@@ -303,7 +303,7 @@ func (r *Runner) pause(ctx context.Context, jobID int64, calls int) (stop, error
 }
 
 func (r *Runner) deliverFiles(ctx context.Context, jobID int64) (note string, err error) {
-	rows, err := r.store.JobMessages(ctx, jobID)
+	rows, err := r.messages(ctx, jobID)
 	if err != nil {
 		return "", err
 	}
@@ -327,7 +327,7 @@ func (r *Runner) deliverFiles(ctx context.Context, jobID int64) (note string, er
 	if len(delivered) == 0 {
 		return note, nil
 	}
-	if rows, err = r.store.JobMessages(ctx, jobID); err != nil {
+	if rows, err = r.messages(ctx, jobID); err != nil {
 		return "", err
 	}
 	for _, row := range rows {
@@ -360,7 +360,7 @@ func (r *Runner) step(ctx context.Context, jobID int64, progress *live.Run) (sto
 			return stop{}, err
 		}
 	}
-	rows, err := r.store.JobMessages(ctx, job.ID)
+	rows, err := r.messages(ctx, job.ID)
 	if err != nil {
 		return stop{}, err
 	}
@@ -403,6 +403,14 @@ func (r *Runner) step(ctx context.Context, jobID int64, progress *live.Run) (sto
 	stopped, err := r.runTools(ctx, message, asked, seen, progress)
 	stopped.seen = seen
 	return stopped, err
+}
+
+func (r *Runner) messages(ctx context.Context, jobID int64) ([]store.Message, error) {
+	rows, err := r.store.JobMessages(ctx, jobID)
+	if err == nil && len(rows) == 0 {
+		return nil, store.ErrJobNotRunning
+	}
+	return rows, err
 }
 
 func lastMessageID(rows []store.Message) int64 {

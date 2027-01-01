@@ -85,6 +85,8 @@ Memory is a list of short notes that every chat is given. Read, add, edit and de
 
 What JamJar tells every model about how to work is in Settings, under Instructions. You can rewrite it, up to 4,000 characters, and put the built-in text back. Chats follow the new text from their next step. The safety check reads neither your notes nor these instructions.
 
+"Delete this chat", in the menu at the top of a chat, removes it with its messages and files, and stops it first if it is working. This can't be undone. Notes it added to memory stay, and so do its suggestions that still wait for your answer. Backups you made of the volumes still hold the chat.
+
 The magnifying glass above your chats searches their titles, your messages and JamJar's replies, and opens a chat at the message it found.
 
 ## Live updates

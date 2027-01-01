@@ -24,6 +24,7 @@ const (
 	Megabyte = 1_000_000
 
 	sweepEvery   = time.Hour
+	removeWait   = 5 * time.Minute
 	maxNameBytes = 200
 	maxExtension = 20
 )
@@ -44,10 +45,13 @@ type Store interface {
 	DeleteUnsentFilesBefore(ctx context.Context, before time.Time) error
 	WaitingFiles(ctx context.Context) (map[string]bool, error)
 	FileDelivered(ctx context.Context, id, name string) error
+	FoldersToRemove(ctx context.Context) ([]int64, error)
+	FolderRemoved(ctx context.Context, jobID int64) error
 }
 
 type Sandbox interface {
 	AddFile(ctx context.Context, file sandbox.File, content io.Reader) (name string, err error)
+	RemoveFolder(ctx context.Context, jobID int64) error
 }
 
 type Config struct {
@@ -60,13 +64,14 @@ type Config struct {
 
 type Keeper struct {
 	config Config
+	wake   chan struct{}
 }
 
 func New(config Config) (*Keeper, error) {
 	if err := os.MkdirAll(config.Folder, 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder for added files: %w", err)
 	}
-	return &Keeper{config: config}, nil
+	return &Keeper{config: config, wake: make(chan struct{}, 1)}, nil
 }
 
 func (k *Keeper) path(id string) string {
@@ -120,6 +125,18 @@ func (k *Keeper) Remove(ctx context.Context, id string) (bool, error) {
 	return true, k.forget(id)
 }
 
+func (k *Keeper) ChatDeleted(waitingFiles []string) error {
+	select {
+	case k.wake <- struct{}{}:
+	default:
+	}
+	var failures error
+	for _, id := range waitingFiles {
+		failures = errors.Join(failures, k.forget(id))
+	}
+	return failures
+}
+
 func (k *Keeper) Deliver(ctx context.Context, jobID int64, file store.File) (err error) {
 	waiting, err := os.Open(k.path(file.ID))
 	if err != nil {
@@ -150,12 +167,37 @@ func (k *Keeper) Run(ctx context.Context) {
 		if err := k.Sweep(ctx); err != nil && ctx.Err() == nil {
 			k.config.Logger.ErrorContext(ctx, "files that were never sent could not be cleaned up", "error", err)
 		}
+		if err := k.RemoveFolders(ctx); err != nil && ctx.Err() == nil {
+			k.config.Logger.ErrorContext(ctx, "the files of a deleted chat could not be removed and will be tried again", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-k.wake:
 		}
 	}
+}
+
+func (k *Keeper) RemoveFolders(ctx context.Context) error {
+	jobIDs, err := k.config.Store.FoldersToRemove(ctx)
+	if err != nil {
+		return err
+	}
+	var failures error
+	for _, jobID := range jobIDs {
+		failures = errors.Join(failures, k.removeFolder(ctx, jobID))
+	}
+	return failures
+}
+
+func (k *Keeper) removeFolder(ctx context.Context, jobID int64) error {
+	limited, cancel := context.WithTimeout(ctx, removeWait)
+	defer cancel()
+	if err := k.config.Sandbox.RemoveFolder(limited, jobID); err != nil {
+		return err
+	}
+	return k.config.Store.FolderRemoved(ctx, jobID)
 }
 
 func (k *Keeper) Sweep(ctx context.Context) error {

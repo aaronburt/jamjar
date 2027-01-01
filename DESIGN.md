@@ -122,6 +122,7 @@ Colours are roles. Use the role, never a value.
 - Changing, removing and signing out are quiet icon buttons in a row, each with a name that says what it acts on. An AddButton sits at the right of its Section's title and opens a form on a Well, with Save and Cancel.
 - Segmented is a choice of two to four short words side by side. The chosen one is filled and bold.
 - Settings are saved as they are changed, except the instructions, the boxes of the safety check, a note, the owner's name, the password, and a provider's key or address, which have a Save button.
+- Deleting a chat is the last row of the chat's menu, in `danger`, below a line when other rows are above it. It asks in a Dialog first.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
 - A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.

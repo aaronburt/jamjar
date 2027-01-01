@@ -42,6 +42,7 @@ func New(config Config) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /commands", h.postCommand)
 	mux.HandleFunc("POST /files", h.postFile)
+	mux.HandleFunc("DELETE /folders/{job}", h.deleteFolder)
 	return h.requireKey(mux)
 }
 

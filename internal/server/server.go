@@ -45,6 +45,7 @@ type Store interface {
 	ChangeJob(ctx context.Context, jobID int64, change store.JobChange) (store.Job, bool, error)
 	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	MarkJobDone(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
+	DeleteJob(ctx context.Context, jobID int64) (waitingFiles []string, found bool, err error)
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
 	AnswerCheck(ctx context.Context, jobID, checkID int64, answer string, at time.Time) (store.Job, store.Check, error)
 	Memory(ctx context.Context) (store.Memory, error)
@@ -66,11 +67,13 @@ type JobRunner interface {
 type HeadingKeeper interface {
 	Heading() string
 	Wake()
+	ChatDeleted(jobID int64)
 }
 
 type FileKeeper interface {
 	Add(ctx context.Context, name string, content io.Reader) (store.File, error)
 	Remove(ctx context.Context, id string) (bool, error)
+	ChatDeleted(waitingFiles []string) error
 }
 
 type Config struct {
@@ -188,6 +191,7 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/jobs", s.requireSession(s.getJobs))
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
 	mux.HandleFunc("PUT /api/jobs/{id}", s.requireSession(s.putJob))
+	mux.HandleFunc("DELETE /api/jobs/{id}", s.requireSession(s.deleteJob))
 	mux.HandleFunc("POST /api/uploads", s.requireSession(s.postUpload))
 	mux.HandleFunc("DELETE /api/uploads/{id}", s.requireSession(s.deleteUpload))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))

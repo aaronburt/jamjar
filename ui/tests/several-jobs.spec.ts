@@ -9,15 +9,11 @@ import {
 } from "./core";
 import { gate } from "./stand-in";
 
-async function expectCannotEnd(page: Page, isMobile: boolean) {
+async function expectCannotEnd(page: Page) {
   const more = page.getByRole("button", { name: "More for this chat" });
-  if (!isMobile) {
-    await expect(more).toBeHidden();
-    return;
-  }
   await more.click();
   await expect(
-    page.getByRole("switch", { name: "Safety check" }),
+    page.getByRole("button", { name: "Delete this chat" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark as done" })).toBeHidden();
   await page.keyboard.press("Escape");
@@ -25,7 +21,7 @@ async function expectCannotEnd(page: Page, isMobile: boolean) {
 
 signedInTest(
   "a job past the limit says it is queued, and starts when the limit is raised",
-  async ({ page, standIn, isMobile }) => {
+  async ({ page, standIn }) => {
     const never = gate();
     standIn.replies.push(
       { pieces: ["Busy."], beforeEnd: never.closed },
@@ -52,7 +48,7 @@ signedInTest(
     await expect(main).toContainText(
       "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
     );
-    await expectCannotEnd(page, isMobile);
+    await expectCannotEnd(page);
     await expectAccessible(page);
 
     await page.request.put("/api/settings", {
@@ -105,7 +101,7 @@ signedInTest(
 
 signedInTest(
   "a question waits for the owner, and the job can then be marked done",
-  async ({ page, standIn, isMobile }) => {
+  async ({ page, standIn }) => {
     standIn.replies.push(
       {
         pieces: ["I found two folders."],
@@ -137,7 +133,7 @@ signedInTest(
     await expect(
       page.getByRole("region", { name: "Conversation" }),
     ).toBeFocused();
-    await expectCannotEnd(page, isMobile);
+    await expectCannotEnd(page);
     await page.getByLabel("Add to this chat").fill("The second");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(main).toContainText("Thank you.");

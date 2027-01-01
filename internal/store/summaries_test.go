@@ -30,7 +30,7 @@ func TestTheMostRecentlyActiveChatsAreSummarisedFirst(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []JobSummary{
-		{Title: "First again", Summary: "It was first.", Status: StatusDone},
-		{Title: "third", Status: StatusWaiting},
+		{JobID: first.ID, Title: "First again", Summary: "It was first.", Status: StatusDone},
+		{JobID: third.ID, Title: "third", Status: StatusWaiting},
 	}, recent)
 }

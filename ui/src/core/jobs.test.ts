@@ -866,3 +866,62 @@ test("a search asks for the words as they were typed", async () => {
   expect(await jobs.search("a & b")).toEqual(found);
   expect(calls).toEqual([["GET", "/api/search?q=a%20%26%20b"]]);
 });
+
+test("a deleted chat leaves the list and does not come back", async () => {
+  const { jobs, store, calls } = jobsAnswering((method) =>
+    method === "DELETE" ? undefined : { jobs: [job("2"), job("1")] },
+  );
+  await jobs.load();
+
+  expect(await jobs.remove("2")).toEqual({ ok: true });
+  jobs.hear({ type: "deleted", job_id: "2" });
+  jobs.hear({ type: "job", job: job("2") });
+  await jobs.load();
+
+  expect(calls.filter(([method]) => method === "DELETE")).toEqual([
+    ["DELETE", "/api/jobs/2"],
+  ]);
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["1"]);
+});
+
+test("a chat that another device already deleted counts as deleted", async () => {
+  const { jobs } = jobsAnswering(() => {
+    throw new ApiError(404, "job_not_found");
+  });
+  expect(await jobs.remove("1")).toEqual({ ok: true });
+});
+
+test("a chat that could not be deleted stays", async () => {
+  const { jobs, store } = jobsAnswering(
+    () => {
+      throw new ApiError(500, "internal_error");
+    },
+    { ...emptyJobs, jobs: [job("1")] },
+  );
+  expect(await jobs.remove("1")).toEqual({ ok: false, problem: "failed" });
+  expect(store.get().jobs).toHaveLength(1);
+});
+
+test("an open chat that another device deletes is shown as gone", async () => {
+  const { jobs, store } = jobsAnswering(openJobOne);
+  await jobs.open("1");
+
+  jobs.hear({ type: "deleted", job_id: "1" });
+
+  expect(store.get().jobs).toEqual([]);
+  expect(store.get().open?.reading).toBe("missing");
+});
+
+test("a chat deleted while the page was offline is gone after the next read", async () => {
+  let listed = [job("3"), job("2")];
+  const { jobs, store } = jobsAnswering(() => ({ jobs: listed, more: true }), {
+    ...emptyJobs,
+    jobs: [job("1")],
+  });
+  await jobs.load();
+  listed = [job("3"), job("15")];
+
+  await jobs.load();
+
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["3", "15", "1"]);
+});

@@ -272,6 +272,7 @@ func TestAnUnknownJobIsNotFound(t *testing.T) {
 		{http.MethodPost, "/api/jobs/7/messages", withMessage("hello")},
 		{http.MethodPost, "/api/jobs/7/stop", ""},
 		{http.MethodPost, "/api/jobs/7/done", ""},
+		{http.MethodDelete, "/api/jobs/7", ""},
 	} {
 		response := h.do(request.method, request.path, request.body, cookie)
 		require.Equal(t, http.StatusNotFound, response.Code, request.path)
@@ -301,6 +302,7 @@ func TestEveryJobAddressNeedsASession(t *testing.T) {
 		{http.MethodPost, "/api/jobs/" + job.ID + "/messages", withMessage("hello")},
 		{http.MethodPost, "/api/jobs/" + job.ID + "/stop", ""},
 		{http.MethodPost, "/api/jobs/" + job.ID + "/done", ""},
+		{http.MethodDelete, "/api/jobs/" + job.ID, ""},
 	} {
 		response := h.do(request.method, request.path, request.body, nil)
 		require.Equal(t, http.StatusUnauthorized, response.Code, request.path)
@@ -434,4 +436,28 @@ func TestAJobWhoseStoredMessageCannotBeReadAnswersAnInternalError(t *testing.T) 
 	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	assert.Equal(t, http.StatusInternalServerError, response.Code)
+}
+
+func TestDeletingAWorkingChatStopsItTellsEveryPageAndKeepsItsNotes(t *testing.T) {
+	h := newHarness(t, publicAddress)
+	cookie := h.signedInWithAModel()
+	job := h.startJob(cookie, "Find a train")
+	id := h.stored(job).ID
+	require.NoError(t, h.store.SetJobStatus(t.Context(), id, store.StatusRunning, h.now))
+	note := h.suggest(job, store.NoteRequest{Action: store.NoteAdd, Text: "No early trains."})
+	require.NoError(t, h.store.AnswerNoteRequest(t.Context(), note, true, h.now))
+	conn := h.watchLive(cookie)
+
+	response := h.do(http.MethodDelete, "/api/jobs/"+job.ID, "", cookie)
+
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	assert.Equal(t, liveBody{Type: "deleted", JobID: job.ID}, readLive(t, conn))
+	assert.Equal(t, liveBody{Type: "notes"}, readLive(t, conn))
+	assert.Equal(t, []int64{id}, h.jobs.cancelledJobs())
+	assert.Equal(t, []int64{id}, h.headings.deleted)
+	requireError(t, h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie), http.StatusNotFound, "job_not_found")
+	requireError(t, h.do(http.MethodDelete, "/api/jobs/"+job.ID, "", cookie), http.StatusNotFound, "job_not_found")
+	assert.JSONEq(t, `{"jobs":[],"more":false}`, h.do(http.MethodGet, "/api/jobs", "", cookie).Body.String())
+	notes := decode[memoryJSON](t, h.do(http.MethodGet, "/api/notes", "", cookie)).Notes
+	assert.Equal(t, []noteJSON{{ID: 1, Text: "No early trains.", ChatDeleted: true, UpdatedAt: "2027-01-01T12:00:00Z"}}, notes)
 }

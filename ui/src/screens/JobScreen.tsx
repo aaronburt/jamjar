@@ -1,4 +1,4 @@
-import { CheckIcon, DotsThreeIcon } from "@phosphor-icons/react";
+import { CheckIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { fileLimits } from "../core/added-files";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../core/words";
 import { Banner } from "../parts/Banner";
 import { useServiceName } from "../parts/ServiceName";
+import { Dialog } from "../parts/Dialog";
 import { Conversation } from "../parts/Conversation";
 import { NoteRequestBlock } from "../parts/NoteRequestBlock";
 import { Lid } from "../parts/Lid";
@@ -45,6 +46,7 @@ interface JobScreenProps {
   jobs: Jobs;
   found?: number;
   titleRef: Ref<HTMLHeadingElement>;
+  onDeleted: () => void;
 }
 
 const nearTheEnd = 48;
@@ -100,6 +102,7 @@ export function JobScreen({
   jobs,
   found,
   titleRef,
+  onDeleted,
 }: JobScreenProps) {
   const name = useServiceName();
   const now = useNow();
@@ -108,6 +111,7 @@ export function JobScreen({
     headline: string;
     words: string;
   }>();
+  const [deleting, setDeleting] = useState<"asking" | "busy">();
   const [answerProblem, setAnswerProblem] = useState<string>();
   const live = state.live[job.id];
   const turns = conversation(open.messages, open.checks, job, live);
@@ -159,6 +163,20 @@ export function JobScreen({
         how === "stop"
           ? "JamJar could not stop this chat."
           : "JamJar could not mark this chat as done.",
+      words: problemWords(outcome.problem),
+    });
+  };
+
+  const remove = async () => {
+    setDeleting("busy");
+    const outcome = await jobs.remove(job.id);
+    if (outcome.ok) {
+      onDeleted();
+      return;
+    }
+    setDeleting(undefined);
+    setEndProblem({
+      headline: "JamJar could not delete this chat.",
       words: problemWords(outcome.problem),
     });
   };
@@ -227,7 +245,7 @@ export function JobScreen({
               onChange={change}
             />
           </div>
-          <div className={`flex-none ${canEnd ? "" : "wide:hidden"}`}>
+          <div className="flex-none">
             <Panel
               name="More for this chat"
               width="menu"
@@ -251,20 +269,28 @@ export function JobScreen({
                     ) : null}
                     <MemorySwitch on={job.memory} onChange={switchPermission} />
                   </div>
+                  <hr className="my-1 border-t-2 border-hairline wide:hidden" />
                   {canEnd ? (
-                    <>
-                      <hr className="my-1 border-t-2 border-hairline wide:hidden" />
-                      <PanelRow
-                        icon={CheckIcon}
-                        onPress={() => {
-                          close();
-                          void end("markDone");
-                        }}
-                      >
-                        Mark as done
-                      </PanelRow>
-                    </>
+                    <PanelRow
+                      icon={CheckIcon}
+                      onPress={() => {
+                        close();
+                        void end("markDone");
+                      }}
+                    >
+                      Mark as done
+                    </PanelRow>
                   ) : null}
+                  <PanelRow
+                    icon={TrashIcon}
+                    danger
+                    onPress={() => {
+                      close();
+                      setDeleting("asking");
+                    }}
+                  >
+                    Delete this chat
+                  </PanelRow>
                 </>
               )}
             </Panel>
@@ -346,6 +372,19 @@ export function JobScreen({
           ) : null}
         </div>
       </section>
+      {deleting ? (
+        <Dialog
+          title="Delete this chat?"
+          keep="Keep it"
+          remove="Delete this chat"
+          busy={deleting === "busy"}
+          onKeep={() => setDeleting(undefined)}
+          onRemove={() => void remove()}
+        >
+          Its messages and files can’t be brought back. Notes it added to memory
+          stay.
+        </Dialog>
+      ) : null}
       <output className="sr-only">
         {asking || paused ? (
           `This chat is waiting for you. ${asked}`
