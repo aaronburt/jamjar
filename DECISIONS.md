@@ -1456,6 +1456,17 @@ Ask level: Strict
 - Revisit when: Jobs wait for the owner too often, or a bad call gets through.
 - Check: none yet; the core's tests and the stack check of milestone 2.
 
+### D136 Small details inside searching and page reading
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building D134 raised choices it did not cover.
+- Decision: Only Docker's private network keeps others from the web server; there is no shared key between it and the core. A page's text is cut at 24,000 characters so its links fit in the 32,000. A page counts as loaded when its network goes quiet, or is read as it stands after 30 seconds. Memory limits are 256 MB for the web server, 1 GB and two processors for the browser and 512 MB for SearXNG. The agent is told which search engine blocked JamJar, and the container check accepts that as an answer. Existing installs run scripts/setup.sh again to add SearXNG's key.
+- Options considered: Approve as listed (built and passing). Change some.
+- Consequences: The three web containers use about 170 MB together after light use.
+- Revisit when: Pages are cut too short, or another container joins the web server's network.
+- Check: scripts/checks/web.sh and the tests in internal/web.
+
 ## Proposed
 
 ## Delegations
