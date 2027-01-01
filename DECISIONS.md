@@ -257,6 +257,17 @@ Ask level: Strict
 - Revisit when: The owner wants to add or rotate keys from the web page.
 - Check: none
 
+### D25 The MCP call classifier is part of the first version
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D9 gates every MCP call with a classifier that checks it against the conversation, plus an off switch per server. The first version needed either that or a stand-in.
+- Decision: The classifier is built in the first version. There is no stand-in approval scheme.
+- Options considered: A setting per server (off, ask or allow; no check on allowed servers; easy to extend). Ask for every call (simplest; unattended jobs barely usable; easy to extend). Build the classifier first (real design from day one; longer first version and a cost per call; nothing to replace later).
+- Consequences: No stand-in to replace later. Every outside action adds a model call and its cost, and the first version takes longer. Which model judges, what it sees and what happens on a refusal are still to be decided.
+- Revisit when: The per-call cost or delay of the classifier becomes a problem.
+- Check: none
+
 ## Proposed
 
 ## Delegations
