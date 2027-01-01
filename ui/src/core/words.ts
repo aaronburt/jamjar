@@ -45,19 +45,84 @@ export function statusLine(
     return word;
   }
   const ended = new Date(updatedAt);
-  if (ended.toDateString() === now.toDateString()) {
-    const time = ended.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    return `${word} at ${time}`;
-  }
-  const day = ended.toLocaleDateString("en-GB", {
+  return ended.toDateString() === now.toDateString()
+    ? `${word} at ${clockTime(ended)}`
+    : `${word} on ${dayOf(ended, now)}`;
+}
+
+function clockTime(moment: Date): string {
+  return moment.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function dayOf(moment: Date, now: Date): string {
+  return moment.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
-    year: ended.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    year: moment.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
-  return `${word} on ${day}`;
+}
+
+export function momentWords(moment: Date, now: Date): string {
+  const near = [
+    [-1, "yesterday"],
+    [0, "today"],
+    [1, "tomorrow"],
+  ] as const;
+  const found = near.find(([days]) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() + days);
+    return day.toDateString() === moment.toDateString();
+  });
+  const day = found ? found[1] : `on ${dayOf(moment, now)}`;
+  return `${day} at ${clockTime(moment)}`;
+}
+
+export function sinceWords(moment: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - moment.getTime()) / 60_000);
+  if (minutes < 2) {
+    return "just now";
+  }
+  if (moment.toDateString() !== now.toDateString()) {
+    return momentWords(moment, now);
+  }
+  if (minutes < 60) {
+    return `${minutes} minutes ago`;
+  }
+  const hours = Math.floor(minutes / 60);
+  return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+}
+
+const browsers: [RegExp, string][] = [
+  [/Edg(e|A|iOS)?\//, "Edge"],
+  [/OPR\//, "Opera"],
+  [/SamsungBrowser\//, "Samsung Internet"],
+  [/(Firefox|FxiOS)\//, "Firefox"],
+  [/(Chrome|CriOS)\//, "Chrome"],
+  [/Version\/.*Safari\//, "Safari"],
+];
+
+const systems: [RegExp, string][] = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Windows/, "Windows"],
+  [/CrOS/, "ChromeOS"],
+  [/Macintosh/, "Mac"],
+  [/Linux/, "Linux"],
+];
+
+export function deviceName(userAgent: string): string {
+  const named = (list: [RegExp, string][]) =>
+    list.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const browser = named(browsers);
+  const system = named(systems);
+  if (!system) {
+    return browser ?? "Unknown browser";
+  }
+  return `${browser ?? "Unknown browser"} on ${system}`;
 }
 
 interface Request {

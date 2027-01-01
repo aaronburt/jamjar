@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { ApiError, type Api } from "./api";
+import { noPasskeys } from "./passkeys-stand-in";
+import type { PasskeyBrowser } from "./passkeys";
 import {
   createSession,
   passwordLengthProblem,
@@ -8,7 +10,10 @@ import {
 } from "./session";
 import { createStore } from "./store";
 
-function sessionAnswering(answers: (() => unknown)[]) {
+function sessionAnswering(
+  answers: (() => unknown)[],
+  browser: PasskeyBrowser = noPasskeys,
+) {
   const calls: unknown[][] = [];
   const api: Api = {
     call: (...call) => {
@@ -21,7 +26,7 @@ function sessionAnswering(answers: (() => unknown)[]) {
     },
   };
   const store = createStore<SessionState>({ known: false });
-  return { calls, store, session: createSession(api, store) };
+  return { calls, store, session: createSession(api, store, browser) };
 }
 
 function refusing(status: number, code: string, retryAfterSeconds?: number) {
@@ -32,7 +37,7 @@ function refusing(status: number, code: string, retryAfterSeconds?: number) {
 
 test("loading asks the core whether a password is set and who is signed in", async () => {
   const { session, store, calls } = sessionAnswering([
-    () => ({ password_set: true, signed_in: false }),
+    () => ({ password_set: true, signed_in: false, passkey_set: false }),
   ]);
 
   await session.load();
@@ -42,6 +47,7 @@ test("loading asks the core whether a password is set and who is signed in", asy
     known: true,
     passwordSet: true,
     signedIn: false,
+    passkeySet: false,
   });
 });
 
@@ -62,9 +68,14 @@ test("checking again shows the password screen only when the core says nobody is
     () => {
       throw new TypeError("Failed to fetch");
     },
-    () => ({ password_set: true, signed_in: false }),
+    () => ({ password_set: true, signed_in: false, passkey_set: false }),
   ]);
-  store.set({ known: true, passwordSet: true, signedIn: true });
+  store.set({
+    known: true,
+    passwordSet: true,
+    signedIn: true,
+    passkeySet: false,
+  });
 
   await session.check();
   expect(store.get()).toMatchObject({ known: true, signedIn: true });
@@ -75,7 +86,7 @@ test("checking again shows the password screen only when the core says nobody is
 
 test("setting the first password signs this browser in", async () => {
   const { session, store, calls } = sessionAnswering([
-    () => ({ password_set: true, signed_in: true }),
+    () => ({ password_set: true, signed_in: true, passkey_set: false }),
   ]);
 
   const outcome = await session.setPassword("fifteen characters");
@@ -88,12 +99,13 @@ test("setting the first password signs this browser in", async () => {
     known: true,
     passwordSet: true,
     signedIn: true,
+    passkeySet: false,
   });
 });
 
 test("signing in with the right password signs this browser in", async () => {
   const { session, store, calls } = sessionAnswering([
-    () => ({ password_set: true, signed_in: true }),
+    () => ({ password_set: true, signed_in: true, passkey_set: false }),
   ]);
 
   const outcome = await session.signIn("the right password");
@@ -109,7 +121,12 @@ test("a wrong password is reported as wrong and signs nobody in", async () => {
   const { session, store } = sessionAnswering([
     refusing(401, "wrong_password"),
   ]);
-  store.set({ known: true, passwordSet: true, signedIn: false });
+  store.set({
+    known: true,
+    passwordSet: true,
+    signedIn: false,
+    passkeySet: false,
+  });
 
   const outcome = await session.signIn("a wrong password");
 
@@ -173,4 +190,62 @@ test("a wait is said in minutes and seconds", () => {
   expect(waitInWords(120)).toBe("2 minutes");
   expect(waitInWords(45)).toBe("45 seconds");
   expect(waitInWords(1)).toBe("1 second");
+});
+
+const signedInAnswer = () => ({
+  password_set: true,
+  signed_in: true,
+  passkey_set: true,
+});
+
+test("a passkey signs in with what the browser made of the core's request", async () => {
+  const { session, store, calls } = sessionAnswering(
+    [() => ({ publicKey: "request" }), signedInAnswer],
+    { ...noPasskeys, use: async (options) => ({ answerTo: options }) },
+  );
+
+  expect(await session.signInWithPasskey()).toEqual({ ok: true });
+
+  expect(calls).toEqual([
+    ["POST", "/api/session/passkey/options"],
+    ["POST", "/api/session/passkey", { credential: { answerTo: "request" } }],
+  ]);
+  expect(store.get()).toMatchObject({ signedIn: true, passkeySet: true });
+});
+
+test.each([
+  ["NotAllowedError", "passkey_cancelled"],
+  ["SecurityError", "passkey_wrong_address"],
+  ["SomethingElse", "passkey_failed"],
+])("a browser that stops with %s is %s", async (name, problem) => {
+  const { session } = sessionAnswering([() => ({ publicKey: "request" })], {
+    ...noPasskeys,
+    use: () => Promise.reject(new DOMException("stopped", name)),
+  });
+
+  expect(await session.signInWithPasskey()).toEqual({ ok: false, problem });
+});
+
+test("a passkey the core refuses is said so", async () => {
+  const { session } = sessionAnswering(
+    [() => ({ publicKey: "request" }), refusing(401, "passkey_refused")],
+    { ...noPasskeys, use: async () => "answer" },
+  );
+
+  expect(await session.signInWithPasskey()).toEqual({
+    ok: false,
+    problem: "passkey_refused",
+  });
+});
+
+test("signing out asks the core and then shows who is signed in", async () => {
+  const { session, store, calls } = sessionAnswering([
+    () => undefined,
+    () => ({ password_set: true, signed_in: false, passkey_set: true }),
+  ]);
+
+  expect(await session.signOut()).toEqual({ ok: true });
+
+  expect(calls[0]).toEqual(["DELETE", "/api/session"]);
+  expect(store.get()).toMatchObject({ signedIn: false, passkeySet: true });
 });

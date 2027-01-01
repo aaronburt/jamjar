@@ -1641,6 +1641,50 @@ Ask level: Strict
 - Revisit when: An owner's model server needs a password.
 - Check: internal/providers, internal/agent, internal/server, ui/tests/providers.spec.ts and ui/tests/several-jobs.spec.ts.
 
+### D154 A passkey alone signs the owner in
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D10 chose a password and passkeys, and D60 left open whether a passkey replaces the password or adds to it.
+- Decision: A passkey signs the owner in by itself. JamJar insists that the device was unlocked with a fingerprint, face or PIN every time. The password stays as the other way in.
+- Options considered: Passkey alone (one touch; a fake sign-in page can't use it; anyone who can unlock the device can sign in). Password, then passkey (a stolen password is useless by itself; a lost passkey locks the owner out without a recovery route).
+- Consequences: Two ways in, so a lost device does not lock the owner out. The password keeps its 15 character minimum (D63).
+- Revisit when: The owner uses JamJar on a device others can unlock.
+- Check: the passkey tests in internal/server and ui/tests/passkeys.spec.ts
+
+### D155 Adding a passkey asks for the password
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A passkey lasts until it is removed, while a sign-in ends after 24 hours (D61), and a passkey alone signs the owner in (D154).
+- Decision: Adding a passkey needs the current password, as changing the password does.
+- Options considered: Ask for the password (a borrowed browser can't become lasting access; typed once per passkey; a field the drawing lacks). Being signed in is enough (one press, as drawn; a minute at the owner's browser can give lasting access).
+- Consequences: A wrong password here counts towards the pause on password guesses (D56).
+- Revisit when: The owner can no longer type the password but is still signed in.
+- Check: the passkey tests in internal/server
+
+### D156 Small details of passkeys and signed-in devices
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D10, D29, D39, D114, D154 and D155 fix passkeys and the devices screen. What they left open was approved as a list.
+- Decision: Passkeys belong to the public address (D55); changing it makes them stop working, and a bare IP address can't have them. The owner names a passkey, starting from the browser and system. Removing one asks first and signs no device out. Changing the password keeps passkeys. A passkey whose use counter goes backwards is refused and logged. Passkeys are stored unencrypted, because only their public half is held. A passkey request lasts 5 minutes, works once and is kept in memory, at most 1,000 at a time. The password minimum stays 15 characters and a sign-in 24 hours. Addresses: GET /api/sessions, DELETE /api/sessions/{id}, GET /api/passkeys, POST /api/passkeys/options, POST /api/passkeys, DELETE /api/passkeys/{id}, POST /api/session/passkey/options, POST /api/session/passkey. Library: go-webauthn 0.18.2.
+- Options considered: Approve as listed (the simplest choices that fit the earlier records). Change some.
+- Consequences: Moving JamJar to another address means adding passkeys again, after a password sign-in.
+- Revisit when: JamJar needs to be reached at two addresses.
+- Check: internal/passkeys, internal/server and ui/tests/passkeys.spec.ts
+
+### D157 What a person sees calls a job a chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked to "Call them Chats not Jobs".
+- Decision: Every word in the page, the page's addresses (/chats and /chats/ with the number), DESIGN.md, the README and the note "JamJar hit an unexpected fault while running this chat." say chat. The API (/api/jobs and its JSON), the database, the sandbox folders, the setting jobs_at_once and the names in the code still say job.
+- Options considered: Chats (the owner's own word). Jobs (the word until now).
+- Consequences: The screens and the code use two words for one thing. This changes the addresses in D121 and D123 and the wording in D117, D146 and D153.
+- Revisit when: The two words cause a mistake, or the API gets other users.
+- Check: ui/src/core/router.test.ts and the browser tests.
+
 ## Proposed
 
 ## Delegations

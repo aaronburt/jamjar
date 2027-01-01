@@ -16,13 +16,14 @@ export const startLink =
   "flex min-h-control flex-none items-center justify-center rounded-pill border-2 border-ink px-5 text-ui font-bold text-ink no-underline hover:bg-surface-hover";
 
 export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
+  const atSettings = at === "settings" || at === "devices";
   return (
     <div className="flex h-dvh flex-col bg-page font-sans text-ink wide:flex-row">
       <JobBar
         jobs={jobs}
         currentID={currentID}
         showSettings={at !== "job"}
-        atSettings={at === "settings"}
+        atSettings={atSettings}
       />
       <nav
         aria-label="Chats"
@@ -32,8 +33,8 @@ export function Shell({ jobs, currentID, at, onOlder, children }: ShellProps) {
           <span className="font-display text-title-sm">JamJar</span>
           <Link
             to="/settings"
-            current={at === "settings"}
-            className={`${settingsLink} ${at === "settings" ? "font-bold" : ""}`}
+            current={atSettings}
+            className={`${settingsLink} ${atSettings ? "font-bold" : ""}`}
           >
             Settings
           </Link>

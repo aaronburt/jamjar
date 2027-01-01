@@ -2,7 +2,7 @@
 
 A self-hosted agent service: start a chat and it does the work in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, password sign-in, chats, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page sets the password, starts chats and shows them working.
+So far this is the core program with its database, sign-in with a password or passkeys, chats, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page sets the password, starts chats and shows them working.
 
 ## Run
 
@@ -22,7 +22,25 @@ Until a password is set, whoever reaches JamJar first sets it, so open <http://l
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
-JamJar must know the address you reach it at. It starts as `http://localhost:8080`. When you put a proxy in front, set the line `JAMJAR_PUBLIC_URL=https://your.address` in `.env` and restart.
+A passkey signs you in with your fingerprint, face or a security key. Add one in Settings, under Signed-in devices, where you can also end another device's session. An open page on that device can take up to 30 seconds to notice. A passkey signs in by itself, so JamJar asks for your password before it adds one. The password keeps working beside it.
+
+## Reaching it from other devices
+
+JamJar listens only on the server itself, at `127.0.0.1:8080`, and speaks plain HTTP. To reach it from elsewhere, put a reverse proxy or a VPN that brings its own HTTPS in front of it. Then tell JamJar the new address in `.env` and restart it:
+
+```sh
+JAMJAR_PUBLIC_URL=https://jamjar.example.com
+```
+
+```sh
+docker compose up --detach
+```
+
+- With [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy), which fetches its own certificate, two lines in the Caddyfile are enough: the address `jamjar.example.com` followed by `reverse_proxy 127.0.0.1:8080`. It has to run on the server itself, not in a container of its own.
+- With [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve), `tailscale serve --bg 8080` gives your own devices an `https://` address ending in `.ts.net`.
+- Any other proxy has to pass WebSocket connections on, or chats will not update live.
+
+Sign-in works only at the address in `JAMJAR_PUBLIC_URL`. Passkeys need that address to be `https://` with a domain name, or localhost; on a bare IP address only the password works. Passkeys belong to the address they were added at, so after changing it, sign in with your password and add them again.
 
 ## Models
 

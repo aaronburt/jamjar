@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from "react";
+import { passkeyWords, type PasskeyProblem } from "../core/passkeys";
 import {
   maxPasswordLength,
   minPasswordLength,
   passwordLengthProblem,
   waitInWords,
-  type Outcome,
+  type Refusal,
   type Session,
 } from "../core/session";
 import { Banner } from "../parts/Banner";
@@ -15,10 +16,11 @@ import { PasswordField } from "../parts/Field";
 interface PasswordScreenProps {
   session: Session;
   passwordSet: boolean;
+  passkeySet: boolean;
   titleRef: Ref<HTMLHeadingElement>;
 }
 
-type Problem = Exclude<Outcome, { ok: true }> | { problem: "empty" };
+type Problem = Refusal | { problem: "empty" };
 
 function tooShort(length: number): string {
   return `That password has ${length} ${length === 1 ? "character" : "characters"}. It needs at least ${minPasswordLength}.`;
@@ -79,12 +81,16 @@ function usePause() {
 export function PasswordScreen({
   session,
   passwordSet,
+  passkeySet,
   titleRef,
 }: PasswordScreenProps) {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<Problem>();
   const [rejected, setRejected] = useState("");
   const [busy, setBusy] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyProblem, setPasskeyProblem] = useState<PasskeyProblem>();
+  const offersPasskey = passkeySet && session.canUsePasskeys();
   const input = useRef<HTMLInputElement>(null);
   const { pause, start: startPause } = usePause();
   const paused = pause !== undefined;
@@ -99,7 +105,24 @@ export function PasswordScreen({
     input.current?.focus();
   };
 
+  const signInWithPasskey = async () => {
+    setProblem(undefined);
+    setPasskeyProblem(undefined);
+    setPasskeyBusy(true);
+    const outcome = await session.signInWithPasskey();
+    setPasskeyBusy(false);
+    if (outcome.ok) {
+      return;
+    }
+    if (outcome.problem === "failed" || outcome.problem === "unreachable") {
+      setProblem(outcome);
+    } else if (outcome.problem.startsWith("passkey")) {
+      setPasskeyProblem(outcome.problem as PasskeyProblem);
+    }
+  };
+
   const submit = async () => {
+    setPasskeyProblem(undefined);
     if (passwordSet && password === "") {
       refuse({ problem: "empty" });
       return;
@@ -119,7 +142,11 @@ export function PasswordScreen({
     }
   };
 
-  const action = passwordSet ? "Sign in" : "Set password and sign in";
+  const action = !passwordSet
+    ? "Set password and sign in"
+    : offersPasskey
+      ? "Sign in with password"
+      : "Sign in";
   return (
     <EntryCard
       title={passwordSet ? "Sign in" : "Set your password"}
@@ -151,6 +178,35 @@ export function PasswordScreen({
           again.
         </Banner>
       ) : null}
+      {passkeyProblem ? (
+        <Banner headline="The passkey did not sign you in.">
+          {passkeyWords(passkeyProblem)}
+        </Banner>
+      ) : null}
+      {offersPasskey ? (
+        <>
+          <Button
+            type="button"
+            wide
+            busy={passkeyBusy}
+            unavailable={busy}
+            onPress={() => void signInWithPasskey()}
+          >
+            Sign in with a passkey
+          </Button>
+          <p className="flex items-center gap-4 text-small text-ink-muted">
+            <span
+              aria-hidden="true"
+              className="flex-1 border-t-2 border-hairline"
+            />
+            or
+            <span
+              aria-hidden="true"
+              className="flex-1 border-t-2 border-hairline"
+            />
+          </p>
+        </>
+      ) : null}
       <form
         noValidate
         className="flex flex-col gap-6"
@@ -173,7 +229,13 @@ export function PasswordScreen({
           inputRef={input}
           onChange={setPassword}
         />
-        <Button type="submit" wide busy={busy} unavailable={paused}>
+        <Button
+          type="submit"
+          wide
+          kind={offersPasskey ? "secondary" : "primary"}
+          busy={busy}
+          unavailable={paused || passkeyBusy}
+        >
           {action}
         </Button>
       </form>

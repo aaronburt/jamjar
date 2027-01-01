@@ -23,14 +23,14 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore(standIn: StandIn) {
+async function startCore(standIn: StandIn, host: string) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
   }
   const folder = mkdtempSync(join(tmpdir(), "jamjar-page-test-"));
   const port = await freePort();
-  const address = `http://127.0.0.1:${port}`;
+  const address = `http://${host}:${port}`;
   const core = spawn(program, [], {
     env: {
       JAMJAR_LISTEN_ADDRESS: `127.0.0.1:${port}`,
@@ -75,6 +75,7 @@ export const test = base.extend<{
   standIn: StandIn;
   checked: boolean;
   twoProviders: boolean;
+  coreHost: string;
   coreAddress: string;
   complaints: string[];
 }>({
@@ -86,8 +87,9 @@ export const test = base.extend<{
   },
   checked: [true, { option: true }],
   twoProviders: [false, { option: true }],
-  coreAddress: async ({ standIn }, provide) => {
-    const core = await startCore(standIn);
+  coreHost: ["127.0.0.1", { option: true }],
+  coreAddress: async ({ standIn, coreHost }, provide) => {
+    const core = await startCore(standIn, coreHost);
     await provide(core.address);
     await core.stop();
   },

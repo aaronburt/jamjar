@@ -1,10 +1,13 @@
 import { useEffect, type ReactNode, type Ref } from "react";
 import type { Jobs, JobsState } from "../core/jobs";
 import type { Router, Screen } from "../core/router";
+import type { Devices, DevicesState } from "../core/devices";
+import type { Session } from "../core/session";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { JobList } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
+import { DevicesScreen } from "./DevicesScreen";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, startLink } from "./Shell";
 import { SettingsScreen } from "./SettingsScreen";
@@ -15,6 +18,9 @@ interface SignedInProps {
   screen: Screen;
   jobs: Jobs;
   state: JobsState;
+  session: Session;
+  devices: Devices;
+  devicesState: DevicesState;
   titleRef: Ref<HTMLHeadingElement>;
   title: string;
 }
@@ -46,6 +52,8 @@ export function signedInTitle(screen: Screen, state: JobsState): string {
       return "Chats";
     case "settings":
       return "Settings";
+    case "devices":
+      return "Signed-in devices";
     case "not-found":
       return "Nothing at this address";
     case "job": {
@@ -65,6 +73,9 @@ export function SignedIn({
   screen,
   jobs,
   state,
+  session,
+  devices,
+  devicesState,
   titleRef,
   title,
 }: SignedInProps) {
@@ -105,6 +116,15 @@ export function SignedIn({
             <JobList jobs={state.jobs} onOlder={onOlder} />
           </Plain>
         );
+      case "devices":
+        return (
+          <DevicesScreen
+            state={devicesState}
+            devices={devices}
+            session={session}
+            titleRef={titleRef}
+          />
+        );
       case "settings":
         if (state.settings) {
           return (
@@ -113,6 +133,9 @@ export function SignedIn({
               providers={state.providers}
               providersSaved={state.providersSaved}
               jobs={jobs}
+              session={session}
+              devices={devices}
+              deviceCount={devicesState.devices.length}
               titleRef={titleRef}
             />
           );
