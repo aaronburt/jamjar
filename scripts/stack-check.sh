@@ -130,13 +130,14 @@ server_address=$(hostname --all-ip-addresses | cut --delimiter ' ' --fields 1)
 curl --silent --fail --output /dev/null "http://$server_address:$server_service_port/" || fail "the test service on the server does not answer"
 core_front=$(docker inspect --format '{{.NetworkSettings.Networks.jamjar_front.IPAddress}}' jamjar-core)
 core_private=$(docker inspect --format '{{.NetworkSettings.Networks.jamjar_sandbox.IPAddress}}' jamjar-core)
+sandbox_range=$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}}' jamjar_sandbox)
 
 same "the sandbox reaches its own helper, so the probe works" reached "$(reach jamjar-sandbox 8081)"
 same "the sandbox cannot reach the internet" blocked "$(reach 1.1.1.1 443)"
 same "the sandbox cannot look up internet names" $'{"exit_code":2}' "$(as_job 1 'getent hosts example.com')"
 same "the sandbox finds no core port on its own network" blocked "$(reach "$core_private" 8080)"
 same "the sandbox cannot reach the core's front side" blocked "$(reach "$core_front" 8080)"
-same "the sandbox cannot reach the server by its network address" blocked "$(reach 172.29.0.1 "$server_service_port")"
+same "the sandbox cannot reach the server by its network address" blocked "$(reach "${sandbox_range%.*}.1" "$server_service_port")"
 same "the sandbox cannot reach the server by its own address" blocked "$(reach "$server_address" "$server_service_port")"
 
 cookies=$(mktemp)
