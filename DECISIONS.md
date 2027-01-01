@@ -1258,6 +1258,17 @@ Ask level: Strict
 - Revisit when: A job or session is ended by mistake often enough to want a confirmation.
 - Check: none yet; the screens' browser tests are to cover each.
 
+### D118 The job heading and message box stay fixed while the conversation scrolls
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The owner asked in a comment on the mockups whether the chat should be fixed like WhatsApp. It decides how every job screen is laid out.
+- Decision: On job screens the heading and the message box stay put and the conversation scrolls between them, opening at the newest message. The job heading is smaller to leave room.
+- Options considered: Fixed, like WhatsApp (Reply and Stop always in reach; a smaller heading and less room for the conversation on short screens). Whole page scrolls (more room to read; the message box can scroll out of reach).
+- Consequences: Job screens need a layout that still works on short screens and at 200% text size.
+- Revisit when: The fixed parts crowd the conversation on small phones.
+- Check: none yet; the job screen's browser tests are to cover it.
+
 ## Proposed
 
 ## Delegations
