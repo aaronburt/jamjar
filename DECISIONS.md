@@ -422,6 +422,17 @@ Ask level: Strict
 - Revisit when: The library stops being maintained or drops support for the Go version in use.
 - Check: none
 
+### D40 Build with Go 1.27
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The Go version is written into the module file and the build images. Go's release history, read 2026-12-31, shows 1.27 as the newest major release with 1.27.5 its latest fix; Jammy builds with 1.27.
+- Decision: JamJar is built with Go 1.27, at its latest fix release.
+- Options considered: Go 1.27 (longest support ahead, same as Jammy; four months old; easy to move up). Go 1.26 (more settled; loses support when 1.28 arrives; upgrade forced within months).
+- Consequences: The longest support window and the same toolchain as Jammy.
+- Revisit when: Go 1.28 is released, or a chosen library does not support 1.27.
+- Check: none
+
 ## Proposed
 
 ## Delegations
