@@ -1313,6 +1313,17 @@ Ask level: Strict
 - Revisit when: The provider list grows too long to read in the settings file.
 - Check: The model client's tests; the setup script was checked by hand.
 
+### D123 Small details inside the job screen
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the job screen to D118 and D121 settled seven small details that were not on a card; they were approved together.
+- Decision: A dropped live connection is tried again after 1, 2, 4, 8 and 16 seconds, then every 30. A working job says "Working" without minutes, because the core does not save when a run began. An ended job shows the time if it ended today, otherwise the date. Steps waiting their turn say "Next" and steps cut short say "Did not finish". A step keeps the agent's own words while it runs and afterwards. On a phone the job list has its own address, /jobs. A saved message that cannot be read gives an error instead of being skipped.
+- Options considered: Approve as listed (the code stays as built and tested). Change some (edited before merging).
+- Consequences: The mockups' minutes are not shown, and DESIGN.md's rule on step tense holds only as far as the agent's words do.
+- Revisit when: Knowing how long a job has worked matters enough to save when a run began.
+- Check: The page's tests.
+
 ## Proposed
 
 ## Delegations
