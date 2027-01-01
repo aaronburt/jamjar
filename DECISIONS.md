@@ -323,6 +323,17 @@ Ask level: Strict
 - Revisit when: False refusals on multi-step jobs become frequent.
 - Check: none
 
+### D31 A refused call gets one guided retry, then the job stalls for the owner
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25, D30) is sometimes wrong, so what follows a refusal decides whether a job waits, works around it or fails. The owner proposed a hybrid of refusing and asking.
+- Decision: On a first refusal the classifier gives the agent a brief, structured instruction on how to make the call acceptably, and the agent may retry once. A second refusal stalls the job until the owner allows or denies it. The classifier is instructed not to trust what the agent says and to validate only against what the owner asked for.
+- Options considered: Refuse once then ask (mistakes fix themselves; the instruction hints at what to disguise; easy to undo). Pause and ask every time (agent learns nothing; owner interrupted often; easy to undo). Refuse and tell the agent (fully unattended; a wrong refusal spoils a job; easy to undo).
+- Consequences: Clumsy calls are corrected without waking the owner, and anything refused twice reaches them. Refusals stay short so they do not teach evasion. The retry is judged as strictly as the first attempt, with the earlier refusal in view.
+- Revisit when: Jobs stall too often, or retries are seen slipping disguised calls through.
+- Check: none
+
 ## Proposed
 
 ## Delegations
