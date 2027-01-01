@@ -1511,6 +1511,17 @@ Ask level: Strict
 - Revisit when: Waiting for a list becomes a nuisance.
 - Check: internal/llm/models_test.go, internal/server/providers_test.go and ui/tests/model.spec.ts.
 
+### D141 How the finished model picker behaves
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the picker (D139, D140) raised choices those records did not cover.
+- Decision: A name that isn't listed shows as Use "name" at the end of the list. Enter picks the match when only one is left, or uses the typed text when nothing matches. Leaving the box with a half-typed name puts the saved model back. After the provider changes, the page says which model jobs still use until a new one is picked. The core stops waiting for a provider's list after 20 seconds, and the name is then typed.
+- Options considered: Approve as built (a half-typed name can't become the default). Change some.
+- Consequences: Using an unlisted name takes a deliberate pick.
+- Revisit when: A provider's list regularly takes longer than 20 seconds.
+- Check: ui/tests/model.spec.ts, except the 20 second limit.
+
 ## Proposed
 
 ## Delegations
