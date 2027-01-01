@@ -477,6 +477,17 @@ Ask level: Strict
 - Revisit when: A merge breaks main despite green checks, or the repository goes public.
 - Check: none
 
+### D45 Go and page checks on every pull request; the stack test only when relevant
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D44 limits GitHub to necessary checks. Jammy runs Go checks, page checks and a whole-stack test on every pull request; the stack test builds all containers and is the slowest.
+- Decision: Every pull request runs the Go checks (formatting, vet, tests with the race detector) and the page checks (lint, tests, build). The whole-stack test runs only when container or security files change.
+- Options considered: Stack test only when relevant (ordinary pull requests stay fast; an indirect break could slip past; easy to undo). Everything every time (nothing depends on guessing files; slowest, most minutes; easy to undo). Go and page checks only (fastest; security promises checked by hand; easy to undo).
+- Consequences: Ordinary pull requests finish quickly and the sandbox walls are proven whenever they are touched. Which files count as relevant must be listed and kept current.
+- Revisit when: A stack break slips through, or the repository goes public.
+- Check: none
+
 ## Proposed
 
 ## Delegations
