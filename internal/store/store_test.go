@@ -1,0 +1,92 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func openTemp(t *testing.T) (*Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "jamjar.db")
+	s, err := Open(context.Background(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+	return s, path
+}
+
+func TestOpenAppliesTheFirstMigration(t *testing.T) {
+	s, _ := openTemp(t)
+
+	applied, err := s.AppliedMigrations(context.Background())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"001_init.sql"}, applied)
+}
+
+func TestOpenTwiceAppliesEachMigrationOnce(t *testing.T) {
+	first, path := openTemp(t)
+	require.NoError(t, first.Close())
+
+	second, err := Open(context.Background(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = second.Close() })
+
+	applied, err := second.AppliedMigrations(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"001_init.sql"}, applied)
+}
+
+func TestOpenUsesWriteAheadModeAndEnforcesForeignKeys(t *testing.T) {
+	s, _ := openTemp(t)
+
+	var journalMode string
+	require.NoError(t, s.db.QueryRow("PRAGMA journal_mode").Scan(&journalMode))
+	var foreignKeys int
+	require.NoError(t, s.db.QueryRow("PRAGMA foreign_keys").Scan(&foreignKeys))
+
+	assert.Equal(t, "wal", journalMode)
+	assert.Equal(t, 1, foreignKeys)
+}
+
+func TestOpenFailsWhenTheFolderDoesNotExist(t *testing.T) {
+	_, err := Open(context.Background(), filepath.Join(t.TempDir(), "missing", "jamjar.db"))
+
+	require.Error(t, err)
+}
+
+func TestMigrateAppliesNewFilesInNameOrder(t *testing.T) {
+	s, _ := openTemp(t)
+	files := fstest.MapFS{
+		"migrations/001_init.sql":   {Data: []byte("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL);")},
+		"migrations/003_second.sql": {Data: []byte("ALTER TABLE first ADD COLUMN note TEXT;")},
+		"migrations/002_first.sql":  {Data: []byte("CREATE TABLE first (id INTEGER PRIMARY KEY);")},
+	}
+
+	require.NoError(t, migrate(context.Background(), s.db, files))
+
+	applied, err := s.AppliedMigrations(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"001_init.sql", "002_first.sql", "003_second.sql"}, applied)
+}
+
+func TestMigrateNamesTheFailingFileAndLeavesItUnrecorded(t *testing.T) {
+	s, _ := openTemp(t)
+	files := fstest.MapFS{
+		"migrations/002_broken.sql": {Data: []byte("CREATE TABLE half (id INTEGER PRIMARY KEY); THIS IS NOT SQL;")},
+	}
+
+	err := migrate(context.Background(), s.db, files)
+
+	require.ErrorContains(t, err, "002_broken.sql")
+	applied, listErr := s.AppliedMigrations(context.Background())
+	require.NoError(t, listErr)
+	assert.Equal(t, []string{"001_init.sql"}, applied)
+	var tables int
+	require.NoError(t, s.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = 'half'").Scan(&tables))
+	assert.Equal(t, 0, tables)
+}

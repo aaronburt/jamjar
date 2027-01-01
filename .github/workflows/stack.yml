@@ -1,0 +1,24 @@
+name: stack
+
+on:
+  pull_request:
+    paths:
+      - docker/**
+      - docker-compose.yml
+      - .dockerignore
+      - scripts/stack-check.sh
+      - .github/workflows/stack.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/stack-check.sh
