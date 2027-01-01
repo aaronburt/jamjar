@@ -4,6 +4,7 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   signedInTest,
+  startChat,
 } from "./core";
 import type { StandIn } from "./stand-in";
 
@@ -20,12 +21,10 @@ const search = (words: string) => ({
 async function askTwiceRefused(page: Page, standIn: StandIn) {
   standIn.replies.push(search("shoes"), search("hats"));
   standIn.verdicts.push(refuse, refuse);
-  await page.request.post("/api/jobs", {
-    data: { message: "What is the weather?" },
-  });
-  await page.goto("/jobs/1");
+  const chat = await startChat(page, "What is the weather?");
+  await page.goto(chat);
   await expect(
-    page.getByRole("heading", { name: "Let this job search the web?" }),
+    page.getByRole("heading", { name: "Let this chat search the web?" }),
   ).toBeVisible();
 }
 
@@ -34,9 +33,9 @@ signedInTest(
   async ({ page, standIn }) => {
     await askTwiceRefused(page, standIn);
     const request = page.getByRole("region", {
-      name: "Let this job search the web?",
+      name: "Let this chat search the web?",
     });
-    await expect(request).toContainText("refused this job’s web calls twice");
+    await expect(request).toContainText("refused this chat’s web calls twice");
     await expect(request).toContainText("Web search · “hats”");
     await expect(request).toContainText("“Find hats”");
     await expect(page.getByRole("main")).toContainText(
@@ -44,7 +43,7 @@ signedInTest(
     );
     await expect(
       page.getByText(
-        "This job is waiting for you. Let this job search the web?",
+        "This chat is waiting for you. Let this chat search the web?",
       ),
     ).toBeAttached();
     await expectAccessible(page);
@@ -94,7 +93,7 @@ signedInTest(
     await askTwiceRefused(page, standIn);
 
     await expect(
-      page.getByRole("heading", { name: "Let this job search the web?" }),
+      page.getByRole("heading", { name: "Let this chat search the web?" }),
     ).toBeInViewport();
     await expectNoSidewaysScroll(page);
   },
@@ -106,10 +105,8 @@ signedInTest(
     standIn.replies.push(search("rain"), { pieces: ["It will rain."] });
     standIn.verdicts.push(allow);
     standIn.webAnswers.push("Rain at noon");
-    await page.request.post("/api/jobs", {
-      data: { message: "What is the weather?" },
-    });
-    await page.goto("/jobs/1");
+    const chat = await startChat(page, "What is the weather?");
+    await page.goto(chat);
 
     await expect(page.getByRole("article").last()).toContainText(
       "It will rain.",

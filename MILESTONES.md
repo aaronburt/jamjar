@@ -82,11 +82,11 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Placed by: user
 
 ### Work
-- [ ] Passkey registration and sign-in: the server addresses with go-webauthn and the page's screens, built together and tried in a real browser (D10, D39, D55, D60) [blocked: whether a passkey alone signs the owner in, and the tool that drives a real browser in checks]
-- [ ] Signed-in devices screen in the page, with a way to end each one (D29, D61)
+- [x] Passkey registration and sign-in: the server addresses with go-webauthn and the page's screens, built together and tried in a real browser (D10, D39, D55, D60, D154, D155, D156)
+- [x] Signed-in devices screen in the page, with a way to end each one (D29, D61, D156)
 
 D60 says passkeys are built in the piece that adds the page. The owner confirmed on 2027-01-01 that they stay here: after the page of M1 exists, and tried in a real browser.
-- [ ] Notes in the README on putting a proxy or VPN in front, which passkeys away from localhost need (D28)
+- [x] Notes in the README on putting a proxy or VPN in front, which passkeys away from localhost need (D28)
 
 ### Tracks
 - First, alone: the passkey and device addresses, in the form of D57 and D62.

@@ -23,14 +23,14 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore(standIn: StandIn) {
+async function startCore(standIn: StandIn, host: string) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
   }
   const folder = mkdtempSync(join(tmpdir(), "jamjar-page-test-"));
   const port = await freePort();
-  const address = `http://127.0.0.1:${port}`;
+  const address = `http://${host}:${port}`;
   const core = spawn(program, [], {
     env: {
       JAMJAR_LISTEN_ADDRESS: `127.0.0.1:${port}`,
@@ -75,6 +75,7 @@ export const test = base.extend<{
   standIn: StandIn;
   checked: boolean;
   twoProviders: boolean;
+  coreHost: string;
   coreAddress: string;
   complaints: string[];
 }>({
@@ -86,8 +87,9 @@ export const test = base.extend<{
   },
   checked: [true, { option: true }],
   twoProviders: [false, { option: true }],
-  coreAddress: async ({ standIn }, provide) => {
-    const core = await startCore(standIn);
+  coreHost: ["127.0.0.1", { option: true }],
+  coreAddress: async ({ standIn, coreHost }, provide) => {
+    const core = await startCore(standIn, coreHost);
     await provide(core.address);
     await core.stop();
   },
@@ -124,6 +126,15 @@ export const signedInTest = test.extend({
   },
 });
 
+export const chatAddress =
+  /\/chats\/[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
+
+export async function startChat(page: Page, message: string): Promise<string> {
+  const answer = await page.request.post("/api/jobs", { data: { message } });
+  const { job } = (await answer.json()) as { job: { id: string } };
+  return `/chats/${job.id}`;
+}
+
 export async function expectAccessible(
   page: Page,
   { searching = false }: { searching?: boolean } = {},
@@ -152,6 +163,15 @@ export async function expectNoSidewaysScroll(page: Page) {
     () =>
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+export async function expectPageStaysPut(page: Page) {
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollHeight -
+      document.documentElement.clientHeight,
   );
   expect(overflow).toBeLessThanOrEqual(0);
 }

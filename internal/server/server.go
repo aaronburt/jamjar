@@ -15,6 +15,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/auth"
 	"github.com/aaronburt/jamjar/internal/live"
+	"github.com/aaronburt/jamjar/internal/passkeys"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -25,13 +26,19 @@ type Store interface {
 	ReplaceOwnerPassword(ctx context.Context, hash string, at time.Time) error
 	CreateSession(ctx context.Context, session store.Session) error
 	FindSession(ctx context.Context, idHash string) (store.Session, bool, error)
+	Sessions(ctx context.Context, now time.Time) ([]store.Session, error)
 	TouchSession(ctx context.Context, idHash string, at time.Time) error
 	DeleteSession(ctx context.Context, idHash string) error
 	DeleteOtherSessions(ctx context.Context, keepIDHash string) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
+	PasskeyUserID(ctx context.Context) ([]byte, error)
+	Passkeys(ctx context.Context) ([]store.Passkey, error)
+	AddPasskey(ctx context.Context, passkey store.Passkey) error
+	UsePasskey(ctx context.Context, id string, credential []byte, at time.Time) (found bool, err error)
+	DeletePasskey(ctx context.Context, id string) (found bool, err error)
 	CreateJob(ctx context.Context, title, model, firstMessage string, at time.Time) (store.Job, store.Message, error)
-	FindJob(ctx context.Context, id int64) (store.Job, bool, error)
-	ListJobs(ctx context.Context, beforeID int64, limit int) ([]store.Job, error)
+	FindJobByPublicID(ctx context.Context, publicID string) (store.Job, bool, error)
+	ListJobs(ctx context.Context, before string, limit int) ([]store.Job, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
 	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
@@ -78,6 +85,7 @@ type server struct {
 	secureCookie bool
 	crossOrigin  *http.CrossOriginProtection
 	limiter      *auth.GuessLimiter
+	passkeys     *passkeys.Keeper
 	passwordMu   sync.Mutex
 }
 
@@ -121,6 +129,14 @@ func New(config Config) (http.Handler, error) {
 		return nil, fmt.Errorf("trust public address: %w", err)
 	}
 
+	origin, err := url.Parse(s.publicOrigin)
+	if err != nil {
+		return nil, fmt.Errorf("read public address: %w", err)
+	}
+	if s.passkeys, err = passkeys.New(config.Store, origin, config.Now); err != nil {
+		return nil, err
+	}
+
 	built, err := readPage(config.Page)
 	if err != nil {
 		return nil, err
@@ -131,7 +147,15 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/session", s.getSession)
 	mux.HandleFunc("POST /api/session", s.postSession)
 	mux.HandleFunc("DELETE /api/session", s.deleteSession)
+	mux.HandleFunc("POST /api/session/passkey/options", s.postPasskeySignInOptions)
+	mux.HandleFunc("POST /api/session/passkey", s.postPasskeySession)
 	mux.HandleFunc("PUT /api/password", s.putPassword)
+	mux.HandleFunc("GET /api/sessions", s.withSession(s.getSessions))
+	mux.HandleFunc("DELETE /api/sessions/{id}", s.requireSession(s.deleteOtherSession))
+	mux.HandleFunc("GET /api/passkeys", s.requireSession(s.getPasskeys))
+	mux.HandleFunc("POST /api/passkeys/options", s.withSession(s.postPasskeyOptions))
+	mux.HandleFunc("POST /api/passkeys", s.withSession(s.postPasskey))
+	mux.HandleFunc("DELETE /api/passkeys/{id}", s.requireSession(s.deletePasskey))
 	mux.HandleFunc("POST /api/jobs", s.requireSession(s.postJob))
 	mux.HandleFunc("GET /api/jobs", s.requireSession(s.getJobs))
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))

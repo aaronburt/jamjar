@@ -1,8 +1,8 @@
 # JamJar
 
-A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
+A self-hosted agent service: start a chat and it does the work in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page sets the password, starts jobs and shows them working.
+So far this is the core program with its database, sign-in with a password or passkeys, chats, access to model providers and the agent loop, and a sandbox where the agent runs commands. Its web page sets the password, starts chats and shows them working.
 
 ## Run
 
@@ -14,7 +14,7 @@ docker compose up --build --detach
 curl http://127.0.0.1:8080/healthz
 ```
 
-The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume and job files in `jamjar_jobs`.
+The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume and chat files in `jamjar_jobs`.
 
 ## Sign-in
 
@@ -22,7 +22,25 @@ Until a password is set, whoever reaches JamJar first sets it, so open <http://l
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
-JamJar must know the address you reach it at. It starts as `http://localhost:8080`. When you put a proxy in front, set the line `JAMJAR_PUBLIC_URL=https://your.address` in `.env` and restart.
+A passkey signs you in with your fingerprint, face or a security key. Add one in Settings, under Signed-in devices, where you can also end another device's session. An open page on that device can take up to 30 seconds to notice. A passkey signs in by itself, so JamJar asks for your password before it adds one. The password keeps working beside it.
+
+## Reaching it from other devices
+
+JamJar listens only on the server itself, at `127.0.0.1:8080`, and speaks plain HTTP. To reach it from elsewhere, put a reverse proxy or a VPN that brings its own HTTPS in front of it. Then tell JamJar the new address in `.env` and restart it:
+
+```sh
+JAMJAR_PUBLIC_URL=https://jamjar.example.com
+```
+
+```sh
+docker compose up --detach
+```
+
+- With [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy), which fetches its own certificate, two lines in the Caddyfile are enough: the address `jamjar.example.com` followed by `reverse_proxy 127.0.0.1:8080`. It has to run on the server itself, not in a container of its own.
+- With [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve), `tailscale serve --bg 8080` gives your own devices an `https://` address ending in `.ts.net`.
+- Any other proxy has to pass WebSocket connections on, or chats will not update live.
+
+Sign-in works only at the address in `JAMJAR_PUBLIC_URL`. Passkeys need that address to be `https://` with a domain name, or localhost; on a bare IP address only the password works. Passkeys belong to the address they were added at, so after changing it, sign in with your password and add them again.
 
 ## Models
 
@@ -35,34 +53,34 @@ Inside JamJar the name `host.docker.internal` points at the server itself, so Ol
 
 Keys are stored in the database, encrypted with AES-256-GCM under a key derived from `JAMJAR_MASTER_KEY` in `.env`, and the page never shows one again. Back up `.env` with the database, and keep the two copies apart: together they give the keys away. If the master key is lost or changed, JamJar still starts, and Settings marks each provider whose key has to be saved again. Provider keys and addresses written in `.env` are not read.
 
-Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
+Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
-Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A job cannot be started until it is set.
+Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.
 
-When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
+When a model thinks before it answers, its thinking is stored with the reply and sent back on the chat's later calls. The addresses below do not return it.
 
-Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Both numbers are in Settings: 1 to 10 jobs, and 10 to 500 model calls. Jobs that were running when JamJar stopped carry on when it starts again.
+Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.
 
-A message to a working job lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the job waits for your reply. Any job that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
+A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Live updates
 
-A signed-in page follows every job over one WebSocket at `/api/live`. It carries each job and message in the same JSON as the job addresses, and the text of a reply or a command's output while it is still being written. The channel only sends; starting, answering and stopping a job stay ordinary requests.
+A signed-in page follows every chat over one WebSocket at `/api/live`. It carries each chat and message in the same JSON as the chat addresses, which still say `job`, and the text of a reply or a command's output while it is still being written. The channel only sends; starting, answering and stopping a chat stay ordinary requests.
 
 ## Sandbox
 
-The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its chat's own user, in the chat's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
 
-All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. Job folders have no size limit of their own.
+All chats share the sandbox's 2 GB of memory, two processors and 512 processes. Chat folders have no size limit of their own.
 
 ## Web access
 
-A job has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the job, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
+A chat has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the chat, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
 
-To switch web access on, choose the model for the safety check in Settings, under Outside access. Without one, jobs run without the web.
+To switch web access on, choose the model for the safety check in Settings, under Outside access. Without one, chats run without the web.
 
 - A refused call is not sent. The agent is told in one sentence what would fit and may try again.
-- If its next web call is refused too, or the classifier gives no usable answer twice, the job waits for you to allow or deny that one call.
+- If its next web call is refused too, or the classifier gives no usable answer twice, the chat waits for you to allow or deny that one call.
 - The settings hold an off switch for web access and how strict the classifier is: lenient, balanced or strict.
 
 Three containers do the work:
@@ -84,7 +102,7 @@ go test -race -count=1 -exec sudo ./internal/sandboxd
 
 Page reading is tested in a real browser when `JAMJAR_CHROMIUM` names a Chromium program, and skipped otherwise.
 
-The last line runs the sandbox helper's tests as root, because they switch between job users; without root they are skipped.
+The last line runs the sandbox helper's tests as root, because they switch between chat users; without root they are skipped.
 
 The page is in `ui` and needs Node 26. Its browser tests start the real core with a throwaway database, so they need Go too:
 
@@ -99,7 +117,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-To check the running containers, their lock-down settings, what the sandbox can reach, and run one real job on OpenCode Go (needs Docker, `jq`, a fresh install with no password set yet and a key in the shell variable `OPENCODE_API_KEY`, and writes `.env` if it is missing):
+To check the running containers, their lock-down settings, what the sandbox can reach, and run one real chat on OpenCode Go (needs Docker, `jq`, a fresh install with no password set yet and a key in the shell variable `OPENCODE_API_KEY`, and writes `.env` if it is missing):
 
 ```sh
 scripts/stack-check.sh

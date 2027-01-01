@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Jobs, Provider } from "../core/jobs";
 import { Button } from "../parts/Button";
 import { Dialog } from "../parts/Dialog";
 import { FieldError, PasswordField, TextField } from "../parts/Field";
 import { Select } from "../parts/Select";
+import { useFocusAfter } from "../parts/useFocusAfter";
 import { problemWords } from "./StartScreen";
 
 interface ProviderFormProps {
@@ -129,13 +130,8 @@ export function ProviderList({
   const [removing, setRemoving] = useState<Provider>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const [removals, setRemovals] = useState(0);
-  const list = useRef<HTMLElement>(null);
+  const { target: list, focus } = useFocusAfter<HTMLElement>();
   const saved = providers.filter((each) => each.state !== "off");
-
-  useEffect(() => {
-    if (removals > 0) list.current?.focus();
-  }, [removals]);
 
   const remove = async (provider: Provider) => {
     setBusy(true);
@@ -145,7 +141,7 @@ export function ProviderList({
     setProblem(outcome.ok ? undefined : problemWords(outcome.problem));
     if (outcome.ok) {
       onRemoved();
-      setRemovals((count) => count + 1);
+      focus();
     }
   };
 
@@ -158,7 +154,7 @@ export function ProviderList({
     >
       {saved.length === 0 ? (
         <p className="text-ui text-ink-muted">
-          No provider is turned on yet. Jobs need at least one.
+          No provider is turned on yet. Chats need at least one.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -204,7 +200,7 @@ export function ProviderList({
           {removing.needs === "key"
             ? "JamJar can’t show you its key again. "
             : ""}
-          Jobs that use its models will fail until you turn it on again.
+          Chats that use its models will fail until you turn it on again.
         </Dialog>
       ) : null}
     </section>

@@ -13,7 +13,7 @@ export function isEnded(status: JobStatus): boolean {
   return status === "done" || status === "failed" || status === "stopped";
 }
 
-export const pausedQuestion = "Keep going with this job?";
+export const pausedQuestion = "Keep going with this chat?";
 
 export function isPaused(job: Job): boolean {
   return job.status === "waiting" && job.status_note.startsWith("Paused after");
@@ -24,11 +24,11 @@ export function queueLine(working: number, limit: number): string | undefined {
     return undefined;
   }
   if (working > limit) {
-    return `${working} jobs are working and the limit in Settings is ${limit}. This one starts when enough of them finish.`;
+    return `${working} chats are working and the limit in Settings is ${limit}. This one starts when enough of them finish.`;
   }
   return working === 1
-    ? "1 job is working, which is the limit in Settings. This one starts when it finishes."
-    : `${working} jobs are working, which is the limit in Settings. This one starts when one of them finishes.`;
+    ? "1 chat is working, which is the limit in Settings. This one starts when it finishes."
+    : `${working} chats are working, which is the limit in Settings. This one starts when one of them finishes.`;
 }
 
 export function statusWord(status: JobStatus): string {
@@ -45,19 +45,84 @@ export function statusLine(
     return word;
   }
   const ended = new Date(updatedAt);
-  if (ended.toDateString() === now.toDateString()) {
-    const time = ended.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    return `${word} at ${time}`;
-  }
-  const day = ended.toLocaleDateString("en-GB", {
+  return ended.toDateString() === now.toDateString()
+    ? `${word} at ${clockTime(ended)}`
+    : `${word} on ${dayOf(ended, now)}`;
+}
+
+function clockTime(moment: Date): string {
+  return moment.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function dayOf(moment: Date, now: Date): string {
+  return moment.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
-    year: ended.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    year: moment.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
-  return `${word} on ${day}`;
+}
+
+export function momentWords(moment: Date, now: Date): string {
+  const near = [
+    [-1, "yesterday"],
+    [0, "today"],
+    [1, "tomorrow"],
+  ] as const;
+  const found = near.find(([days]) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() + days);
+    return day.toDateString() === moment.toDateString();
+  });
+  const day = found ? found[1] : `on ${dayOf(moment, now)}`;
+  return `${day} at ${clockTime(moment)}`;
+}
+
+export function sinceWords(moment: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - moment.getTime()) / 60_000);
+  if (minutes < 2) {
+    return "just now";
+  }
+  if (moment.toDateString() !== now.toDateString()) {
+    return momentWords(moment, now);
+  }
+  if (minutes < 60) {
+    return `${minutes} minutes ago`;
+  }
+  const hours = Math.floor(minutes / 60);
+  return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+}
+
+const browsers: [RegExp, string][] = [
+  [/Edg(e|A|iOS)?\//, "Edge"],
+  [/OPR\//, "Opera"],
+  [/SamsungBrowser\//, "Samsung Internet"],
+  [/(Firefox|FxiOS)\//, "Firefox"],
+  [/(Chrome|CriOS)\//, "Chrome"],
+  [/Version\/.*Safari\//, "Safari"],
+];
+
+const systems: [RegExp, string][] = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Windows/, "Windows"],
+  [/CrOS/, "ChromeOS"],
+  [/Macintosh/, "Mac"],
+  [/Linux/, "Linux"],
+];
+
+export function deviceName(userAgent: string): string {
+  const named = (list: [RegExp, string][]) =>
+    list.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const browser = named(browsers);
+  const system = named(systems);
+  if (!system) {
+    return browser ?? "Unknown browser";
+  }
+  return `${browser ?? "Unknown browser"} on ${system}`;
 }
 
 interface Request {
@@ -70,19 +135,19 @@ export function requestWords(check: Check): Request {
   switch (check.tool) {
     case "web_search":
       return {
-        question: "Let this job search the web?",
+        question: "Let this chat search the web?",
         call: `Web search · “${check.call}”`,
         allow: "Allow this search",
       };
     case "read_page":
       return {
-        question: "Let this job open a web page?",
+        question: "Let this chat open a web page?",
         call: `Web page · ${check.call}`,
         allow: "Allow this page",
       };
   }
   return {
-    question: "Let this job make this call?",
+    question: "Let this chat make this call?",
     call: `${check.tool} · ${check.call}`,
     allow: "Allow this call",
   };

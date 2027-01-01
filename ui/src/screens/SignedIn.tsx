@@ -1,10 +1,13 @@
 import { useEffect, type ReactNode, type Ref } from "react";
 import type { Jobs, JobsState } from "../core/jobs";
 import type { Router, Screen } from "../core/router";
+import type { Devices, DevicesState } from "../core/devices";
+import type { Session } from "../core/session";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { JobList } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
+import { DevicesScreen } from "./DevicesScreen";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, startLink } from "./Shell";
 import { SettingsScreen } from "./SettingsScreen";
@@ -15,6 +18,9 @@ interface SignedInProps {
   screen: Screen;
   jobs: Jobs;
   state: JobsState;
+  session: Session;
+  devices: Devices;
+  devicesState: DevicesState;
   titleRef: Ref<HTMLHeadingElement>;
   title: string;
 }
@@ -41,11 +47,13 @@ function Plain({
 export function signedInTitle(screen: Screen, state: JobsState): string {
   switch (screen.name) {
     case "start":
-      return "Start a job";
+      return "Start a chat";
     case "jobs":
-      return "Jobs";
+      return "Chats";
     case "settings":
       return "Settings";
+    case "devices":
+      return "Signed-in devices";
     case "not-found":
       return "Nothing at this address";
     case "job": {
@@ -53,9 +61,9 @@ export function signedInTitle(screen: Screen, state: JobsState): string {
       const reading =
         state.open?.id === screen.id ? state.open.reading : "reading";
       if (reading === "missing") {
-        return "There is no such job";
+        return "There is no such chat";
       }
-      return job?.title ?? `Job ${screen.id}`;
+      return job?.title ?? "Chat";
     }
   }
 }
@@ -65,6 +73,9 @@ export function SignedIn({
   screen,
   jobs,
   state,
+  session,
+  devices,
+  devicesState,
   titleRef,
   title,
 }: SignedInProps) {
@@ -93,17 +104,26 @@ export function SignedIn({
             state={state}
             jobs={jobs}
             titleRef={titleRef}
-            onStarted={(id) => router.go(`/jobs/${id}`)}
+            onStarted={(id) => router.go(`/chats/${id}`)}
           />
         );
       case "jobs":
         return (
           <Plain title={title} titleRef={titleRef}>
             <Link to="/" className={startLink}>
-              Start a job
+              Start a chat
             </Link>
             <JobList jobs={state.jobs} onOlder={onOlder} />
           </Plain>
+        );
+      case "devices":
+        return (
+          <DevicesScreen
+            state={devicesState}
+            devices={devices}
+            session={session}
+            titleRef={titleRef}
+          />
         );
       case "settings":
         if (state.settings) {
@@ -113,6 +133,9 @@ export function SignedIn({
               providers={state.providers}
               providersSaved={state.providersSaved}
               jobs={jobs}
+              session={session}
+              devices={devices}
+              deviceCount={devicesState.devices.length}
               titleRef={titleRef}
             />
           );
@@ -142,9 +165,9 @@ export function SignedIn({
           return (
             <Plain title={title} titleRef={titleRef}>
               <p className="max-w-prose text-body">
-                Nothing has the number {screen.id}.{" "}
+                There is no chat at this address.{" "}
                 <Link to="/" className={textLink}>
-                  Go to Start a job
+                  Go to Start a chat
                 </Link>
               </p>
             </Plain>
@@ -153,7 +176,7 @@ export function SignedIn({
         if (open?.reading === "failed") {
           return (
             <Plain title={title} titleRef={titleRef}>
-              <Banner headline="JamJar could not read this job.">
+              <Banner headline="JamJar could not read this chat.">
                 Check that it is running, then try again.
               </Banner>
               <Button type="button" onPress={() => void jobs.open(screen.id)}>
@@ -166,7 +189,7 @@ export function SignedIn({
           return (
             <Plain title={title} titleRef={titleRef}>
               <output className="text-body text-ink-muted">
-                Reading this job.
+                Reading this chat.
               </output>
             </Plain>
           );
@@ -188,7 +211,7 @@ export function SignedIn({
             <p className="max-w-prose text-body">
               This address does not lead anywhere in JamJar.{" "}
               <Link to="/" className={textLink}>
-                Go to Start a job
+                Go to Start a chat
               </Link>
             </p>
           </Plain>

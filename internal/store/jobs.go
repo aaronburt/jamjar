@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 )
 
 const (
@@ -23,14 +24,16 @@ const (
 	RoleAgent = "agent"
 	RoleTool  = "tool"
 
-	jobColumns     = "id, title, status, status_note, model, jam, created_at, updated_at"
-	messageColumns = "id, job_id, role, content_text, content_json, input_tokens, output_tokens, created_at"
+	jobColumns     = "id, public_id, title, status, status_note, model, jam, created_at, updated_at"
+	jobPublicID    = "(SELECT public_id FROM jobs WHERE jobs.id = job_id)"
+	messageColumns = "id, job_id, " + jobPublicID + ", role, content_text, content_json, input_tokens, output_tokens, created_at"
 )
 
 var jams = []string{"raspberry", "apricot", "greengage", "blackcurrant", "blueberry"}
 
 type Job struct {
 	ID         int64
+	PublicID   string
 	Title      string
 	Status     string
 	StatusNote string
@@ -43,6 +46,7 @@ type Job struct {
 type Message struct {
 	ID           int64
 	JobID        int64
+	JobPublicID  string
 	Role         string
 	Text         string
 	Content      string
@@ -69,9 +73,10 @@ func (s *Store) CreateJob(ctx context.Context, title, model, firstMessage string
 		if err != nil {
 			return err
 		}
+		publicID := uuid.NewV7().String()
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO jobs (title, status, model, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-			title, StatusQueued, model, jam, formatTime(at), formatTime(at))
+			"INSERT INTO jobs (public_id, title, status, model, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			publicID, title, StatusQueued, model, jam, formatTime(at), formatTime(at))
 		if err != nil {
 			return err
 		}
@@ -79,7 +84,7 @@ func (s *Store) CreateJob(ctx context.Context, title, model, firstMessage string
 		if err != nil {
 			return err
 		}
-		job = Job{ID: id, Title: title, Status: StatusQueued, Model: model, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		job = Job{ID: id, PublicID: publicID, Title: title, Status: StatusQueued, Model: model, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
 		message, err = insertOwnerMessage(ctx, tx, id, firstMessage, at)
 		return err
 	})
@@ -97,12 +102,20 @@ func (s *Store) FindJob(ctx context.Context, id int64) (Job, bool, error) {
 	return job, found, nil
 }
 
-func (s *Store) ListJobs(ctx context.Context, beforeID int64, limit int) ([]Job, error) {
-	query := "SELECT " + jobColumns + " FROM jobs ORDER BY id DESC LIMIT ?"
+func (s *Store) FindJobByPublicID(ctx context.Context, publicID string) (Job, bool, error) {
+	job, found, err := findJobWhere(ctx, s.db, "public_id = ?", publicID)
+	if err != nil {
+		return Job{}, false, fmt.Errorf("find job by its public id: %w", err)
+	}
+	return job, found, nil
+}
+
+func (s *Store) ListJobs(ctx context.Context, before string, limit int) ([]Job, error) {
+	query := "SELECT " + jobColumns + " FROM jobs ORDER BY public_id DESC LIMIT ?"
 	args := []any{limit}
-	if beforeID > 0 {
-		query = "SELECT " + jobColumns + " FROM jobs WHERE id < ? ORDER BY id DESC LIMIT ?"
-		args = []any{beforeID, limit}
+	if before != "" {
+		query = "SELECT " + jobColumns + " FROM jobs WHERE public_id < ? ORDER BY public_id DESC LIMIT ?"
+		args = []any{before, limit}
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -251,21 +264,17 @@ func insertOwnerMessage(ctx context.Context, tx *sql.Tx, jobID int64, text strin
 	if err != nil {
 		return Message{}, err
 	}
-	result, err := tx.ExecContext(ctx,
-		"INSERT INTO messages (job_id, role, content_text, content_json, created_at) VALUES (?, ?, ?, ?, ?)",
-		jobID, RoleOwner, text, string(content), formatTime(at))
-	if err != nil {
-		return Message{}, err
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return Message{}, err
-	}
-	return Message{ID: id, JobID: jobID, Role: RoleOwner, Text: text, Content: string(content), CreatedAt: storedTime(at)}, nil
+	return scanMessage(tx.QueryRowContext(ctx,
+		"INSERT INTO messages (job_id, role, content_text, content_json, created_at) VALUES (?, ?, ?, ?, ?) RETURNING "+messageColumns,
+		jobID, RoleOwner, text, string(content), formatTime(at)).Scan)
 }
 
 func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
-	job, err := scanJob(db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id = ?", id).Scan)
+	return findJobWhere(ctx, db, "id = ?", id)
+}
+
+func findJobWhere(ctx context.Context, db queryer, condition string, arg any) (Job, bool, error) {
+	job, err := scanJob(db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE "+condition, arg).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, false, nil
 	}
@@ -290,7 +299,7 @@ func nextJam(ctx context.Context, q queryer) (string, error) {
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
 	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.Jam, &createdAt, &updatedAt); err != nil {
+	if err := scan(&job.ID, &job.PublicID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.Jam, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
 	}
 	var err error
@@ -307,7 +316,7 @@ func scanMessage(scan func(dest ...any) error) (Message, error) {
 	var message Message
 	var inputTokens, outputTokens sql.NullInt64
 	var createdAt string
-	if err := scan(&message.ID, &message.JobID, &message.Role, &message.Text, &message.Content, &inputTokens, &outputTokens, &createdAt); err != nil {
+	if err := scan(&message.ID, &message.JobID, &message.JobPublicID, &message.Role, &message.Text, &message.Content, &inputTokens, &outputTokens, &createdAt); err != nil {
 		return Message{}, err
 	}
 	if inputTokens.Valid {

@@ -1,12 +1,17 @@
-import { useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
+import type { Devices } from "../core/devices";
 import type { Jobs, Provider, Settings } from "../core/jobs";
+import type { Session } from "../core/session";
 import { Banner } from "../parts/Banner";
+import { Button } from "../parts/Button";
 import { NumberField } from "../parts/Field";
+import { Link, textLink } from "../parts/Link";
 import { RadioGroup } from "../parts/RadioGroup";
 import { Section } from "../parts/Section";
 import { Switch } from "../parts/Switch";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderForm, ProviderList } from "./Providers";
+import { refusalWords } from "./DevicesScreen";
 import { Page } from "./Shell";
 import { problemWords } from "./StartScreen";
 
@@ -15,6 +20,9 @@ interface SettingsScreenProps {
   providers: Provider[];
   providersSaved: number;
   jobs: Jobs;
+  session: Session;
+  devices: Devices;
+  deviceCount: number;
   titleRef: Ref<HTMLHeadingElement>;
 }
 
@@ -45,6 +53,9 @@ export function SettingsScreen({
   providers,
   providersSaved,
   jobs,
+  session,
+  devices,
+  deviceCount,
   titleRef,
 }: SettingsScreenProps) {
   const [problem, setProblem] = useState<string>();
@@ -93,17 +104,17 @@ export function SettingsScreen({
           onSaved={() => setSaved("Saved.")}
         />
       </Section>
-      <Section title="Jobs">
+      <Section title="Chats">
         <ModelPicker
           {...picking}
           label="Default model"
-          user="jobs use"
+          user="chats use"
           current={settings.default_model}
-          hint="Every new job uses it. A job already started keeps the model it began with."
+          hint="Every new chat uses it. A chat already started keeps the model it began with."
           onSave={(default_model) => saveInPlace({ default_model })}
         />
         <NumberField
-          label="Jobs working at once"
+          label="Chats working at once"
           value={settings.jobs_at_once}
           least={1}
           most={10}
@@ -111,12 +122,12 @@ export function SettingsScreen({
           onSave={(jobs_at_once) => saveInPlace({ jobs_at_once })}
         />
         <NumberField
-          label="Pause a job after"
+          label="Pause a chat after"
           value={settings.pause_after}
           least={10}
           most={500}
           unit="model calls"
-          hint="The job waits for your reply, then carries on with a fresh count."
+          hint="The chat waits for your reply, then carries on with a fresh count."
           onSave={(pause_after) => saveInPlace({ pause_after })}
         />
       </Section>
@@ -147,11 +158,63 @@ export function SettingsScreen({
           />
           <p className="text-small text-ink-muted">
             {hasClassifier
-              ? "A server you switch off cannot be called, even by a job that is already working."
+              ? "A server you switch off cannot be called, even by a chat that is already working."
               : "This is off because the safety check has no model. Choose one above."}
           </p>
         </div>
       </Section>
+      <SignInSection
+        session={session}
+        devices={devices}
+        deviceCount={deviceCount}
+      />
     </Page>
+  );
+}
+
+interface SignInSectionProps {
+  session: Session;
+  devices: Devices;
+  deviceCount: number;
+}
+
+function SignInSection({ session, devices, deviceCount }: SignInSectionProps) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+
+  useEffect(() => {
+    void devices.load();
+  }, [devices]);
+
+  const signOut = async () => {
+    setBusy(true);
+    const outcome = await session.signOut();
+    setBusy(false);
+    setProblem(outcome.ok ? undefined : refusalWords(outcome));
+  };
+
+  return (
+    <Section title="Sign-in">
+      {problem ? (
+        <Banner headline="JamJar could not sign you out.">{problem}</Banner>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Link
+          to="/settings/devices"
+          className={`${textLink} inline-flex min-h-control items-center text-ui font-semibold`}
+        >
+          Signed-in devices
+          {deviceCount > 0 ? ` (${deviceCount})` : ""}
+        </Link>
+        <Button
+          type="button"
+          kind="secondary"
+          busy={busy}
+          onPress={() => void signOut()}
+        >
+          Sign out
+        </Button>
+      </div>
+    </Section>
   );
 }

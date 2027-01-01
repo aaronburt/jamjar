@@ -25,6 +25,7 @@ const (
 type sessionStatus struct {
 	PasswordSet bool `json:"password_set"`
 	SignedIn    bool `json:"signed_in"`
+	PasskeySet  bool `json:"passkey_set"`
 }
 
 func (s *server) getSession(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +39,20 @@ func (s *server) getSession(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
-	s.writeJSON(w, r, http.StatusOK, sessionStatus{PasswordSet: passwordSet, SignedIn: signedIn})
+	s.writeSessionStatus(w, r, passwordSet, signedIn)
+}
+
+func (s *server) writeSessionStatus(w http.ResponseWriter, r *http.Request, passwordSet, signedIn bool) {
+	kept, err := s.store.Passkeys(r.Context())
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	s.writeJSON(w, r, http.StatusOK, sessionStatus{
+		PasswordSet: passwordSet,
+		SignedIn:    signedIn,
+		PasskeySet:  s.passkeys.Available() && len(kept) > 0,
+	})
 }
 
 func (s *server) postSession(w http.ResponseWriter, r *http.Request) {
@@ -124,13 +138,17 @@ func (s *server) putPassword(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
-	s.writeJSON(w, r, http.StatusOK, sessionStatus{PasswordSet: true, SignedIn: true})
+	s.writeSessionStatus(w, r, true, true)
 }
 
 func (s *server) requireSession(next http.HandlerFunc) http.HandlerFunc {
+	return s.withSession(func(w http.ResponseWriter, r *http.Request, _ store.Session) { next(w, r) })
+}
+
+func (s *server) withSession(next func(http.ResponseWriter, *http.Request, store.Session)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, signedIn := s.sessionOrRefusal(w, r); signedIn {
-			next(w, r)
+		if session, signedIn := s.sessionOrRefusal(w, r); signedIn {
+			next(w, r, session)
 		}
 	}
 }
@@ -244,7 +262,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, s.sessionCookie(token, int(sessionLifetime/time.Second)))
-	s.writeJSON(w, r, http.StatusOK, sessionStatus{PasswordSet: true, SignedIn: true})
+	s.writeSessionStatus(w, r, true, true)
 }
 
 func (s *server) sessionCookie(value string, maxAge int) *http.Cookie {

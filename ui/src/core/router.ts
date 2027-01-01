@@ -2,7 +2,8 @@ export type Screen =
   | { name: "start" }
   | { name: "jobs" }
   | { name: "settings" }
-  | { name: "job"; id: number }
+  | { name: "devices" }
+  | { name: "job"; id: string }
   | { name: "not-found" };
 
 export interface Place {
@@ -21,15 +22,18 @@ export function screenAt(path: string): Screen {
   if (path === "/") {
     return { name: "start" };
   }
-  if (path === "/jobs") {
+  if (path === "/chats") {
     return { name: "jobs" };
   }
   if (path === "/settings") {
     return { name: "settings" };
   }
-  const job = /^\/jobs\/([1-9]\d*)$/.exec(path);
-  if (job) {
-    return { name: "job", id: Number(job[1]) };
+  if (path === "/settings/devices") {
+    return { name: "devices" };
+  }
+  const job = /^\/chats\/([\w-]+)$/.exec(path);
+  if (job?.[1]) {
+    return { name: "job", id: job[1] };
   }
   return { name: "not-found" };
 }

@@ -136,7 +136,7 @@ signedInTest.describe("with two providers", () => {
       await expectReadyToType(model);
       await expect(model).toHaveValue("");
       await expect(model).toHaveAccessibleDescription(
-        /Until you do, jobs use vllm\/test-model/,
+        /Until you do, chats use vllm\/test-model/,
       );
       expect(await savedModel(page)).toBe("vllm/test-model");
 

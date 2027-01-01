@@ -617,7 +617,7 @@ func TestAnUnexpectedFaultFailsOnlyItsOwnJob(t *testing.T) {
 	fine := w.newJob("Work")
 
 	failed := w.waitForStatus(broken.ID, store.StatusFailed)
-	assert.Equal(t, "JamJar hit an unexpected fault while running this job.", failed.StatusNote)
+	assert.Equal(t, "JamJar hit an unexpected fault while running this chat.", failed.StatusNote)
 	w.waitForStatus(fine.ID, store.StatusDone)
 }
 
@@ -845,10 +845,9 @@ func TestEveryModelCallOfAJobCarriesThatJobsSessionName(t *testing.T) {
 
 	requests := w.model.seen()
 	require.Len(t, requests, 4)
-	assert.Equal(t, "jamjar-job-1", requests[0].Session)
-	assert.Equal(t, "jamjar-job-1", requests[1].Session)
-	assert.Equal(t, "jamjar-job-2", requests[2].Session)
-	assert.Equal(t, "jamjar-job-2", requests[3].Session)
-	assert.EqualValues(t, 1, first.ID)
-	assert.EqualValues(t, 2, second.ID)
+	assert.Equal(t, first.PublicID, requests[0].Session)
+	assert.Equal(t, first.PublicID, requests[1].Session)
+	assert.Equal(t, second.PublicID, requests[2].Session)
+	assert.Equal(t, second.PublicID, requests[3].Session)
+	assert.NotEqual(t, first.PublicID, second.PublicID)
 }

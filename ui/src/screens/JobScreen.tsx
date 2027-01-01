@@ -107,8 +107,8 @@ export function JobScreen({
     setEndProblem({
       headline:
         how === "stop"
-          ? "JamJar could not stop this job."
-          : "JamJar could not mark this job as done.",
+          ? "JamJar could not stop this chat."
+          : "JamJar could not mark this chat as done.",
       words: problemWords(outcome.problem),
     });
   };
@@ -124,7 +124,7 @@ export function JobScreen({
   return (
     <main
       data-jam={job.jam}
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
     >
       <div className="flex flex-none flex-col items-center px-5 py-4  wide:px-12 wide:pt-8">
         <div className="flex w-full max-w-measure flex-col gap-4">
@@ -148,7 +148,7 @@ export function JobScreen({
                 {statusLine(job.status, job.updated_at, now)}
               </p>
               <p className="text-small wrap-anywhere text-ink-muted tabular-nums">
-                Job {job.id} · {job.model}
+                {job.model}
               </p>
             </div>
             {job.status === "done" ? null : (
@@ -172,7 +172,7 @@ export function JobScreen({
                     unavailable={ending === "markDone"}
                     onPress={() => void end("stop")}
                   >
-                    Stop this job
+                    Stop this chat
                   </Button>
                 )}
               </div>
@@ -200,7 +200,7 @@ export function JobScreen({
         ref={region}
         tabIndex={0}
         aria-label="Conversation"
-        className="flex min-h-lid-xl flex-1 flex-col items-center overflow-y-auto px-5 py-4 -outline-offset-4 wide:px-12"
+        className="relative flex min-h-lid-xl flex-1 flex-col items-center overflow-y-auto px-5 py-4 -outline-offset-4 wide:px-12"
         onScroll={onScroll}
       >
         <div className="flex w-full max-w-measure flex-col gap-6">
@@ -226,7 +226,7 @@ export function JobScreen({
           ) : null}
           {job.status_note && !asking && !paused ? (
             job.status === "failed" ? (
-              <Banner headline="This job failed.">{job.status_note}</Banner>
+              <Banner headline="This chat failed.">{job.status_note}</Banner>
             ) : (
               <p className="max-w-prose text-body text-ink-muted">
                 {job.status_note}
@@ -237,22 +237,22 @@ export function JobScreen({
       </section>
       <output className="sr-only">
         {asking || paused
-          ? `This job is waiting for you. ${asked}`
+          ? `This chat is waiting for you. ${asked}`
           : latestReply
             ? `JamJar said: ${latestReply.text}`
             : ""}
       </output>
-      <div className="flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-5 py-4 wide:px-12">
+      <div className="relative flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-5 py-4 wide:px-12">
         <div className="w-full max-w-measure">
           <MessageBox
             key={job.id}
             label={
               job.status === "waiting" && !asking
-                ? "Reply to this job"
-                : "Add to this job"
+                ? "Reply to this chat"
+                : "Add to this chat"
             }
             action="Send"
-            hint={ended ? "A new message queues this job again." : undefined}
+            hint={ended ? "A new message queues this chat again." : undefined}
             onSend={async (message) => {
               const outcome = await jobs.reply(job.id, message);
               return outcome.ok ? undefined : problemWords(outcome.problem);

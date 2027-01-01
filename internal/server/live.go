@@ -31,7 +31,7 @@ var errCutOff = errors.New("cut off by the live hub")
 type liveJSON struct {
 	Type    string       `json:"type"`
 	Job     *jobJSON     `json:"job,omitempty"`
-	JobID   int64        `json:"job_id,omitempty"`
+	JobID   string       `json:"job_id,omitempty"`
 	Message *messageJSON `json:"message,omitempty"`
 	Check   *checkJSON   `json:"check,omitempty"`
 	Source  string       `json:"source,omitempty"`
@@ -46,12 +46,12 @@ func toLiveJSON(event live.Event) (liveJSON, error) {
 		return liveJSON{Type: liveTypeJob, Job: &job}, nil
 	case event.Message != nil:
 		message, err := toMessageJSON(*event.Message)
-		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobID, Message: &message}, err
+		return liveJSON{Type: liveTypeMessage, JobID: event.Message.JobPublicID, Message: &message}, err
 	case event.Check != nil:
 		check, err := toCheckJSON(*event.Check)
-		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobID, Check: &check}, err
+		return liveJSON{Type: liveTypeCheck, JobID: event.Check.JobPublicID, Check: &check}, err
 	default:
-		return liveJSON{Type: liveTypeText, JobID: event.Text.JobID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
+		return liveJSON{Type: liveTypeText, JobID: event.Text.JobPublicID, Source: event.Text.Source, Text: event.Text.Text, Start: event.Text.Start}, nil
 	}
 }
 

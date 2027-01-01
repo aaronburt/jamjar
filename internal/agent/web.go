@@ -40,7 +40,7 @@ func (r *Runner) runWebCall(ctx context.Context, message store.Message, tool out
 		return Result{}, false, err
 	}
 	earlier := earlierRefusal(checks, message.ID)
-	question, err := r.question(ctx, message.JobID, tool.Name, arguments, reason, earlier)
+	question, err := r.question(ctx, message, tool.Name, arguments, reason, earlier)
 	if err != nil {
 		return Result{}, false, err
 	}
@@ -84,12 +84,12 @@ func (r *Runner) callWeb(ctx context.Context, check store.Check) (Result, error)
 	return Result{Output: output, Failed: failed}, nil
 }
 
-func (r *Runner) question(ctx context.Context, jobID int64, tool string, arguments json.RawMessage, reason string, earlier *store.Check) (outside.Question, error) {
-	rows, err := r.store.JobMessages(ctx, jobID)
+func (r *Runner) question(ctx context.Context, message store.Message, tool string, arguments json.RawMessage, reason string, earlier *store.Check) (outside.Question, error) {
+	rows, err := r.store.JobMessages(ctx, message.JobID)
 	if err != nil {
 		return outside.Question{}, err
 	}
-	question := outside.Question{Session: fmt.Sprintf(sessionName, jobID), Tool: tool, Arguments: arguments, StatedReason: reason}
+	question := outside.Question{Session: message.JobPublicID, Tool: tool, Arguments: arguments, StatedReason: reason}
 	for _, row := range rows {
 		if row.Role == store.RoleOwner {
 			question.OwnerMessages = append(question.OwnerMessages, row.Text)

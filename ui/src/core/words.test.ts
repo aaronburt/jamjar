@@ -1,6 +1,14 @@
 import { expect, test } from "vitest";
 import type { Check } from "./jobs";
-import { queueLine, requestWords, statusLine, verdictLine } from "./words";
+import {
+  deviceName,
+  momentWords,
+  queueLine,
+  requestWords,
+  sinceWords,
+  statusLine,
+  verdictLine,
+} from "./words";
 
 const now = new Date(2027, 0, 1, 14, 0);
 const at = (...when: [number, number, number, number, number]) =>
@@ -68,18 +76,63 @@ test.each([
   [
     3,
     3,
-    "3 jobs are working, which is the limit in Settings. This one starts when one of them finishes.",
+    "3 chats are working, which is the limit in Settings. This one starts when one of them finishes.",
   ],
   [
     1,
     1,
-    "1 job is working, which is the limit in Settings. This one starts when it finishes.",
+    "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
   ],
   [
     5,
     3,
-    "5 jobs are working and the limit in Settings is 3. This one starts when enough of them finish.",
+    "5 chats are working and the limit in Settings is 3. This one starts when enough of them finish.",
   ],
 ])("a queued job behind %i of %i says why", (working, limit, words) => {
   expect(queueLine(working, limit)).toBe(words);
+});
+
+test.each([
+  [new Date(2027, 0, 1, 9, 14), "today at 09:14"],
+  [new Date(2026, 11, 31, 21, 30), "yesterday at 21:30"],
+  [new Date(2027, 0, 2, 9, 14), "tomorrow at 09:14"],
+  [new Date(2026, 11, 28, 9, 14), "on 28 December 2026 at 09:14"],
+])("%s reads %s", (moment, words) => {
+  expect(momentWords(moment, now)).toBe(words);
+});
+
+test.each([
+  [new Date(2027, 0, 1, 13, 59), "just now"],
+  [new Date(2027, 0, 1, 13, 55), "5 minutes ago"],
+  [new Date(2027, 0, 1, 12, 50), "1 hour ago"],
+  [new Date(2027, 0, 1, 11, 30), "2 hours ago"],
+  [new Date(2026, 11, 31, 22, 5), "yesterday at 22:05"],
+])("%s was %s", (moment, words) => {
+  expect(sinceWords(moment, now)).toBe(words);
+});
+
+test.each([
+  [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0",
+    "Firefox on Windows",
+  ],
+  [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+    "Safari on iPhone",
+  ],
+  [
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36",
+    "Chrome on Android",
+  ],
+  [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+    "Edge on Windows",
+  ],
+  [
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+    "Safari on Mac",
+  ],
+  ["curl/8.17.0", "Unknown browser"],
+])("%s is %s", (userAgent, name) => {
+  expect(deviceName(userAgent)).toBe(name);
 });

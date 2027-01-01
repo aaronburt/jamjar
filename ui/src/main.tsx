@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createApi } from "./core/api";
+import { browserPasskeys } from "./core/browser-passkeys";
+import { createDevices, noDevices, type DevicesState } from "./core/devices";
 import { createJobs, emptyJobs, type JobsState } from "./core/jobs";
 import { createLive } from "./core/live";
 import { createRouter } from "./core/router";
@@ -21,9 +23,17 @@ const router = createRouter({
 });
 const sessionStore = createStore<SessionState>({ known: false });
 const api = createApi((address, init) => fetch(address, init));
-const session = createSession(api, sessionStore);
+const session = createSession(api, sessionStore, browserPasskeys);
 const jobsStore = createStore<JobsState>(emptyJobs);
 const jobs = createJobs(api, jobsStore, () => void session.check());
+
+const devicesStore = createStore<DevicesState>(noDevices);
+const devices = createDevices(
+  api,
+  devicesStore,
+  browserPasskeys,
+  () => void session.check(),
+);
 
 const live = createLive({
   connect(hearing) {
@@ -71,6 +81,7 @@ sessionStore.subscribe(() => {
   }
   live.stop();
   jobs.clear();
+  devices.clear();
 });
 void session.load();
 
@@ -82,6 +93,8 @@ createRoot(root).render(
       sessionStore={sessionStore}
       jobs={jobs}
       jobsStore={jobsStore}
+      devices={devices}
+      devicesStore={devicesStore}
     />
   </StrictMode>,
 );

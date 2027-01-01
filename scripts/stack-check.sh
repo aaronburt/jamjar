@@ -46,7 +46,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 same "health address" ok "$answer"
-same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false}' \
+same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false,"passkey_set":false}' \
   "$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)"
 
 page=$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/)
@@ -153,6 +153,10 @@ start_job() {
   api POST /jobs --data "$(jq --null-input --arg message "$1" '{message: $message}')" | jq --raw-output '.job.id // .error.message'
 }
 
+private_number() {
+  api GET /jobs | jq --arg id "$1" '[.jobs[] | select(.id <= $id)] | length'
+}
+
 wait_for_job() {
   local status
   for _ in $(seq 1 90); do
@@ -172,7 +176,7 @@ found_in() {
 }
 
 run_real_job() {
-  local model=$real_model answer job id live
+  local model=$real_model answer job id live number user
   if [[ -z "$real_key" ]]; then
     same "a real job can run" "a key in OPENCODE_API_KEY" "none: add it as a GitHub Actions secret, or set it in your shell"
     return
@@ -212,16 +216,18 @@ run_real_job() {
   fi
   wait_for_job "$id"
   kill "$live" || echo "the live channel ended before the job did" >&2
+  number=$(private_number "$id")
+  user=$((100000 + number))
   same "a real job on $model finishes" "done" "$(jq --raw-output "$how_it_ended" <<<"$job")"
   same "its agent described a command" true \
     "$(jq '[.messages[].steps[]? | select(.command != "" and .description != "")] | length > 0' <<<"$job")"
   same "its command ran in the sandbox as the job's user" $'1\n{"exit_code":0}' \
-    "$(as_job "$id" "grep --count --line-regexp $((100000 + id)) proof.txt")"
+    "$(as_job "$number" "grep --count --line-regexp $user proof.txt")"
   same "the command's output arrived on the live channel" true \
-    "$(tail --lines +2 "$heard" | jq --slurp --argjson id "$id" --arg user "$((100000 + id))" \
+    "$(tail --lines +2 "$heard" | jq --slurp --arg id "$id" --arg user "$user" \
       '[.[] | select(.type == "live" and .job_id == $id and .source == "command") | .text] | join("") | contains($user)')"
   same "its last reply names that user" true \
-    "$(jq --arg user "$((100000 + id))" '.messages[-1] | .role == "agent" and (.text | gsub("[, ]"; "") | contains($user))' <<<"$job")"
+    "$(jq --arg user "$user" '.messages[-1] | .role == "agent" and (.text | gsub("[, ]"; "") | contains($user))' <<<"$job")"
 }
 
 run_real_job

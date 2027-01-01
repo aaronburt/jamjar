@@ -59,8 +59,8 @@ func (p *joined) received() []Event {
 	}
 }
 
-func text(jobID int64, source, piece string, start bool) Event {
-	return Event{Text: &Text{JobID: jobID, Source: source, Text: piece, Start: start}}
+func text(jobPublicID string, source, piece string, start bool) Event {
+	return Event{Text: &Text{JobPublicID: jobPublicID, Source: source, Text: piece, Start: start}}
 }
 
 func TestEveryPageReceivesAJobAsItIsNow(t *testing.T) {
@@ -91,7 +91,7 @@ func TestAPageThatLeftReceivesNothing(t *testing.T) {
 func TestTextArrivesPieceByPieceAndTheFirstPieceIsMarked(t *testing.T) {
 	hub, _ := newHub()
 	page := join(hub)
-	run := hub.Follow(7)
+	run := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 
 	run.Begin(SourceReply)
 	run.Write("Let me ")
@@ -101,15 +101,15 @@ func TestTextArrivesPieceByPieceAndTheFirstPieceIsMarked(t *testing.T) {
 	run.Write("a.txt\n")
 
 	assert.Equal(t, []Event{
-		text(7, SourceReply, "Let me ", true),
-		text(7, SourceReply, "look.", false),
-		text(7, SourceCommand, "a.txt\n", true),
+		text("chat-7", SourceReply, "Let me ", true),
+		text("chat-7", SourceReply, "look.", false),
+		text("chat-7", SourceCommand, "a.txt\n", true),
 	}, page.received())
 }
 
 func TestAPageThatJoinsMidwayGetsTheUnfinishedTextOfEveryRunningJob(t *testing.T) {
 	hub, _ := newHub()
-	second, first, quiet := hub.Follow(9), hub.Follow(7), hub.Follow(8)
+	second, first, quiet := hub.Follow(store.Job{ID: 9, PublicID: "chat-9"}), hub.Follow(store.Job{ID: 7, PublicID: "chat-7"}), hub.Follow(store.Job{ID: 8, PublicID: "chat-8"})
 	first.Begin(SourceReply)
 	first.Write("Let me ")
 	first.Write("look.")
@@ -121,20 +121,20 @@ func TestAPageThatJoinsMidwayGetsTheUnfinishedTextOfEveryRunningJob(t *testing.T
 	first.Write(" Done.")
 
 	assert.Equal(t, []Event{
-		text(7, SourceReply, "Let me look.", true),
-		text(9, SourceCommand, "a.txt\n", true),
-		text(7, SourceReply, " Done.", false),
+		text("chat-7", SourceReply, "Let me look.", true),
+		text("chat-9", SourceCommand, "a.txt\n", true),
+		text("chat-7", SourceReply, " Done.", false),
 	}, page.received())
 }
 
 func TestASavedReplyOrResultReplacesTheLiveTextButAnOwnersMessageDoesNot(t *testing.T) {
 	hub, _ := newHub()
-	run := hub.Follow(7)
+	run := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 	run.Begin(SourceReply)
 	run.Write("Let me look.")
 
 	hub.MessageSaved(store.Message{ID: 2, JobID: 7, Role: store.RoleOwner})
-	assert.Equal(t, []Event{text(7, SourceReply, "Let me look.", true)}, join(hub).received())
+	assert.Equal(t, []Event{text("chat-7", SourceReply, "Let me look.", true)}, join(hub).received())
 
 	page := join(hub)
 	page.received()
@@ -146,7 +146,7 @@ func TestASavedReplyOrResultReplacesTheLiveTextButAnOwnersMessageDoesNot(t *test
 
 func TestTheTextOfAnEndedRunIsDropped(t *testing.T) {
 	hub, _ := newHub()
-	run := hub.Follow(7)
+	run := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 	run.Begin(SourceReply)
 	run.Write("Let me")
 
@@ -158,23 +158,23 @@ func TestTheTextOfAnEndedRunIsDropped(t *testing.T) {
 
 func TestAnOldRunWindingDownDoesNotTouchTheNewRunsText(t *testing.T) {
 	hub, _ := newHub()
-	old := hub.Follow(7)
+	old := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 	old.Begin(SourceReply)
 	old.Write("old")
-	restarted := hub.Follow(7)
+	restarted := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 	restarted.Begin(SourceReply)
 	restarted.Write("new")
 
 	old.Write(" more")
 	old.End()
 
-	assert.Equal(t, []Event{text(7, SourceReply, "new", true)}, join(hub).received())
+	assert.Equal(t, []Event{text("chat-7", SourceReply, "new", true)}, join(hub).received())
 }
 
 func TestAPageThatFallsTooFarBehindIsCutOffAndTheOthersCarryOn(t *testing.T) {
 	hub, _ := newHub()
 	slow, quick := join(hub), join(hub)
-	run := hub.Follow(7)
+	run := hub.Follow(store.Job{ID: 7, PublicID: "chat-7"})
 	run.Begin(SourceReply)
 
 	for range backlog {
@@ -186,8 +186,8 @@ func TestAPageThatFallsTooFarBehindIsCutOffAndTheOthersCarryOn(t *testing.T) {
 
 	assert.True(t, slow.cut.Load())
 	assert.Len(t, slow.received(), backlog)
-	assert.Equal(t, []Event{text(7, SourceReply, "b", false)}, quick.received())
-	assert.Equal(t, []Event{text(7, SourceReply, strings.Repeat("a", backlog)+"b", true)}, join(hub).received())
+	assert.Equal(t, []Event{text("chat-7", SourceReply, "b", false)}, quick.received())
+	assert.Equal(t, []Event{text("chat-7", SourceReply, strings.Repeat("a", backlog)+"b", true)}, join(hub).received())
 }
 
 func TestWhenAJobCannotBeReadEveryPageIsCutOffToReadItAgain(t *testing.T) {

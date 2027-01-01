@@ -25,16 +25,14 @@ test("each address has its screen and any other address has the not-found screen
   expect(screenAt("/")).toEqual({ name: "start" });
   expect(screenAt("/nowhere")).toEqual({ name: "not-found" });
   expect(screenAt("//")).toEqual({ name: "not-found" });
-  expect(screenAt("/jobs")).toEqual({ name: "jobs" });
+  expect(screenAt("/chats")).toEqual({ name: "jobs" });
   expect(screenAt("/settings")).toEqual({ name: "settings" });
-  expect(screenAt("/jobs/12")).toEqual({ name: "job", id: 12 });
-  for (const path of [
-    "/jobs/",
-    "/jobs/0",
-    "/jobs/012",
-    "/jobs/x",
-    "/jobs/1/2",
-  ]) {
+  expect(screenAt("/settings/devices")).toEqual({ name: "devices" });
+  expect(screenAt("/chats/01a2d04f-3441-70d0-b29f-5b432471c6ff")).toEqual({
+    name: "job",
+    id: "01a2d04f-3441-70d0-b29f-5b432471c6ff",
+  });
+  for (const path of ["/chats/", "/chats/a%2Fb", "/chats/1/2"]) {
     expect(screenAt(path)).toEqual({ name: "not-found" });
   }
 });
