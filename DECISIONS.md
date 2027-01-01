@@ -554,6 +554,17 @@ Ask level: Strict
 - Revisit when: The server or the model bill cannot carry parallel jobs.
 - Check: none
 
+### D52 Fixed names and numbers for the core skeleton
+- Date: 2027-01-01
+- Decided by: user
+- Area: structure
+- Context: The first code is a bare running skeleton, and the owner wants no detail defaulted silently. These are the names and numbers it needs that no other entry covers.
+- Decision: Module path github.com/aaronburt/jamjar. Program, service and container jamjar-core. Port 8080 in the container, published on 127.0.0.1:8080. Health address GET /healthz, no sign-in, returning ok or an error. Database /data/jamjar.db on volume jamjar_data, in write-ahead mode with foreign keys enforced. First SQL file 001_init.sql creates only the table tracking applied files. Checks in .github/workflows/ci.yml as parallel formatting, vet and test jobs. A short README with run and test commands.
+- Options considered: Approve as listed (conventional, matches Jammy). Change some first.
+- Consequences: The skeleton follows Jammy's conventions under a new name. The module path is referred to by every Go file, so it is the one item that is hard to change.
+- Revisit when: The repository moves or is renamed.
+- Check: none
+
 ## Proposed
 
 ## Delegations
