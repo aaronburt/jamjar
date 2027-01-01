@@ -1,0 +1,74 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/sandbox"
+)
+
+type fakeSandbox struct {
+	commands []sandbox.Command
+	result   sandbox.Result
+	err      error
+}
+
+func (f *fakeSandbox) Run(_ context.Context, command sandbox.Command) (sandbox.Result, error) {
+	f.commands = append(f.commands, command)
+	return f.result, f.err
+}
+
+func TestTheCommandToolIsDescribedInTheApprovedWords(t *testing.T) {
+	tool := CommandTool(&fakeSandbox{})
+
+	assert.Equal(t, "run_command", tool.Name)
+	assert.Equal(t, "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.", tool.Description)
+	assert.JSONEq(t, `{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`, string(tool.Parameters))
+}
+
+func TestTheCommandToolRunsTheCommandForItsJobAndWritesTheResult(t *testing.T) {
+	for name, example := range map[string]struct {
+		result sandbox.Result
+		want   Result
+	}{
+		"success":              {sandbox.Result{Output: "a.txt\n"}, Result{Output: "a.txt\n"}},
+		"nothing printed":      {sandbox.Result{}, Result{Output: "(no output)"}},
+		"failure":              {sandbox.Result{Output: "no such file\n", ExitCode: 2}, Result{Output: "no such file\nexit code 2", Failed: true}},
+		"failure mid-line":     {sandbox.Result{Output: "oops", ExitCode: 1}, Result{Output: "oops\nexit code 1", Failed: true}},
+		"silent failure":       {sandbox.Result{ExitCode: 1}, Result{Output: "(no output)\nexit code 1", Failed: true}},
+		"timed out":            {sandbox.Result{Output: "working\n", TimedOut: true}, Result{Output: "working\ntimed out after 120 seconds", Failed: true}},
+		"too much output":      {sandbox.Result{Output: "aaaa", OutputCut: true}, Result{Output: "aaaa\n[output past 1 MB left out]"}},
+		"too much and failing": {sandbox.Result{Output: "aaaa", OutputCut: true, ExitCode: 9}, Result{Output: "aaaa\n[output past 1 MB left out]\nexit code 9", Failed: true}},
+	} {
+		helper := &fakeSandbox{result: example.result}
+
+		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`))
+
+		require.NoError(t, err, name)
+		assert.Equal(t, example.want, got, name)
+		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls"}}, helper.commands, name)
+	}
+}
+
+func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
+	for _, arguments := range []string{`{}`, `{"command":""}`, `{"command":"  "}`, `{"command":5}`, `{"cmd":"ls"}`} {
+		helper := &fakeSandbox{}
+
+		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(arguments))
+
+		require.NoError(t, err, arguments)
+		assert.Equal(t, Result{Output: "This tool needs one argument, command, holding the command to run as text.", Failed: true}, got, arguments)
+		assert.Empty(t, helper.commands, arguments)
+	}
+}
+
+func TestTheCommandToolFailsWhenTheSandboxDoes(t *testing.T) {
+	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`))
+
+	assert.EqualError(t, err, "the sandbox could not be reached")
+}

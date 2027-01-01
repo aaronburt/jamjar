@@ -1,0 +1,62 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/aaronburt/jamjar/internal/sandbox"
+)
+
+const (
+	missingCommandResult = "This tool needs one argument, command, holding the command to run as text."
+	noOutput             = "(no output)"
+	outputCutLine        = "[output past 1 MB left out]"
+)
+
+type CommandRunner interface {
+	Run(ctx context.Context, command sandbox.Command) (sandbox.Result, error)
+}
+
+func CommandTool(runner CommandRunner) Tool {
+	return Tool{
+		Name:        "run_command",
+		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
+		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}`),
+		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage) (Result, error) {
+			var input struct {
+				Command string `json:"command"`
+			}
+			if err := json.Unmarshal(arguments, &input); err != nil || strings.TrimSpace(input.Command) == "" {
+				return Result{Output: missingCommandResult, Failed: true}, nil
+			}
+			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: input.Command})
+			if err != nil {
+				return Result{}, err
+			}
+			return describe(ran), nil
+		},
+	}
+}
+
+func describe(ran sandbox.Result) Result {
+	output := ran.Output
+	if output == "" {
+		output = noOutput
+	}
+	var notes []string
+	if ran.OutputCut {
+		notes = append(notes, outputCutLine)
+	}
+	if ran.TimedOut {
+		notes = append(notes, fmt.Sprintf("timed out after %d seconds", int(sandbox.CommandTimeout.Seconds())))
+	}
+	if ran.ExitCode != 0 {
+		notes = append(notes, fmt.Sprintf("exit code %d", ran.ExitCode))
+	}
+	if len(notes) > 0 {
+		output = strings.TrimSuffix(output, "\n") + "\n" + strings.Join(notes, "\n")
+	}
+	return Result{Output: output, Failed: ran.TimedOut || ran.ExitCode != 0}
+}

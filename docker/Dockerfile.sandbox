@@ -1,0 +1,15 @@
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY cmd/jamjar-sandboxd ./cmd/jamjar-sandboxd
+COPY internal/sandbox ./internal/sandbox
+COPY internal/sandboxd ./internal/sandboxd
+RUN CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=off GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/jamjar-sandboxd ./cmd/jamjar-sandboxd
+
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+COPY --from=build /out/jamjar-sandboxd /usr/local/bin/jamjar-sandboxd
+RUN mkdir --mode=0711 /jobs
+EXPOSE 8081
+ENTRYPOINT ["/usr/local/bin/jamjar-sandboxd"]

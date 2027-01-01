@@ -1,18 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-container=jamjar-core
-health_url=http://127.0.0.1:8080/healthz
+cd "$(dirname "$0")/.."
 
-expect() {
-  local label=$1 format=$2 wanted=$3 actual
-  actual=$(docker inspect --format "$format" "$container")
+health_url=http://127.0.0.1:8080/healthz
+server_service_port=18099
+failures=0
+
+fail() {
+  echo "FAIL $1" >&2
+  docker compose logs >&2 || true
+  exit 1
+}
+
+same() {
+  local label=$1 wanted=$2 actual=$3
   if [[ "$actual" != "$wanted" ]]; then
     echo "FAIL $label: wanted '$wanted', got '$actual'" >&2
-    exit 1
+    failures=$((failures + 1))
+    return
   fi
-  echo "ok   $label: $actual"
+  echo "ok   $label: ${actual//$'\n'/ | }"
 }
+
+expect() {
+  local container=$1 label=$2 format=$3 wanted=$4
+  same "$container: $label" "$wanted" "$(docker inspect --format "$format" "$container")"
+}
+
+scripts/setup.sh >/dev/null
+first_settings=$(sha256sum .env)
+scripts/setup.sh >/dev/null
+same "setup run twice keeps the settings" "$first_settings" "$(sha256sum .env)"
+same "settings file is private" 600 "$(stat --format %a .env)"
 
 docker compose up --build --detach
 
@@ -23,27 +43,92 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
-if [[ "$answer" != "ok" ]]; then
-  echo "FAIL health address: wanted 'ok', got '$answer'" >&2
-  docker compose logs
-  exit 1
-fi
-echo "ok   health address: $answer"
+same "health address" ok "$answer"
+same "sign-in status on a fresh install" '{"password_set":false,"signed_in":false}' \
+  "$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)"
 
-session=$(curl --silent --fail --max-time 5 http://127.0.0.1:8080/api/session)
-if [[ "$session" != '{"password_set":false,"signed_in":false}' ]]; then
-  echo "FAIL sign-in status on a fresh install: got '$session'" >&2
-  docker compose logs
-  exit 1
-fi
-echo "ok   sign-in status on a fresh install: $session"
+for container in jamjar-core jamjar-sandbox; do
+  expect "$container" "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
+  expect "$container" "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'
+  expect "$container" "no gaining rights" '{{.HostConfig.SecurityOpt}}' '[no-new-privileges:true]'
+  expect "$container" "restart rule" '{{.HostConfig.RestartPolicy.Name}}' unless-stopped
+done
 
-expect "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
-expect "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'
-expect "no gaining rights" '{{.HostConfig.SecurityOpt}}' '[no-new-privileges:true]'
-expect "memory limit" '{{.HostConfig.Memory}}' 536870912
-expect "process limit" '{{.HostConfig.PidsLimit}}' 128
-expect "restart rule" '{{.HostConfig.RestartPolicy.Name}}' unless-stopped
-expect "memory-only /tmp" '{{index .HostConfig.Tmpfs "/tmp"}}' 'size=64m,noexec,nosuid,nodev'
-expect "published on loopback only" '{{range $port, $bindings := .HostConfig.PortBindings}}{{range $bindings}}{{$port}}={{.HostIp}}:{{.HostPort}} {{end}}{{end}}' '8080/tcp=127.0.0.1:8080 '
-expect "unprivileged user" '{{.Config.User}}' 65532
+ports='{{range $port, $bindings := .HostConfig.PortBindings}}{{range $bindings}}{{$port}}={{.HostIp}}:{{.HostPort}} {{end}}{{end}}'
+expect jamjar-core "memory limit" '{{.HostConfig.Memory}}' 536870912
+expect jamjar-core "process limit" '{{.HostConfig.PidsLimit}}' 128
+expect jamjar-core "memory-only /tmp" '{{index .HostConfig.Tmpfs "/tmp"}}' 'size=64m,noexec,nosuid,nodev'
+expect jamjar-core "published on loopback only" "$ports" '8080/tcp=127.0.0.1:8080 '
+expect jamjar-core "unprivileged user" '{{.Config.User}}' 65532
+
+expect jamjar-sandbox "memory limit" '{{.HostConfig.Memory}}' 2147483648
+expect jamjar-sandbox "processor limit" '{{.HostConfig.NanoCpus}}' 2000000000
+expect jamjar-sandbox "process limit" '{{.HostConfig.PidsLimit}}' 512
+expect jamjar-sandbox "memory-only /tmp" '{{index .HostConfig.Tmpfs "/tmp"}}' 'size=256m,mode=1777,nosuid,nodev'
+expect jamjar-sandbox "no published port" "$ports" ''
+expect jamjar-sandbox "networks" '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' 'jamjar_sandbox '
+same "only the core and the sandbox are on the private network" $'jamjar-core\njamjar-sandbox' \
+  "$(docker network inspect --format '{{range .Containers}}{{println .Name}}{{end}}' jamjar_sandbox | sed '/^$/d' | sort)"
+
+key=$(sed -n 's/^JAMJAR_SANDBOX_KEY=//p' .env)
+image=$(docker inspect --format '{{.Config.Image}}' jamjar-sandbox)
+
+send() {
+  docker run --rm --network jamjar_sandbox --entrypoint /bin/bash "$image" -c '
+    exec 3<>/dev/tcp/jamjar-sandbox/8081
+    printf "POST /commands HTTP/1.0\r\nHost: jamjar-sandbox\r\nAuthorization: Bearer %s\r\nContent-Length: %s\r\n\r\n%s" "$1" "${#2}" "$2" >&3
+    cat <&3' bash "$1" "$2" | tr --delete '\r'
+}
+
+as_job() {
+  send "$key" "$(jq --null-input --compact-output --argjson job "$1" --arg command "$2" '{job_id: $job, command: $command}')" |
+    sed '1,/^$/d' |
+    jq --slurp --raw-output '(map(.output // "") | join("")) + (.[-1] | del(.output) | tojson)'
+}
+
+same "a command without the key is refused" "HTTP/1.0 401 Unauthorized" \
+  "$(send wrong '{"job_id":1,"command":"id"}' | head --lines 1)"
+same "a command runs as its job's user in its own folder" $'100001\n/jobs/1\n{"exit_code":0}' \
+  "$(as_job 1 'id -u; pwd; echo private > note')"
+same "a job's files are kept between commands" $'private\n{"exit_code":0}' "$(as_job 1 'cat note')"
+same "a job cannot read another job's files" $'cat: /jobs/1/note: Permission denied\n{"exit_code":1}' \
+  "$(as_job 2 'cat /jobs/1/note')"
+same "a job holds no special rights and cannot gain any" \
+  $'CapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapBnd:\t00000000000000e1\nNoNewPrivs:\t1\n{"exit_code":0}' \
+  "$(as_job 1 'grep -E "^(CapPrm|CapEff|CapBnd|NoNewPrivs):" /proc/self/status')"
+same "a job can write only in its own folder and /tmp" $'/jobs/1\n/tmp\n{"exit_code":0}' \
+  "$(as_job 1 'find / "$PWD" -path /proc -prune -o -type d -writable -print 2>/dev/null | sort')"
+same "nothing a command starts outlives it" $'{"exit_code":0}' "$(as_job 1 'sleep 300 >/dev/null 2>&1 &')"
+same "no process of the job is left" $'0\n{"exit_code":1}' "$(as_job 1 'cat /proc/[0-9]*/comm 2>/dev/null | grep -c "^sleep$"')"
+same "shared memory a command leaves behind is freed" $'0\n{"exit_code":0}' \
+  "$(as_job 1 'ipcmk --shmem 1048576 >/dev/null && tail --lines +2 /proc/sysvipc/shm | wc --lines')"
+
+reach() {
+  as_job 1 "if timeout 5 bash -c ': </dev/tcp/$1/$2' 2>/dev/null; then echo reached; else echo blocked; fi" | head --lines 1
+}
+
+python3 -m http.server "$server_service_port" --bind 0.0.0.0 >/dev/null 2>&1 &
+server_service=$!
+trap 'kill "$server_service"' EXIT
+for _ in $(seq 1 20); do
+  if curl --silent --output /dev/null "http://127.0.0.1:$server_service_port/"; then
+    break
+  fi
+  sleep 0.25
+done
+server_address=$(hostname --all-ip-addresses | cut --delimiter ' ' --fields 1)
+curl --silent --fail --output /dev/null "http://$server_address:$server_service_port/" || fail "the test service on the server does not answer"
+core_front=$(docker inspect --format '{{.NetworkSettings.Networks.jamjar_front.IPAddress}}' jamjar-core)
+core_private=$(docker inspect --format '{{.NetworkSettings.Networks.jamjar_sandbox.IPAddress}}' jamjar-core)
+
+same "the sandbox reaches its own helper, so the probe works" reached "$(reach jamjar-sandbox 8081)"
+same "the sandbox cannot reach the internet" blocked "$(reach 1.1.1.1 443)"
+same "the sandbox cannot look up internet names" $'{"exit_code":2}' "$(as_job 1 'getent hosts example.com')"
+same "the sandbox finds no core port on its own network" blocked "$(reach "$core_private" 8080)"
+same "the sandbox cannot reach the core's front side" blocked "$(reach "$core_front" 8080)"
+same "the sandbox cannot reach the server by its network address" blocked "$(reach 172.29.0.1 "$server_service_port")"
+same "the sandbox cannot reach the server by its own address" blocked "$(reach "$server_address" "$server_service_port")"
+
+if ((failures > 0)); then
+  fail "$failures of the checks above did not hold"
+fi
