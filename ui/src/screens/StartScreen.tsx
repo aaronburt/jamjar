@@ -181,7 +181,7 @@ export function StartScreen({
         }
       >
         <h1 ref={titleRef} tabIndex={-1} className={question}>
-          What should {name} do?
+          {state.heading || `What should ${name} do?`}
         </h1>
         <div className="flex gap-2 wide:hidden">{permissions}</div>
         {notice ? <div className="wide:hidden">{notice}</div> : null}

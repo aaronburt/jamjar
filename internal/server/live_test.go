@@ -32,6 +32,7 @@ type liveBody struct {
 	Source  string       `json:"source"`
 	Text    string       `json:"text"`
 	Start   bool         `json:"start"`
+	Heading *string      `json:"heading"`
 }
 
 func (h *harness) dialLive(cookie *http.Cookie, origin string) (*websocket.Conn, *http.Response, error) {
@@ -239,4 +240,19 @@ func TestAPageCutOffByTheCoreIsToldToConnectAgain(t *testing.T) {
 	closed := readClose(t, conn)
 	assert.Equal(t, websocket.StatusTryAgainLater, closed.Code)
 	assert.Equal(t, "connect_again", closed.Reason)
+}
+
+func TestOpenPagesHearANewHeadingAndThatItIsGone(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	page := h.watchLive(h.setFirstPassword())
+
+	h.live.HeadingChanged("Morning, Sam.")
+	h.live.HeadingChanged("")
+
+	for _, heading := range []string{"Morning, Sam.", ""} {
+		heard := readLive(t, page)
+		assert.Equal(t, "heading", heard.Type)
+		require.NotNil(t, heard.Heading)
+		assert.Equal(t, heading, *heard.Heading)
+	}
 }

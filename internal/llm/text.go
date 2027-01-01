@@ -30,3 +30,7 @@ func ReadJSON(answer string, into any) error {
 	answer = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(answer, "```json"), "```"), "```")
 	return json.Unmarshal([]byte(answer), into)
 }
+
+func OneLine(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}

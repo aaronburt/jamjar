@@ -63,6 +63,11 @@ type JobRunner interface {
 	Cancel(jobID int64)
 }
 
+type HeadingKeeper interface {
+	Heading() string
+	Wake()
+}
+
 type FileKeeper interface {
 	Add(ctx context.Context, name string, content io.Reader) (store.File, error)
 	Remove(ctx context.Context, id string) (bool, error)
@@ -78,11 +83,12 @@ type Config struct {
 
 	Checker SafetyChecker
 
-	Files FileKeeper
-	Jobs  JobRunner
-	Live  *live.Hub
-	Page  fs.FS
-	Now   func() time.Time
+	Files    FileKeeper
+	Headings HeadingKeeper
+	Jobs     JobRunner
+	Live     *live.Hub
+	Page     fs.FS
+	Now      func() time.Time
 
 	LiveCheckEvery time.Duration
 }
@@ -95,6 +101,7 @@ type server struct {
 	models       ModelLister
 	providers    ProviderKeeper
 	files        FileKeeper
+	headings     HeadingKeeper
 	checker      SafetyChecker
 	jobs         JobRunner
 	live         *live.Hub
@@ -133,6 +140,7 @@ func New(config Config) (http.Handler, error) {
 		models:       config.Models,
 		providers:    config.Providers,
 		files:        config.Files,
+		headings:     config.Headings,
 		checker:      config.Checker,
 		jobs:         config.Jobs,
 		live:         config.Live,

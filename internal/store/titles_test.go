@@ -30,7 +30,7 @@ func TestAChatIsTitledAgainOnlyWhenItHasSomethingNewAndIsNotWorking(t *testing.T
 	require.NoError(t, s.SetJobStatus(ctx, job.ID, StatusWaiting, noon))
 	assert.Equal(t, []string{"first line"}, toTitle())
 
-	require.NoError(t, s.SetTitle(ctx, job.ID, "A better title", message.ID))
+	require.NoError(t, s.SetTitle(ctx, job.ID, "A better title", "", message.ID))
 	assert.Empty(t, toTitle(), "nothing new")
 	titled, _, err := s.FindJob(ctx, job.ID)
 	require.NoError(t, err)

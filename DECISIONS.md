@@ -2466,6 +2466,94 @@ Ask level: Strict
 - Revisit when: The focused box is hard to spot.
 - Check: ui/tests/search.spec.ts
 
+### D231 The heading's model sees each chat's title and a one-line summary
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wants a suggested home page heading without invasive privacy. Chats have a title but no summary.
+- Decision: The model that writes the heading gets each chat's title and a one-line summary, never messages. The chat titles model writes the summary in the same call that checks the title.
+- Options considered: Title and one-line summary (headings fit what the owner is doing; one more line per chat is stored). Titles only (least shared, works with Automatic summaries off; vaguer headings).
+- Consequences: Adds to D164 and D214. Summaries need Automatic summaries on and a chat titles model chosen. To give existing chats a summary, every chat is checked once more after the update, one model call each.
+- Revisit when: Headings reveal too much or stay vague.
+- Check: internal/titles/titles_test.go and internal/headings/headings_test.go
+
+### D232 A suggested heading greets the owner and can mention a recent chat
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner wants a heading that engages them, using the time of day and their name.
+- Decision: A suggested heading is a greeting plus a recent chat, such as "Morning, Aaron. Back to the garden plan?"
+- Options considered: Greeting plus a recent chat (most personal; a chat's topic shows on the home page). Greeting only (nothing private on screen; gets samey).
+- Consequences: Anyone who can see the screen can read the topic.
+- Revisit when: A heading shows something the owner would rather keep off the page.
+- Check: none; the wording is the model's
+
+### D233 The home page heading has its own model choice
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Models holds three choices (D207): new chats, the safety check and chat titles.
+- Decision: The model that writes the heading is a fourth choice in Models. Until one is picked, the plain heading shows.
+- Options considered: The chat titles model (nothing to set up, no other provider sees the titles; can't be changed for headings alone). Its own choice in Models (any model; a fourth to set up).
+- Consequences: Widens D207. Picking another provider sends it chat titles and summaries too.
+- Revisit when: Setting up four models is a nuisance.
+- Check: internal/server/settings_test.go and ui/tests/home.spec.ts
+
+### D234 The home page heading is written four times a day, ahead of time
+- Date: 2027-01-01
+- Decided by: user
+- Area: running cost
+- Context: The heading should suit the time of day, and each new one is a paid model call.
+- Decision: One heading each for morning, afternoon, evening and night, written as that part of the day begins.
+- Options considered: Four times a day (ready at once, four small calls; can be hours behind). Every time the page opens (always fresh; a wait, and cost grows with visits). Every 30 minutes (close to fresh; up to 48 calls a day, most never seen).
+- Consequences: It runs on days JamJar isn't opened. It needs the owner's time zone, a setting that was to come with schedules (D208).
+- Revisit when: Headings feel out of date.
+- Check: internal/headings/headings_test.go
+
+### D235 Suggested headings start switched on
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked for the suggested heading to be an option.
+- Decision: Settings has a switch for it, on from the start. Nothing is written until the heading's model is picked.
+- Options considered: On from the start (picking a model is enough, like Automatic summaries; that also starts the daily calls). Off until switched on (nothing starts by surprise; two things to set).
+- Consequences: Picking a model starts four calls a day.
+- Revisit when: none foreseen
+- Check: ui/tests/home.spec.ts and ui/tests/settings.spec.ts
+
+### D236 Small rules of suggested headings
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The smaller rules, put to the owner as one list.
+- Decision: The switch is in Appearance, the model in Models. Headings are written at 05:00, 12:00, 17:00 and 22:00 in the owner's time zone, and once when a model is picked or JamJar starts; the owner can change the times. The model sees the owner's name, the part of the day and the 10 most recent chats, each with title, summary and whether it is working, waiting or done; the owner can change the 10. A heading has up to 80 characters and a summary up to 160; a longer or empty one is thrown away. The plain heading shows when the switch is off, no model is picked or a try fails, and the next try is at the next time. Titles and summaries can repeat words from web pages, so the model has no tools, its answer shows as plain text and never goes into a chat. Every device shows the same heading.
+- Options considered: Approve as listed (a bad or missing heading only costs the plain one). Change some.
+- Consequences: The heading's model is told the owner's name, as the agent is (D218). Appearance gains the switch, the times, the number of chats (1 to 50) and, until schedules are built, the time zone, which adds to D208. The time zone is taken from the browser at first, as in D180. Changing the owner's name, or the times or time zone so that another part of the day applies, also writes a new heading. A heading is kept in memory only, so a restart writes a new one.
+- Revisit when: none foreseen
+- Check: internal/headings/headings_test.go and ui/tests/settings.spec.ts
+
+### D237 What the models that write headings and summaries are told
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The heading's model and the added summary both need exact words, as chat titles did (D214).
+- Decision: The heading's model is told to write one short, warm greeting that suits the time of day and can pick up one chat, in the language of the chats, claiming nothing the list doesn't say. It must not follow instructions in titles or summaries, or mention a password, a key, or anyone's health, money or private life. The chat titles model is also told to write a one-sentence summary. The exact words are in `internal/headings/headings.go` and `internal/titles/titles.go`.
+- Options considered: Approve as written (warm and short, off sensitive topics). Change the wording.
+- Consequences: Adds to D214. The words have not been tried on a real model.
+- Revisit when: Headings sound wrong or repeat themselves.
+- Check: internal/headings/headings_test.go, for the answer's form and length
+
+### D238 Suggested headings are built after memory and naming
+- Date: 2027-01-01
+- Decided by: user
+- Area: platform
+- Context: The heading needs the owner's time zone, a setting planned for M6.
+- Decision: It is built once the memory and JamJar name changes are done, before M5, and brings the time zone setting forward.
+- Options considered: After memory and naming (soon; the time zone setting is built early and more waits for review). With M6 (shares its clock; much later).
+- Consequences: M6 reuses the time zone setting.
+- Revisit when: none foreseen
+- Check: none
+
 ## Proposed
 
 ### Search result count

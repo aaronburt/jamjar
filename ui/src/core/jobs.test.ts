@@ -76,6 +76,14 @@ const settings: Settings = {
   instructions: "You are JamJar.",
   default_instructions: "You are JamJar.",
   service_name: "",
+  heading_model: "",
+  suggested_heading: true,
+  heading_morning: "05:00",
+  heading_afternoon: "12:00",
+  heading_evening: "17:00",
+  heading_night: "22:00",
+  heading_chats: 10,
+  time_zone: "Europe/London",
   jobs_at_once: 3,
   pause_after: 50,
 };
@@ -117,6 +125,26 @@ test("loading reads the newest jobs and the settings", async () => {
   ]);
   expect(store.get().jobs.map((each) => each.id)).toEqual(["2", "1"]);
   expect(store.get().settings).toEqual(settings);
+});
+
+test("the suggested heading is read with the settings and changed live", async () => {
+  const late = Promise.withResolvers<unknown>();
+  const answers: unknown[] = [
+    { settings, heading: "Morning, Sam." },
+    late.promise,
+  ];
+  const { jobs, store } = jobsAnswering((_, address) =>
+    address === "/api/settings" ? answers.shift() : { jobs: [] },
+  );
+
+  await jobs.load();
+  expect(store.get().heading).toBe("Morning, Sam.");
+
+  const again = jobs.load();
+  jobs.hear({ type: "heading", heading: "" });
+  late.resolve({ settings, heading: "Morning, Sam." });
+  await again;
+  expect(store.get().heading).toBe("");
 });
 
 test("opening a job reads it with its messages", async () => {

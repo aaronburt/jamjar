@@ -24,6 +24,7 @@ type Event struct {
 	Check   *store.Check
 	Text    *Text
 	Notes   bool
+	Heading *string
 }
 
 type Text struct {
@@ -130,6 +131,12 @@ func (h *Hub) NotesChanged() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.sendAll(Event{Notes: true})
+}
+
+func (h *Hub) HeadingChanged(heading string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sendAll(Event{Heading: &heading})
 }
 
 func (h *Hub) Follow(job store.Job) *Run {

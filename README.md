@@ -69,6 +69,8 @@ Up to three chats run at once and the rest wait their turn. A run pauses after 5
 
 A chat starts out named after the first line of your message. Choose a model for Chat titles in Settings, under Models, and JamJar keeps the names fitting: when it starts and every 30 minutes after, that model reads the first and newest messages of each chat that has something new and is not working. The switch for this is Automatic summaries, under Chats.
 
+The same model writes a one-sentence summary of each chat. Choose a model for Home page heading, under Models, and it uses those titles and summaries, with your name and the part of the day, to write the heading on the home page. It never gets your messages. A new heading is written at 05:00, 12:00, 17:00 and 22:00, when JamJar starts, and when you change its model, your name or its times so that another part of the day applies. Its switch, those times, the number of chats it sees and your time zone are in Settings, under Appearance. The plain heading shows whenever there is no suggested one.
+
 A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Memory, instructions and search

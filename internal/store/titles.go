@@ -11,8 +11,8 @@ func (s *Store) ListJobsToTitle(ctx context.Context) ([]Job, error) {
 		ORDER BY public_id DESC`, StatusQueued, StatusRunning)
 }
 
-func (s *Store) SetTitle(ctx context.Context, jobID int64, title string, seenMessageID int64) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE jobs SET title = ?, titled_through = ? WHERE id = ?", title, seenMessageID, jobID)
+func (s *Store) SetTitle(ctx context.Context, jobID int64, title, summary string, seenMessageID int64) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE jobs SET title = ?, summary = COALESCE(NULLIF(?, ''), summary), titled_through = ? WHERE id = ?", title, summary, seenMessageID, jobID)
 	if err != nil {
 		return fmt.Errorf("set title: %w", err)
 	}
