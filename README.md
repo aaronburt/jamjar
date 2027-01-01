@@ -34,15 +34,48 @@ JamJar must know the address you reach it at. It starts as `http://localhost:808
 
 ## Models
 
-JamJar reaches Anthropic, OpenAI and Gemini. A provider is on once its key is in `.env`; restart after changing it:
+JamJar reaches model providers through Bifrost. A hosted provider is on once its key is in `.env`, on the line named after it. Restart after changing one.
 
-```
-ANTHROPIC_API_KEY=
-OPENAI_API_KEY=
-GEMINI_API_KEY=
-```
+| Provider | Line in `.env` |
+| --- | --- |
+| anthropic | `ANTHROPIC_API_KEY` |
+| openai | `OPENAI_API_KEY` |
+| gemini | `GEMINI_API_KEY` |
+| opencode-go | `OPENCODE_API_KEY` |
+| openrouter | `OPENROUTER_API_KEY` |
+| deepseek | `DEEPSEEK_API_KEY` |
+| mistral | `MISTRAL_API_KEY` |
+| groq | `GROQ_API_KEY` |
+| xai | `XAI_API_KEY` |
+| cohere | `COHERE_API_KEY` |
+| cerebras | `CEREBRAS_API_KEY` |
+| fireworks | `FIREWORKS_API_KEY` |
+| perplexity | `PERPLEXITY_API_KEY` |
+| nebius | `NEBIUS_API_KEY` |
+| parasail | `PARASAIL_API_KEY` |
+| huggingface | `HUGGINGFACE_API_KEY` |
+| baseten | `BASETEN_API_KEY` |
+| byteplus | `BYTEPLUS_API_KEY` |
+| minimax | `MINIMAX_API_KEY` |
+| kimchi | `KIMCHI_API_KEY` |
+| sarvam | `SARVAM_API_KEY` |
+| wafer | `WAFER_API_KEY` |
 
-Jobs run on one default model, named as provider/model and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+A model server on your own machines is on once its address is in `.env`. The address must start with `http://` or `https://`, or JamJar refuses to start.
+
+| Provider | Line in `.env` |
+| --- | --- |
+| ollama | `OLLAMA_URL` |
+| vllm | `VLLM_URL` |
+| sgl (SGLang) | `SGLANG_URL` |
+
+Inside JamJar the name `host.docker.internal` points at the server itself, so Ollama on the same machine is `OLLAMA_URL=http://host.docker.internal:11434`. The model server has to listen on an address Docker can reach, not only on 127.0.0.1. Only these three providers may call addresses on a private network.
+
+Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
+
+Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+
+When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
 
 Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
 

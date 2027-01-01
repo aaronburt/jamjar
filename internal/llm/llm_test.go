@@ -8,18 +8,22 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 type seenRequest struct {
-	path string
-	key  string
-	body string
+	path    string
+	key     string
+	body    string
+	session string
+	client  string
 }
 
 type standIn struct {
@@ -36,7 +40,13 @@ func newStandIn(t *testing.T) *standIn {
 		body, _ := io.ReadAll(r.Body)
 		key := r.Header.Get("Authorization") + r.Header.Get("x-api-key") + r.Header.Get("x-goog-api-key")
 		s.mu.Lock()
-		s.seen = append(s.seen, seenRequest{path: r.URL.Path, key: key, body: string(body)})
+		s.seen = append(s.seen, seenRequest{
+			path:    r.URL.Path,
+			key:     key,
+			body:    string(body),
+			session: r.Header.Get("x-opencode-session"),
+			client:  r.Header.Get("User-Agent"),
+		})
 		reply := s.reply
 		s.mu.Unlock()
 		if reply != nil {
@@ -47,6 +57,8 @@ func newStandIn(t *testing.T) *standIn {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
 			writeEvents(w, openAIReply...)
+		case strings.HasSuffix(r.URL.Path, "/v2/chat"):
+			writeEvents(w, cohereReply...)
 		case strings.HasSuffix(r.URL.Path, "/messages"):
 			writeEvents(w, anthropicReply...)
 		case strings.Contains(r.URL.Path, ":streamGenerateContent"):
@@ -78,6 +90,22 @@ var openAIReply = []string{
 	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
 	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
 	`data: [DONE]`,
+}
+
+var openAIReplyCountingTokensOnItsLastPiece = []string{
+	openAIReply[0],
+	openAIReply[1],
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+	`data: [DONE]`,
+}
+
+var cohereReply = []string{
+	"event: message-start\n" + `data: {"type":"message-start","id":"m1","delta":{"message":{"role":"assistant","content":[],"tool_plan":"","tool_calls":[],"citations":[]}}}`,
+	"event: content-start\n" + `data: {"type":"content-start","index":0,"delta":{"message":{"content":{"type":"text","text":""}}}}`,
+	"event: content-delta\n" + `data: {"type":"content-delta","index":0,"delta":{"message":{"content":{"text":"Hel"}}}}`,
+	"event: content-delta\n" + `data: {"type":"content-delta","index":0,"delta":{"message":{"content":{"text":"lo"}}}}`,
+	"event: content-end\n" + `data: {"type":"content-end","index":0}`,
+	"event: message-end\n" + `data: {"type":"message-end","delta":{"finish_reason":"COMPLETE","usage":{"billed_units":{"input_tokens":5,"output_tokens":2},"tokens":{"input_tokens":5,"output_tokens":2}}}}`,
 }
 
 var anthropicReply = []string{
@@ -155,7 +183,7 @@ func TestStreamRefusesAProviderWithNoKeyWithoutCallingAnyone(t *testing.T) {
 	provider := newStandIn(t)
 	client := newClient(t, map[string]Provider{"openai": {APIKey: "key-for-openai", BaseURL: provider.server.URL}})
 
-	for _, model := range []string{"anthropic/test-model", "mistral/test-model"} {
+	for _, model := range []string{"anthropic/test-model", "made-up/test-model"} {
 		_, _, err := collect(t, client, context.Background(), model)
 		assert.ErrorIs(t, err, ErrProviderNotConfigured, model)
 	}
@@ -220,22 +248,135 @@ func TestProvidersListsTheEnabledOnesInOrder(t *testing.T) {
 	assert.Equal(t, []string{"anthropic", "openai"}, client.Providers())
 }
 
-func TestNewRefusesAProviderOutsideTheAgreedThreeOrWithoutAKey(t *testing.T) {
+func TestNewRefusesAProviderJamJarDoesNotSupportOrOneWithoutAKey(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	_, unknown := New(context.Background(), map[string]Provider{"mistral": {APIKey: "a"}}, logger)
+	for _, name := range []string{"github-copilot", "replicate", "runware", "opencode-zen", "azure", "bedrock", "vertex", "made-up"} {
+		_, err := New(context.Background(), map[string]Provider{name: {APIKey: "a"}}, logger)
+		require.ErrorContains(t, err, name, name)
+	}
 	_, keyless := New(context.Background(), map[string]Provider{"openai": {}}, logger)
+	require.ErrorContains(t, keyless, "openai")
+}
 
-	require.Error(t, unknown)
-	require.Error(t, keyless)
+func TestNewRefusesAnAddressThatIsNotAWebAddress(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	for _, address := range []string{"", "localhost:11434", "ftp://192.168.1.5", "host.docker.internal"} {
+		for _, name := range []string{"ollama", "vllm", "sgl"} {
+			_, err := New(context.Background(), map[string]Provider{name: {BaseURL: address}}, logger)
+			require.ErrorContains(t, err, name, address)
+			require.ErrorContains(t, err, "http://", address)
+		}
+	}
+}
+
+var approvedSettingLines = map[string]string{
+	"anthropic":   "ANTHROPIC_API_KEY",
+	"openai":      "OPENAI_API_KEY",
+	"gemini":      "GEMINI_API_KEY",
+	"opencode-go": "OPENCODE_API_KEY",
+	"openrouter":  "OPENROUTER_API_KEY",
+	"deepseek":    "DEEPSEEK_API_KEY",
+	"mistral":     "MISTRAL_API_KEY",
+	"groq":        "GROQ_API_KEY",
+	"xai":         "XAI_API_KEY",
+	"cohere":      "COHERE_API_KEY",
+	"cerebras":    "CEREBRAS_API_KEY",
+	"fireworks":   "FIREWORKS_API_KEY",
+	"perplexity":  "PERPLEXITY_API_KEY",
+	"nebius":      "NEBIUS_API_KEY",
+	"parasail":    "PARASAIL_API_KEY",
+	"huggingface": "HUGGINGFACE_API_KEY",
+	"baseten":     "BASETEN_API_KEY",
+	"byteplus":    "BYTEPLUS_API_KEY",
+	"minimax":     "MINIMAX_API_KEY",
+	"kimchi":      "KIMCHI_API_KEY",
+	"sarvam":      "SARVAM_API_KEY",
+	"wafer":       "WAFER_API_KEY",
+	"ollama":      "OLLAMA_URL",
+	"vllm":        "VLLM_URL",
+	"sgl":         "SGLANG_URL",
+}
+
+var onTheOwnersMachines = []string{"ollama", "vllm", "sgl"}
+
+func TestEveryApprovedProviderIsTurnedOnByItsOwnSettingsLine(t *testing.T) {
+	assert.Equal(t, approvedSettingLines, SettingLines())
+
+	for name, line := range approvedSettingLines {
+		providers := ProvidersFromEnv(func(asked string) string {
+			if asked == line {
+				return "http://value-of-" + name
+			}
+			return ""
+		})
+
+		expected := Provider{APIKey: "http://value-of-" + name}
+		if slices.Contains(onTheOwnersMachines, name) {
+			expected = Provider{BaseURL: "http://value-of-" + name}
+		}
+		assert.Equal(t, map[string]Provider{name: expected}, providers, line)
+	}
+}
+
+func TestEveryApprovedProviderCanHoldAChatThroughJamJar(t *testing.T) {
+	for name := range approvedSettingLines {
+		t.Run(name, func(t *testing.T) {
+			provider := newStandIn(t)
+			if name == "perplexity" || name == "cerebras" {
+				provider.reply = func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/event-stream")
+					writeEvents(w, openAIReplyCountingTokensOnItsLastPiece...)
+				}
+			}
+			settings := Provider{APIKey: "key-for-" + name, BaseURL: provider.server.URL}
+			if slices.Contains(onTheOwnersMachines, name) {
+				settings = Provider{BaseURL: provider.server.URL}
+			}
+			client := newClient(t, map[string]Provider{name: settings})
+
+			text, end, err := finish(t, client, toolRequest(name+"/test-org/test-model"))
+
+			require.NoError(t, err)
+			assert.Equal(t, "Hello", text)
+			require.NotNil(t, end)
+			assert.Equal(t, 5, end.InputTokens)
+			assert.Equal(t, 2, end.OutputTokens)
+			requests := provider.requests()
+			require.Len(t, requests, 1)
+			for _, sent := range []string{"Work carefully.", "What is here?", "whoami", "jamjar-result", "Run a shell command."} {
+				assert.Contains(t, requests[0].body, sent)
+			}
+			if slices.Contains(onTheOwnersMachines, name) {
+				assert.Empty(t, requests[0].key)
+			} else {
+				assert.Contains(t, requests[0].key, "key-for-"+name)
+			}
+		})
+	}
+}
+
+func TestOnlyProvidersOnTheOwnersMachinesMayCallPrivateAddresses(t *testing.T) {
+	providers := map[string]Provider{}
+	for name := range approvedSettingLines {
+		providers[name] = Provider{APIKey: "a", BaseURL: "http://192.168.1.5:8000"}
+	}
+	all := &account{providers: providers}
+
+	for name := range approvedSettingLines {
+		config, err := all.GetConfigForProvider(schemas.ModelProvider(name))
+		require.NoError(t, err, name)
+		assert.Equal(t, slices.Contains(onTheOwnersMachines, name), config.NetworkConfig.AllowPrivateNetwork, name)
+	}
 }
 
 func TestProvidersFromEnvTurnsOnOnlyProvidersWithAKey(t *testing.T) {
-	env := map[string]string{"ANTHROPIC_API_KEY": "key-a", "OPENAI_API_KEY": "", "GEMINI_API_KEY": "key-g"}
+	env := map[string]string{"ANTHROPIC_API_KEY": "key-a", "OPENAI_API_KEY": "", "GEMINI_API_KEY": "key-g", "OPENCODE_API_KEY": "key-o"}
 
 	providers := ProvidersFromEnv(func(name string) string { return env[name] })
 
-	assert.Equal(t, map[string]Provider{"anthropic": {APIKey: "key-a"}, "gemini": {APIKey: "key-g"}}, providers)
+	assert.Equal(t, map[string]Provider{"anthropic": {APIKey: "key-a"}, "gemini": {APIKey: "key-g"}, "opencode-go": {APIKey: "key-o"}}, providers)
 }
 
 func TestSplitModelSeparatesProviderFromModelAtTheFirstSlash(t *testing.T) {
@@ -407,4 +548,120 @@ func TestStreamCallsAProviderThatCannotBeReachedWorthRetrying(t *testing.T) {
 	var failure *Error
 	require.ErrorAs(t, err, &failure)
 	assert.True(t, failure.Retryable)
+}
+
+func TestStreamCallsOpenCodeGoWithTheSessionAndJamJarsName(t *testing.T) {
+	provider := newStandIn(t)
+	client := newClient(t, map[string]Provider{
+		"opencode-go": {APIKey: "key-for-opencode", BaseURL: provider.server.URL},
+		"openai":      {APIKey: "key-for-openai", BaseURL: provider.server.URL},
+	})
+	ask := func(model string) {
+		request := Request{Model: model, Session: "jamjar-job-7", Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
+		text, end, err := finish(t, client, request)
+		require.NoError(t, err, model)
+		assert.Equal(t, "Hello", text, model)
+		require.NotNil(t, end, model)
+	}
+
+	ask("opencode-go/deepseek-v4.1-flash")
+	ask("opencode-go/deepseek-v4.1-flash")
+	ask("openai/test-model")
+
+	requests := provider.requests()
+	require.Len(t, requests, 3)
+	for _, request := range requests[:2] {
+		assert.Equal(t, "/v1/chat/completions", request.path)
+		assert.Equal(t, "Bearer key-for-opencode", request.key)
+		assert.Equal(t, "jamjar-job-7", request.session)
+		assert.Equal(t, "jamjar", request.client)
+		assert.Contains(t, request.body, `"model":"deepseek-v4.1-flash"`)
+	}
+	assert.Empty(t, requests[2].session)
+	assert.NotEqual(t, "jamjar", requests[2].client)
+}
+
+func TestOpenCodeGoIsCalledAtItsAgreedAddressUnlessGivenAnother(t *testing.T) {
+	agreed := &account{providers: map[string]Provider{"opencode-go": {APIKey: "a"}, "openai": {APIKey: "b"}}}
+	moved := &account{providers: map[string]Provider{"opencode-go": {APIKey: "a", BaseURL: "http://127.0.0.1:9"}}}
+
+	openCode, err := agreed.GetConfigForProvider("opencode-go")
+	require.NoError(t, err)
+	openAI, err := agreed.GetConfigForProvider("openai")
+	require.NoError(t, err)
+	elsewhere, err := moved.GetConfigForProvider("opencode-go")
+	require.NoError(t, err)
+
+	assert.Equal(t, "https://opencode.ai/inference/go/openai", openCode.NetworkConfig.BaseURL)
+	assert.Empty(t, openAI.NetworkConfig.BaseURL)
+	assert.Equal(t, "http://127.0.0.1:9", elsewhere.NetworkConfig.BaseURL)
+}
+
+var thinkingReply = []string{
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":"The owner wants a list. "},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[{"index":0,"delta":{"reasoning_content":"I will run ls."},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[{"index":0,"delta":{"content":"Checking."},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"run_command","arguments":"{\"command\":\"ls\"}"}}]},"finish_reason":null}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"deepseek-v4.1-flash","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":9,"total_tokens":14}}`,
+	`data: [DONE]`,
+}
+
+func TestStreamKeepsTheModelsThinkingApartFromItsReply(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeEvents(w, thinkingReply...)
+	}
+	client := newClient(t, map[string]Provider{"opencode-go": {APIKey: "key-for-opencode", BaseURL: provider.server.URL}})
+
+	text, end, err := finish(t, client, toolRequest("opencode-go/deepseek-v4.1-flash"))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Checking.", text)
+	require.NotNil(t, end)
+	assert.Equal(t, "The owner wants a list. I will run ls.", end.Thinking)
+	require.Len(t, end.ToolCalls, 1)
+	assert.JSONEq(t, `{"command":"ls"}`, end.ToolCalls[0].Arguments)
+}
+
+func TestStreamSendsEarlierThinkingBackWithEveryAgentMessage(t *testing.T) {
+	provider := newStandIn(t)
+	client := newClient(t, map[string]Provider{"opencode-go": {APIKey: "key-for-opencode", BaseURL: provider.server.URL}})
+	request := toolRequest("opencode-go/deepseek-v4.1-flash")
+	request.Messages = []Message{
+		{Role: RoleUser, Text: "What is here?"},
+		{Role: RoleAssistant, Text: "Looking.", Thinking: "thought before the command", ToolCalls: []ToolCall{{ID: "call_0", Name: "run_command", Arguments: `{"command":"whoami"}`}}},
+		{Role: RoleTool, ToolCallID: "call_0", Text: "jamjar-result"},
+		{Role: RoleAssistant, Text: "You are jamjar.", Thinking: "thought before the answer"},
+		{Role: RoleUser, Text: "And the folder?"},
+		{Role: RoleAssistant, Text: "No thinking came with this one."},
+		{Role: RoleUser, Text: "Go on."},
+	}
+
+	_, _, err := finish(t, client, request)
+	require.NoError(t, err)
+
+	requests := provider.requests()
+	require.Len(t, requests, 1)
+	var sent struct {
+		Messages []struct {
+			Role      string  `json:"role"`
+			Content   string  `json:"content"`
+			Reasoning *string `json:"reasoning_content"`
+		} `json:"messages"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(requests[0].body), &sent))
+	thinking := map[string]*string{}
+	for _, message := range sent.Messages {
+		if message.Role == RoleAssistant {
+			thinking[message.Content] = message.Reasoning
+		}
+	}
+	require.Len(t, thinking, 3)
+	require.NotNil(t, thinking["Looking."])
+	assert.Equal(t, "thought before the command", *thinking["Looking."])
+	require.NotNil(t, thinking["You are jamjar."])
+	assert.Equal(t, "thought before the answer", *thinking["You are jamjar."])
+	assert.Nil(t, thinking["No thinking came with this one."])
 }

@@ -97,16 +97,16 @@ func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
 	}
 }
 
-func TestRunFailsWhenAModelProviderIsNotOneOfTheAgreedThree(t *testing.T) {
+func TestRunFailsWhenAModelProviderIsNotOneJamJarSupports(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	wrong := settingsFor(t)
-	wrong.providers = map[string]llm.Provider{"mistral": {APIKey: "key"}}
+	wrong.providers = map[string]llm.Provider{"made-up": {APIKey: "key"}}
 
 	err = run(context.Background(), logger, listener, wrong)
 
-	require.ErrorContains(t, err, "mistral")
+	require.ErrorContains(t, err, "made-up")
 }
 
 func TestRunFailsWithoutAProperSandboxKey(t *testing.T) {
