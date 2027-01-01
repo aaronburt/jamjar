@@ -6,7 +6,7 @@ So far this is the core program with its database, password sign-in, jobs, acces
 
 ## Run
 
-JamJar needs Docker Engine 28 or newer. Setup writes the settings file, `.env`, with a fresh random key; running it again keeps what is already there. Add a key for at least one model provider to that file, then start:
+JamJar needs Docker Engine 28 or newer. Setup writes the settings file, `.env`, with fresh random keys; running it again keeps what is already there and adds any line that is new. Then start:
 
 ```sh
 ./scripts/setup.sh
@@ -16,11 +16,9 @@ curl http://127.0.0.1:8080/healthz
 
 The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume and job files in `jamjar_jobs`.
 
-If Docker says an address range overlaps, change the two `subnet` lines in `docker-compose.yml`.
-
 ## Sign-in
 
-Until a password is set, whoever reaches JamJar first sets it, so open <http://localhost:8080> and set yours straight after the first start.
+Until a password is set, whoever reaches JamJar first sets it, so open <http://localhost:8080> and set yours straight after the first start. The page then asks for a model provider and a model.
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
@@ -28,50 +26,24 @@ JamJar must know the address you reach it at. It starts as `http://localhost:808
 
 ## Models
 
-JamJar reaches model providers through Bifrost. A hosted provider is on once its key is in `.env`, on the line named after it. Restart after changing one.
+JamJar reaches model providers through Bifrost. Turn one on in the page: on the first start, then in Settings under Model providers. Changes take effect at once, from the next model call.
 
-| Provider | Line in `.env` |
-| --- | --- |
-| anthropic | `ANTHROPIC_API_KEY` |
-| openai | `OPENAI_API_KEY` |
-| gemini | `GEMINI_API_KEY` |
-| opencode-go | `OPENCODE_API_KEY` |
-| openrouter | `OPENROUTER_API_KEY` |
-| deepseek | `DEEPSEEK_API_KEY` |
-| mistral | `MISTRAL_API_KEY` |
-| groq | `GROQ_API_KEY` |
-| xai | `XAI_API_KEY` |
-| cohere | `COHERE_API_KEY` |
-| cerebras | `CEREBRAS_API_KEY` |
-| fireworks | `FIREWORKS_API_KEY` |
-| perplexity | `PERPLEXITY_API_KEY` |
-| nebius | `NEBIUS_API_KEY` |
-| parasail | `PARASAIL_API_KEY` |
-| huggingface | `HUGGINGFACE_API_KEY` |
-| baseten | `BASETEN_API_KEY` |
-| byteplus | `BYTEPLUS_API_KEY` |
-| minimax | `MINIMAX_API_KEY` |
-| kimchi | `KIMCHI_API_KEY` |
-| sarvam | `SARVAM_API_KEY` |
-| wafer | `WAFER_API_KEY` |
+- With a key: Anthropic, OpenAI, Google Gemini, OpenCode Go, OpenRouter, DeepSeek, Mistral, Groq, xAI, Cohere, Cerebras, Fireworks, Perplexity, Nebius, Parasail, Hugging Face, Baseten, BytePlus, MiniMax, Kimchi, Sarvam and Wafer.
+- With the address of a model server on your own machines: Ollama, vLLM and SGLang. The address starts with `http://` or `https://`.
 
-A model server on your own machines is on once its address is in `.env`. The address must start with `http://` or `https://`, or JamJar refuses to start.
+Inside JamJar the name `host.docker.internal` points at the server itself, so Ollama on the same machine is `http://host.docker.internal:11434`. The model server has to listen on an address Docker can reach, not only on 127.0.0.1. Only these three providers may call addresses on a private network.
 
-| Provider | Line in `.env` |
-| --- | --- |
-| ollama | `OLLAMA_URL` |
-| vllm | `VLLM_URL` |
-| sgl (SGLang) | `SGLANG_URL` |
-
-Inside JamJar the name `host.docker.internal` points at the server itself, so Ollama on the same machine is `OLLAMA_URL=http://host.docker.internal:11434`. The model server has to listen on an address Docker can reach, not only on 127.0.0.1. Only these three providers may call addresses on a private network.
+Keys are stored in the database, encrypted with AES-256-GCM under a key derived from `JAMJAR_MASTER_KEY` in `.env`, and the page never shows one again. Back up `.env` with the database, and keep the two copies apart: together they give the keys away. If the master key is lost or changed, JamJar still starts, and Settings marks each provider whose key has to be saved again. Provider keys and addresses written in `.env` are not read.
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
 
-Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider whose key or address is in `.env`, then one of its models. Where a provider gives no list, type the model's name. A job cannot be started until it is set.
+Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A job cannot be started until it is set.
 
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
 
-Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
+Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Both numbers are in Settings: 1 to 10 jobs, and 10 to 500 model calls. Jobs that were running when JamJar stopped carry on when it starts again.
+
+A message to a working job lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the job waits for your reply. Any job that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Live updates
 
@@ -79,7 +51,7 @@ A signed-in page follows every job over one WebSocket at `/api/live`. It carries
 
 ## Sandbox
 
-The agent has one tool, `run_command`. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
 
 All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. Job folders have no size limit of their own.
 
@@ -87,7 +59,7 @@ All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. J
 
 A job has no internet connection. It reaches the web only by asking the core for a search or a page, and the core puts every one of those calls to a second model, the classifier, before it goes out. The classifier sees your messages in the job, the call, and the agent's reason for it, and answers whether the call fits what you asked for.
 
-To switch web access on, name a model in `JAMJAR_CLASSIFIER_MODEL` in `.env`, written `provider/model` and from a provider whose key or address is also there, then run `docker compose up --detach`. Without one, jobs run without the web. A name the core cannot use stops it from starting.
+To switch web access on, choose the model for the safety check in Settings, under Outside access. Without one, jobs run without the web.
 
 - A refused call is not sent. The agent is told in one sentence what would fit and may try again.
 - If its next web call is refused too, or the classifier gives no usable answer twice, the job waits for you to allow or deny that one call.
@@ -127,7 +99,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-To check the running containers, their lock-down settings, what the sandbox can reach, and run one real job on OpenCode Go (needs Docker, `jq`, a fresh install with no password set yet and a key in `OPENCODE_API_KEY`, and writes `.env` if it is missing):
+To check the running containers, their lock-down settings, what the sandbox can reach, and run one real job on OpenCode Go (needs Docker, `jq`, a fresh install with no password set yet and a key in the shell variable `OPENCODE_API_KEY`, and writes `.env` if it is missing):
 
 ```sh
 scripts/stack-check.sh

@@ -1,5 +1,10 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -18,11 +23,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore(
-  standIn: StandIn,
-  checked: boolean,
-  twoProviders: boolean,
-) {
+async function startCore(standIn: StandIn) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
@@ -38,9 +39,7 @@ async function startCore(
       JAMJAR_TEST_DATABASE: join(folder, "jamjar.db"),
       JAMJAR_TEST_SANDBOX: standIn.address,
       JAMJAR_TEST_WEB: standIn.address,
-      JAMJAR_CLASSIFIER_MODEL: checked ? `vllm/${checkerModel}` : "",
-      VLLM_URL: standIn.address,
-      OLLAMA_URL: twoProviders ? standIn.address : "",
+      JAMJAR_MASTER_KEY: randomBytes(32).toString("hex"),
     },
   });
   let log = "";
@@ -87,8 +86,8 @@ export const test = base.extend<{
   },
   checked: [true, { option: true }],
   twoProviders: [false, { option: true }],
-  coreAddress: async ({ standIn, checked, twoProviders }, provide) => {
-    const core = await startCore(standIn, checked, twoProviders);
+  coreAddress: async ({ standIn }, provide) => {
+    const core = await startCore(standIn);
     await provide(core.address);
     await core.stop();
   },
@@ -106,12 +105,20 @@ export const test = base.extend<{
 });
 
 export const signedInTest = test.extend({
-  page: async ({ page }, provide) => {
+  page: async ({ page, standIn, checked, twoProviders }, provide) => {
     await page.request.put("/api/password", {
       data: { new_password: "a few words in a row" },
     });
+    for (const provider of twoProviders ? ["vllm", "ollama"] : ["vllm"]) {
+      await page.request.put(`/api/providers/${provider}`, {
+        data: { value: standIn.address },
+      });
+    }
     await page.request.put("/api/settings", {
-      data: { default_model: "vllm/test-model" },
+      data: {
+        default_model: "vllm/test-model",
+        ...(checked ? { classifier_model: `vllm/${checkerModel}` } : {}),
+      },
     });
     await provide(page);
   },
@@ -126,6 +133,18 @@ export async function expectAccessible(
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(found.violations).toEqual([]);
+}
+
+export async function expectReadyToType(field: Locator) {
+  await expect(field).toBeEnabled();
+  await field.click();
+  await expect(field).toBeFocused();
+  await field.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
 }
 
 export async function expectNoSidewaysScroll(page: Page) {

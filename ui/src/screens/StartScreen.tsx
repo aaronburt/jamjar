@@ -5,6 +5,7 @@ import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
 import { ModelPicker } from "./ModelPicker";
+import { ProviderForm } from "./Providers";
 import { Page } from "./Shell";
 
 export function problemWords(problem: JobProblem): string {
@@ -12,7 +13,7 @@ export function problemWords(problem: JobProblem): string {
     case "no_default_model":
       return "No default model is set. Choose one first.";
     case "provider_not_configured":
-      return "That model's provider is not turned on. Add its line to the settings file and restart JamJar, or choose another model.";
+      return "That model's provider is not turned on. Turn it on in Settings, or choose another model.";
     case "invalid_request":
       return "JamJar could not accept that. Check it and try again.";
     case "job_already_ended":
@@ -50,6 +51,7 @@ export function StartScreen({
 }: StartScreenProps) {
   const { settings } = state;
   const model = settings?.default_model;
+  const hasProvider = state.providers.some((each) => each.state === "on");
   return (
     <Page>
       <h1 ref={titleRef} tabIndex={-1} className="font-display text-title-lg">
@@ -65,13 +67,30 @@ export function StartScreen({
           </Button>
         </>
       ) : null}
-      {model === "" ? (
+      {model === "" && !hasProvider ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            First choose the model your jobs run on.
+            First turn on the provider whose models your jobs run on. You can
+            add more in Settings.
+          </p>
+          <ProviderForm
+            jobs={jobs}
+            providers={state.providers}
+            kind="primary"
+          />
+        </>
+      ) : null}
+      {model === "" && hasProvider ? (
+        <>
+          <p className="max-w-prose text-body text-ink-muted">
+            Now choose the model your jobs run on.
           </p>
           <ModelPicker
             jobs={jobs}
+            providers={state.providers}
+            providersSaved={state.providersSaved}
+            label="Default model"
+            user="jobs use"
             current=""
             hint="Every new job runs on it."
             action="Save this model"

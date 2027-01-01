@@ -54,7 +54,7 @@ type Config struct {
 	PublicURL *url.URL
 	Models    ModelLister
 
-	ClassifierModel string
+	Providers ProviderKeeper
 
 	Jobs JobRunner
 	Live *live.Hub
@@ -70,7 +70,7 @@ type server struct {
 	now          func() time.Time
 	publicOrigin string
 	models       ModelLister
-	classifier   string
+	providers    ProviderKeeper
 	jobs         JobRunner
 	live         *live.Hub
 	liveCheck    time.Duration
@@ -105,7 +105,7 @@ func New(config Config) (http.Handler, error) {
 		now:          config.Now,
 		publicOrigin: origin(config.PublicURL),
 		models:       config.Models,
-		classifier:   config.ClassifierModel,
+		providers:    config.Providers,
 		jobs:         config.Jobs,
 		live:         config.Live,
 		liveCheck:    config.LiveCheckEvery,
@@ -141,6 +141,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("POST /api/jobs/{id}/checks/{check}", s.requireSession(s.postCheckAnswer))
 	mux.HandleFunc("GET /api/live", s.getLive)
 	mux.HandleFunc("GET /api/providers", s.requireSession(s.getProviders))
+	mux.HandleFunc("PUT /api/providers/{provider}", s.requireSession(s.putProvider))
+	mux.HandleFunc("DELETE /api/providers/{provider}", s.requireSession(s.deleteProvider))
 	mux.HandleFunc("GET /api/providers/{provider}/models", s.requireSession(s.getProviderModels))
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))

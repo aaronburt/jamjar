@@ -19,13 +19,13 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Placed by: user
 
 ### Work
-- [x] Setup command that writes the .env settings file with fresh keys and the public address (D49, D24, D55, D87)
+- [x] Setup command that writes the .env settings file with fresh keys and the public address (D49, D55, D87, D148, D151)
 - [x] Sign-in on the server: the first visitor sets the owner's password, 24-hour session records, the guess counter, the cross-site check and a guard on every address except health and sign-in (D1, D6, D10, D29, D33, D56, D58, D59, D61, D62)
 - [x] Page shell built into the server program, with a password screen and the page checks on GitHub (D4, D12, D45, D103 to D108, D111)
 - [x] Live channel: a WebSocket from the core to the page, behind sign-in, with origin checks (D7, D38, D93, D101)
 - [x] Sandbox container: Ubuntu image with the helper listening on a private network with no internet, a user and folder per job, locked down (D2, D9, D15, D16, D22, D42, D50, D88, D91)
 - [x] Link: the core connects to the helper, every command carries the shared key, and one command runs as a job's user (D15, D22, D23, D86, D89, D90)
-- [x] Model access through Bifrost with the provider key from the settings file, including OpenCode Go, the approved provider list and stored thinking (D8, D24, D71 to D73, D95, D96, D102, D114, D115)
+- [x] Model access through Bifrost with provider keys set in the page and stored encrypted, including OpenCode Go, the approved provider list and stored thinking (D8, D147 to D152, D71 to D73, D95, D96, D102, D114, D115)
 - [x] Jobs: the conversation and status tables, and the addresses to start a job and read it (D26)
 - [x] Agent loop in the core, one independent loop per job, with one tool: run a command in the sandbox (D3, D51, D76 to D85, D90)
 - [x] Job screen in the page: start a job and watch its messages arrive live (D26, D7, D109, D116, D118, D120, D121)
@@ -47,7 +47,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 
 ### Work
 - [x] MCP client in the agent loop, through the official Go library, with the gate in front of every call (D9, D13, D37, D135)
-- [x] Classifier: a separate model named in the settings file judges each call from the owner's words, the call and the stated reason (D25, D27, D30, D36, D129, D135)
+- [x] Classifier: a separate model chosen in the page judges each call from the owner's words, the call and the stated reason (D25, D27, D30, D36, D129, D135)
 - [x] Refusals: one guided retry, then the job stalls until the owner allows or denies it in the page (D31)
 - [x] Settings in the database, changed in the page: classifier strictness starting on balanced, and a switch per MCP server (D32, D46, D47)
 - [x] First built-in MCP server in its own locked-down container, reachable only by the core (D14, D50, D125 to D134)
@@ -67,9 +67,9 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Placed by: user
 
 ### Work
-- [ ] Limit on jobs running at once, starting at three, with a queue, changeable in the page (D51, D47)
-- [ ] Steering: the owner adds to a working job, and the owner or the agent sets its status (D26)
-- [ ] Job list in the page, and a live stream that resumes after a reconnect (D26, D7)
+- [x] Limit on jobs running at once, starting at three, with a queue, changeable in the page (D51, D47, D145)
+- [x] Steering: the owner adds to a working job, and the owner or the agent sets its status (D26, D143, D144, D146)
+- [x] Job list in the page, and a live stream that resumes after a reconnect (D26, D7, D145)
 
 ### Tracks
 - Tracks: one track. All three pieces change the agent loop and the job screen.
@@ -111,7 +111,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - D18 Every change reaches main through a pull request the owner merges.
 - D20 Go tests use the built-in runner with testify's check helpers: set up in the skeleton.
 - D21 One Go module at the root, laid out as recorded.
-- D24 Secrets live only in the .env settings file: set up in M1.
+- D147 to D152 Provider keys and choices are set in the page; keys are stored encrypted. Only the public address and the generated keys live in the .env settings file.
 - D34 Database changes are numbered SQL files: set up in the skeleton.
 - D35 Go's built-in router: set up in the skeleton.
 - D36 Everyday, non-private use: the classifier is a reasonable check, not a vault.

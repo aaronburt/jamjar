@@ -67,8 +67,9 @@ func New(config Config) *Gate {
 }
 
 func (g *Gate) Open(ctx context.Context) (bool, error) {
-	if g.classifier == nil {
-		return false, nil
+	model, _, err := g.settings.Setting(ctx, ModelSetting)
+	if err != nil || model == "" {
+		return false, err
 	}
 	value, _, err := g.settings.Setting(ctx, SwitchSetting)
 	if err != nil {

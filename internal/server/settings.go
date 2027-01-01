@@ -35,7 +35,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
-	for _, key := range []string{defaultModelSetting, outside.StrictnessSetting, outside.SwitchSetting} {
+	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -56,7 +56,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeJSON(w, r, http.StatusOK, settingsEnvelope{Settings: settingsJSON{
 		DefaultModel:         stored[defaultModelSetting],
-		ClassifierModel:      s.classifier,
+		ClassifierModel:      stored[outside.ModelSetting],
 		ClassifierStrictness: stored[outside.StrictnessSetting],
 		WebAccess:            stored[outside.SwitchSetting] != outside.SwitchOff,
 		JobsAtOnce:           numbers[agent.JobsAtOnce.Setting],
@@ -67,6 +67,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		DefaultModel         *string `json:"default_model"`
+		ClassifierModel      *string `json:"classifier_model"`
 		ClassifierStrictness *string `json:"classifier_strictness"`
 		WebAccess            *bool   `json:"web_access"`
 		JobsAtOnce           *int    `json:"jobs_at_once"`
@@ -76,17 +77,23 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changes := map[string]string{}
-	if request.DefaultModel != nil {
-		provider, _, ok := llm.SplitModel(*request.DefaultModel)
+	for _, chosen := range []struct {
+		setting string
+		model   *string
+	}{{defaultModelSetting, request.DefaultModel}, {outside.ModelSetting, request.ClassifierModel}} {
+		if chosen.model == nil {
+			continue
+		}
+		provider, _, ok := llm.SplitModel(*chosen.model)
 		if !ok {
-			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "default_model must be named provider/model.")
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", chosen.setting+" must be named provider/model.")
 			return
 		}
 		if !slices.Contains(s.models.Providers(), provider) {
-			s.writeError(w, r, http.StatusBadRequest, "provider_not_configured", "This provider has no key in the settings file.")
+			s.writeError(w, r, http.StatusBadRequest, "provider_not_configured", providerOff)
 			return
 		}
-		changes[defaultModelSetting] = *request.DefaultModel
+		changes[chosen.setting] = *chosen.model
 	}
 	if request.ClassifierStrictness != nil {
 		if !outside.IsStrictness(*request.ClassifierStrictness) {

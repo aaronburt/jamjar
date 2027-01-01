@@ -1,16 +1,19 @@
 import { useState, type Ref } from "react";
-import type { Jobs, Settings } from "../core/jobs";
+import type { Jobs, Provider, Settings } from "../core/jobs";
 import { Banner } from "../parts/Banner";
 import { NumberField } from "../parts/Field";
 import { RadioGroup } from "../parts/RadioGroup";
 import { Section } from "../parts/Section";
 import { Switch } from "../parts/Switch";
 import { ModelPicker } from "./ModelPicker";
+import { ProviderForm, ProviderList } from "./Providers";
 import { Page } from "./Shell";
 import { problemWords } from "./StartScreen";
 
 interface SettingsScreenProps {
   settings: Settings;
+  providers: Provider[];
+  providersSaved: number;
   jobs: Jobs;
   titleRef: Ref<HTMLHeadingElement>;
 }
@@ -39,6 +42,8 @@ const levels: {
 
 export function SettingsScreen({
   settings,
+  providers,
+  providersSaved,
   jobs,
   titleRef,
 }: SettingsScreenProps) {
@@ -53,12 +58,13 @@ export function SettingsScreen({
     setSaved(outcome.ok ? "Saved." : "");
   };
 
-  const saveInPlace = async (change: Parameters<Jobs["saveSettings"]>[0]) => {
+  const saveInPlace = async (change: Partial<Settings>) => {
     setSaved("");
     const outcome = await jobs.saveSettings(change);
     setSaved(outcome.ok ? "Saved." : "");
     return outcome.ok ? undefined : problemWords(outcome.problem);
   };
+  const picking = { jobs, providers, providersSaved };
 
   return (
     <Page>
@@ -74,9 +80,24 @@ export function SettingsScreen({
         <Banner headline="JamJar could not save that.">{problem}</Banner>
       ) : null}
       <output className="sr-only">{saved}</output>
+      <Section title="Model providers">
+        <ProviderList
+          jobs={jobs}
+          providers={providers}
+          onRemoved={() => setSaved("Removed.")}
+        />
+        <ProviderForm
+          jobs={jobs}
+          providers={providers}
+          kind="secondary"
+          onSaved={() => setSaved("Saved.")}
+        />
+      </Section>
       <Section title="Jobs">
         <ModelPicker
-          jobs={jobs}
+          {...picking}
+          label="Default model"
+          user="jobs use"
           current={settings.default_model}
           hint="Every new job uses it. A job already started keeps the model it began with."
           onSave={(default_model) => saveInPlace({ default_model })}
@@ -100,13 +121,17 @@ export function SettingsScreen({
         />
       </Section>
       <Section title="Outside access">
+        <ModelPicker
+          {...picking}
+          label="Model for the safety check"
+          user="it uses"
+          current={settings.classifier_model}
+          hint="It looks at every web call before it goes out. A small, fast model does well."
+          onSave={(classifier_model) => saveInPlace({ classifier_model })}
+        />
         <RadioGroup
           label="How strict the safety check is"
-          hint={
-            hasClassifier
-              ? `${settings.classifier_model} checks each call. A call refused twice is put to you to allow or deny.`
-              : "A call refused twice is put to you to allow or deny."
-          }
+          hint="A call refused twice is put to you to allow or deny."
           options={levels}
           value={settings.classifier_strictness}
           onChange={(level) => void save({ classifier_strictness: level })}
@@ -121,17 +146,9 @@ export function SettingsScreen({
             onChange={(on) => void save({ web_access: on })}
           />
           <p className="text-small text-ink-muted">
-            {hasClassifier ? (
-              "A server you switch off cannot be called, even by a job that is already working."
-            ) : (
-              <>
-                This is off because the safety check has no model. Name one in{" "}
-                <code className="font-mono wrap-anywhere">
-                  JAMJAR_CLASSIFIER_MODEL
-                </code>{" "}
-                in the settings file, then restart JamJar.
-              </>
-            )}
+            {hasClassifier
+              ? "A server you switch off cannot be called, even by a job that is already working."
+              : "This is off because the safety check has no model. Choose one above."}
           </p>
         </div>
       </Section>

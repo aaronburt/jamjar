@@ -167,7 +167,7 @@ signedInTest.describe("with no model for the safety check", () => {
     await expect(web).not.toBeChecked();
     await expect(web).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByRole("main")).toContainText(
-      "JAMJAR_CLASSIFIER_MODEL",
+      "This is off because the safety check has no model. Choose one above.",
     );
     await expectAccessible(page);
   });

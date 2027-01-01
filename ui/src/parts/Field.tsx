@@ -75,7 +75,7 @@ export function TextField({
 
 interface PasswordFieldProps {
   label: string;
-  purpose: "new-password" | "current-password";
+  purpose: "new-password" | "current-password" | "off";
   value: string;
   hint?: string;
   error?: string;

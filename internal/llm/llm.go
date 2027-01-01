@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -29,7 +31,7 @@ const (
 )
 
 var (
-	ErrProviderNotConfigured = errors.New("model provider is not turned on in the settings file")
+	ErrProviderNotConfigured = errors.New("model provider is not turned on in Settings")
 	ErrModelName             = errors.New("model must be named provider/model")
 
 	hostedProviders = []schemas.ModelProvider{
@@ -38,30 +40,31 @@ var (
 		schemas.Perplexity, schemas.Nebius, schemas.Parasail, schemas.HuggingFace, schemas.Baseten, schemas.BytePlus,
 		schemas.MiniMax, schemas.Kimchi, schemas.Sarvam, schemas.Wafer,
 	}
-	addressVariables = map[string]string{
-		string(schemas.Ollama): "OLLAMA_URL",
-		string(schemas.VLLM):   "VLLM_URL",
-		string(schemas.SGL):    "SGLANG_URL",
-	}
-	settingLines = namedSettingLines()
+	ownProviders = []schemas.ModelProvider{schemas.Ollama, schemas.VLLM, schemas.SGL}
 )
 
-func namedSettingLines() map[string]string {
-	lines := map[string]string{}
-	for _, provider := range hostedProviders {
-		name := string(provider)
-		lines[name] = strings.ToUpper(strings.ReplaceAll(name, "-", "_")) + "_API_KEY"
+func Supported() []string {
+	names := make([]string, 0, len(hostedProviders)+len(ownProviders))
+	for _, provider := range slices.Concat(hostedProviders, ownProviders) {
+		names = append(names, string(provider))
 	}
-	lines[openCodeGo] = "OPENCODE_API_KEY"
-	for name, line := range addressVariables {
-		lines[name] = line
-	}
-	return lines
+	return names
 }
 
-func onTheOwnersMachine(name string) bool {
-	_, local := addressVariables[name]
-	return local
+func IsSupported(name string) bool {
+	return slices.Contains(Supported(), name)
+}
+
+func NeedsAddress(name string) bool {
+	return slices.Contains(ownProviders, schemas.ModelProvider(name))
+}
+
+func CheckAddress(address string) error {
+	parsed, err := url.Parse(address)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
+		return errors.New("an address must start with http:// or https:// and name a host, with no user or password in it")
+	}
+	return nil
 }
 
 type Provider struct {
@@ -122,27 +125,8 @@ func (e *Error) Error() string {
 }
 
 type Client struct {
-	providers map[string]Provider
-	bifrost   *bifrost.Bifrost
-}
-
-func SettingLines() map[string]string {
-	return maps.Clone(settingLines)
-}
-
-func ProvidersFromEnv(getenv func(string) string) map[string]Provider {
-	providers := map[string]Provider{}
-	for name, line := range settingLines {
-		value := getenv(line)
-		switch {
-		case value == "":
-		case onTheOwnersMachine(name):
-			providers[name] = Provider{BaseURL: value}
-		default:
-			providers[name] = Provider{APIKey: value}
-		}
-	}
-	return providers
+	account *account
+	bifrost *bifrost.Bifrost
 }
 
 func SplitModel(id string) (provider, model string, ok bool) {
@@ -150,24 +134,31 @@ func SplitModel(id string) (provider, model string, ok bool) {
 	return provider, model, found && provider != "" && model != ""
 }
 
+func check(name string, provider Provider) error {
+	if !IsSupported(name) {
+		return fmt.Errorf("model provider %q is not one JamJar supports", name)
+	}
+	if NeedsAddress(name) {
+		if err := CheckAddress(provider.BaseURL); err != nil {
+			return fmt.Errorf("model provider %q: %w", name, err)
+		}
+		return nil
+	}
+	if provider.APIKey == "" {
+		return fmt.Errorf("model provider %q has an empty key", name)
+	}
+	return nil
+}
+
 func New(ctx context.Context, providers map[string]Provider, logger *slog.Logger) (*Client, error) {
 	for name, provider := range providers {
-		if _, known := settingLines[name]; !known {
-			return nil, fmt.Errorf("model provider %q is not one JamJar supports", name)
-		}
-		if onTheOwnersMachine(name) {
-			if !strings.HasPrefix(provider.BaseURL, "http://") && !strings.HasPrefix(provider.BaseURL, "https://") {
-				return nil, fmt.Errorf("model provider %q needs an address starting with http:// or https://, got %q", name, provider.BaseURL)
-			}
-			continue
-		}
-		if provider.APIKey == "" {
-			return nil, fmt.Errorf("model provider %q has an empty key", name)
+		if err := check(name, provider); err != nil {
+			return nil, err
 		}
 	}
-	client := &Client{providers: providers}
+	client := &Client{account: &account{providers: maps.Clone(providers)}}
 	started, err := bifrost.Init(ctx, schemas.BifrostConfig{
-		Account: &account{providers: providers},
+		Account: client.account,
 		Logger:  &bifrostLogger{logger: logger},
 	})
 	if err != nil {
@@ -181,13 +172,24 @@ func (c *Client) Close() {
 	c.bifrost.Shutdown()
 }
 
-func (c *Client) Providers() []string {
-	names := make([]string, 0, len(c.providers))
-	for name := range c.providers {
-		names = append(names, name)
+func (c *Client) Set(name string, provider Provider) error {
+	if err := check(name, provider); err != nil {
+		return err
 	}
-	slices.Sort(names)
-	return names
+	c.account.set(name, provider)
+	if err := c.bifrost.UpdateProvider(schemas.ModelProvider(name)); err != nil {
+		c.account.remove(name)
+		return fmt.Errorf("change model provider %s: %w", name, err)
+	}
+	return nil
+}
+
+func (c *Client) Remove(name string) {
+	c.account.remove(name)
+}
+
+func (c *Client) Providers() []string {
+	return c.account.names()
 }
 
 func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, error] {
@@ -197,7 +199,7 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			yield(Piece{}, fmt.Errorf("%w: got %q", ErrModelName, request.Model))
 			return
 		}
-		if _, enabled := c.providers[provider]; !enabled {
+		if _, enabled := c.account.provider(provider); !enabled {
 			yield(Piece{}, fmt.Errorf("%w: %s", ErrProviderNotConfigured, provider))
 			return
 		}
@@ -391,20 +393,48 @@ func worthRetrying(status *int) bool {
 }
 
 type account struct {
+	mu        sync.RWMutex
 	providers map[string]Provider
 }
 
+func (a *account) set(name string, provider Provider) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.providers == nil {
+		a.providers = map[string]Provider{}
+	}
+	a.providers[name] = provider
+}
+
+func (a *account) remove(name string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.providers, name)
+}
+
+func (a *account) provider(name string) (Provider, bool) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	provider, enabled := a.providers[name]
+	return provider, enabled
+}
+
+func (a *account) names() []string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return slices.Sorted(maps.Keys(a.providers))
+}
+
 func (a *account) GetConfiguredProviders() ([]schemas.ModelProvider, error) {
-	names := make([]schemas.ModelProvider, 0, len(a.providers))
-	for name := range a.providers {
+	var names []schemas.ModelProvider
+	for _, name := range a.names() {
 		names = append(names, schemas.ModelProvider(name))
 	}
-	slices.Sort(names)
 	return names, nil
 }
 
 func (a *account) GetKeysForProvider(_ context.Context, name schemas.ModelProvider) ([]schemas.Key, error) {
-	provider, enabled := a.providers[string(name)]
+	provider, enabled := a.provider(string(name))
 	if !enabled {
 		return nil, fmt.Errorf("%w: %s", ErrProviderNotConfigured, name)
 	}
@@ -428,13 +458,13 @@ func (a *account) GetKeysForProvider(_ context.Context, name schemas.ModelProvid
 }
 
 func (a *account) GetConfigForProvider(name schemas.ModelProvider) (*schemas.ProviderConfig, error) {
-	provider, enabled := a.providers[string(name)]
+	provider, enabled := a.provider(string(name))
 	if !enabled {
 		return nil, fmt.Errorf("%w: %s", ErrProviderNotConfigured, name)
 	}
 	network := schemas.DefaultNetworkConfig
 	network.BaseURL = provider.BaseURL
-	network.AllowPrivateNetwork = onTheOwnersMachine(string(name))
+	network.AllowPrivateNetwork = NeedsAddress(string(name))
 	if string(name) == openCodeGo {
 		if network.BaseURL == "" {
 			network.BaseURL = openCodeGoAddress
