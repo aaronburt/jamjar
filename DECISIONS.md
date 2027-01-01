@@ -1148,6 +1148,17 @@ Ask level: Strict
 - Revisit when: A part the page needs is missing from it, or its size becomes a measured problem for page load.
 - Check: none yet.
 
+### D108 Use Phosphor icons in the bold weight
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Buttons and menus need a few icons such as settings, send and copy. The job lids are JamJar's own drawings and stay as they are. The card showed each set's icons in JamJar's colours; Phosphor was shown in its bold weight.
+- Decision: Icons beyond the lids come from Phosphor (@phosphor-icons/react 2.1.10, MIT, read from the npm registry 2027-01-01), in the bold weight only.
+- Options considered: Lucide (lucide-react 1.98.0, ISC; round line ends like the lids; one weight only). Phosphor (six weights including bold and filled; corners a little sharper; the rules must fix one weight). Draw our own (no dependency; every new screen waits on a drawing). Changing set later means swapping each icon by hand.
+- Consequences: Only the icons the page imports are packed into it. Using any other weight is against the design rules. The few glyphs hand-drawn in the first parts (tick, cross, alert) are replaced by Phosphor's.
+- Revisit when: An icon the page needs is missing, or the bold weight reads too heavy at the sizes used.
+- Check: none yet; a lint rule restricting icon imports to the bold weight is to be considered with the lint tools.
+
 ## Proposed
 
 ## Delegations
