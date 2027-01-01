@@ -18,10 +18,13 @@ type fakeSandbox struct {
 	err      error
 }
 
-func (f *fakeSandbox) Run(_ context.Context, command sandbox.Command) (sandbox.Result, error) {
+func (f *fakeSandbox) Run(_ context.Context, command sandbox.Command, output func(text string)) (sandbox.Result, error) {
+	output(f.result.Output)
 	f.commands = append(f.commands, command)
 	return f.result, f.err
 }
+
+func ignoreOutput(string) {}
 
 func TestTheCommandToolIsDescribedInTheApprovedWords(t *testing.T) {
 	tool := CommandTool(&fakeSandbox{})
@@ -47,10 +50,12 @@ func TestTheCommandToolRunsTheCommandForItsJobAndWritesTheResult(t *testing.T) {
 	} {
 		helper := &fakeSandbox{result: example.result}
 
-		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`))
+		var printed string
+		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), func(text string) { printed += text })
 
 		require.NoError(t, err, name)
 		assert.Equal(t, example.want, got, name)
+		assert.Equal(t, example.result.Output, printed, name)
 		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls"}}, helper.commands, name)
 	}
 }
@@ -59,7 +64,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 	for _, arguments := range []string{`{}`, `{"command":""}`, `{"command":"  "}`, `{"command":5}`, `{"cmd":"ls"}`} {
 		helper := &fakeSandbox{}
 
-		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(arguments))
+		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
 
 		require.NoError(t, err, arguments)
 		assert.Equal(t, Result{Output: "This tool needs one argument, command, holding the command to run as text.", Failed: true}, got, arguments)
@@ -68,7 +73,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 }
 
 func TestTheCommandToolFailsWhenTheSandboxDoes(t *testing.T) {
-	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`))
+	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), ignoreOutput)
 
 	assert.EqualError(t, err, "the sandbox could not be reached")
 }

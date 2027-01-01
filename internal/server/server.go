@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aaronburt/jamjar/internal/auth"
+	"github.com/aaronburt/jamjar/internal/live"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -48,7 +49,10 @@ type Config struct {
 	PublicURL *url.URL
 	Providers []string
 	Jobs      JobRunner
+	Live      *live.Hub
 	Now       func() time.Time
+
+	LiveCheckEvery time.Duration
 }
 
 type server struct {
@@ -58,6 +62,9 @@ type server struct {
 	publicOrigin string
 	providers    []string
 	jobs         JobRunner
+	live         *live.Hub
+	liveCheck    time.Duration
+	publicHost   string
 	secureCookie bool
 	crossOrigin  *http.CrossOriginProtection
 	limiter      *auth.GuessLimiter
@@ -89,9 +96,15 @@ func New(config Config) (http.Handler, error) {
 		publicOrigin: origin(config.PublicURL),
 		providers:    config.Providers,
 		jobs:         config.Jobs,
+		live:         config.Live,
+		liveCheck:    config.LiveCheckEvery,
+		publicHost:   config.PublicURL.Host,
 		secureCookie: config.PublicURL.Scheme == "https",
 		crossOrigin:  http.NewCrossOriginProtection(),
 		limiter:      auth.NewGuessLimiter(config.Now),
+	}
+	if s.liveCheck == 0 {
+		s.liveCheck = liveCheckEvery
 	}
 	if err := s.crossOrigin.AddTrustedOrigin(s.publicOrigin); err != nil {
 		return nil, fmt.Errorf("trust public address: %w", err)
@@ -108,6 +121,7 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
 	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
+	mux.HandleFunc("GET /api/live", s.getLive)
 	mux.HandleFunc("GET /api/settings", s.requireSession(s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireSession(s.putSettings))
 	mux.HandleFunc("/api/", s.requireSession(s.notFound))
@@ -142,23 +156,34 @@ func (s *server) writeLine(ctx context.Context, w io.Writer, line string) {
 func (s *server) refuseOtherWebsites(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := s.checkSameWebsite(r); err != nil {
-			s.logger.WarnContext(r.Context(), "request from another website refused", "error", err, "path", r.URL.Path)
-			s.writeError(w, r, http.StatusForbidden, "cross_site_request", "Requests from other websites are refused.")
+			s.refuseOtherWebsite(w, r, err)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+func (s *server) refuseOtherWebsite(w http.ResponseWriter, r *http.Request, err error) {
+	s.logger.WarnContext(r.Context(), "request from another website refused", "error", err, "path", r.URL.Path)
+	s.writeError(w, r, http.StatusForbidden, "cross_site_request", "Requests from other websites are refused.")
+}
+
 func (s *server) checkSameWebsite(r *http.Request) error {
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
 		return nil
 	}
+	if err := s.checkBrowserOrigin(r); err != nil {
+		return err
+	}
+	return s.crossOrigin.Check(r)
+}
+
+func (s *server) checkBrowserOrigin(r *http.Request) error {
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
 		return errors.New("browser marked the request as coming from another site")
 	}
 	if sent := r.Header.Get("Origin"); sent != "" && sent != s.publicOrigin {
 		return errors.New("origin is not the public address")
 	}
-	return s.crossOrigin.Check(r)
+	return nil
 }
