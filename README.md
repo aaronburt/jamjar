@@ -63,6 +63,8 @@ When a model thinks before it answers, its thinking is stored with the reply and
 
 Up to three chats run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the chat. Both numbers are in Settings, under Chats: 1 to 10 chats, and 10 to 500 model calls. Chats that were running when JamJar stopped carry on when it starts again.
 
+A chat starts out named after the first line of your message. Choose a model for Chat titles in Settings, under Models, and JamJar keeps the names fitting: when it starts and every 30 minutes after, that model reads the first and newest messages of each chat that has something new and is not working. The switch for this is Automatic summaries, under Chats.
+
 A message to a working chat lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the chat waits for your reply. Any chat that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Live updates

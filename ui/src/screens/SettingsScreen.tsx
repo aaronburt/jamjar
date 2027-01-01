@@ -306,6 +306,13 @@ function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
             current={settings.classifier_model}
             onSave={(classifier_model) => onSave({ classifier_model })}
           />
+          <ModelRow
+            {...picking}
+            title="Chat titles"
+            user="they use"
+            current={settings.title_model}
+            onSave={(title_model) => onSave({ title_model })}
+          />
         </Rows>
       </Section>
     </>
@@ -327,6 +334,18 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
             label="Web access"
             on={settings.web_access}
             onChange={(web_access) => onSave({ web_access })}
+          />
+        </li>
+        <li>
+          <Switch
+            label="Automatic summaries"
+            hint={
+              settings.automatic_summaries && settings.title_model === ""
+                ? "Waits until Chat titles has a model in Models."
+                : undefined
+            }
+            on={settings.automatic_summaries}
+            onChange={(automatic_summaries) => onSave({ automatic_summaries })}
           />
         </li>
         <li>

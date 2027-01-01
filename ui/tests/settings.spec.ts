@@ -3,6 +3,8 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   expectPageStaysPut,
+  expectReadyToType,
+  openModel,
   signedInTest,
   startChat,
 } from "./core";
@@ -163,6 +165,32 @@ signedInTest(
     await page.reload();
     await expect(firm).toHaveValue("");
     expect(complaints).toEqual([]);
+  },
+);
+
+signedInTest(
+  "automatic summaries wait for a model, and can be switched off",
+  async ({ page }) => {
+    await page.goto("/settings/chats");
+    const summaries = page.getByRole("switch", { name: /Automatic summaries/ });
+    await expect(summaries).toBeChecked();
+    await expect(summaries).toHaveAccessibleName(/Waits until Chat titles/);
+    await expectAccessible(page);
+
+    await page.goto("/settings/models");
+    const model = (await openModel(page, "Chat titles")).getByRole("combobox");
+    await expectReadyToType(model);
+    await model.fill("other");
+    await model.press("Enter");
+    await expect(page.getByText("Saved.")).toBeAttached();
+
+    await page.goto("/settings/chats");
+    await expect(summaries).toHaveAccessibleName("Automatic summaries");
+    await summaries.press("Space");
+    await expect(summaries).not.toBeChecked();
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await page.reload();
+    await expect(summaries).not.toBeChecked();
   },
 );
 

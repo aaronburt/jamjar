@@ -83,6 +83,8 @@ export interface Settings {
   classifier_relaxed_about: string;
   classifier_strict_about: string;
   check_commands: boolean;
+  title_model: string;
+  automatic_summaries: boolean;
 }
 
 export interface Provider {

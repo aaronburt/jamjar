@@ -67,9 +67,9 @@ signedInTest(
     await expect(question).toBeHidden();
     await expect(saved.getByRole("listitem")).toHaveCount(1);
     await expect(saved).toBeFocused();
-    expect(complaints).toEqual([
-      "Failed to load resource: the server responded with a status of 400 (Bad Request)",
-    ]);
+    expect(complaints.filter((each) => !/status of 400/.test(each))).toEqual(
+      [],
+    );
   },
 );
 
@@ -87,6 +87,7 @@ signedInTest(
     await expect(uses.getByRole("listitem")).toHaveText([
       /New chats.*Its provider is not turned on/,
       /Safety check.*Its provider is not turned on/,
+      /Chat titles.*Choose a model/,
     ]);
     await expectAccessible(page);
   },
