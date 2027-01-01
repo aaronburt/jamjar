@@ -15,6 +15,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Depends on: none
 - Exit check: `scripts/stack-check.sh` passes on GitHub: after `docker compose up` it signs in, starts a job that asks for a sandbox command, reads that command's output from the live channel, and confirms the sandbox reaches neither the internet nor any core port.
 - Status: Not started
+- Placed by: user
 
 ### Work
 - [ ] Setup command that writes the .env settings file with fresh keys and the public address (D49, D24, D55) [blocked: the form of the setup command]
