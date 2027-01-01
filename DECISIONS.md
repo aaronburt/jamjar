@@ -400,6 +400,17 @@ Ask level: Strict
 - Revisit when: It lacks a connection type JamJar needs.
 - Check: none
 
+### D38 Use coder/websocket for the WebSocket
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: Live updates use a WebSocket (D7) and Go's standard library has none. Jammy uses coder/websocket.
+- Decision: The server uses github.com/coder/websocket.
+- Options considered: coder/websocket (no dependencies of its own, proven in Jammy; smaller user base, new maintainers in 2024; easy to undo). gorilla/websocket (most widely used; older interface, upkeep unverified; easy to undo).
+- Consequences: Nothing is added beyond the library itself, and Jammy's origin-checking approach carries over. Licence is ISC per its page (copy dated 2026-10-30).
+- Revisit when: The library stops being maintained.
+- Check: none
+
 ## Proposed
 
 ## Delegations
