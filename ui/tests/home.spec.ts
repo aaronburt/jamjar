@@ -10,8 +10,8 @@ function middleOf(shown: { x: number; width: number } | null) {
 }
 
 signedInTest(
-  "the home page's question sits in the middle above a message box of one line",
-  async ({ page, complaints }) => {
+  "the home page's question sits in the middle, with a message box of one line under it or at the foot of a phone",
+  async ({ page, isMobile, complaints }) => {
     await page.goto("/");
     const main = page.getByRole("main");
     const box = page.getByLabel("Say what you want done");
@@ -33,9 +33,22 @@ signedInTest(
     );
     const before = await box.boundingBox();
     expect(before?.height).toBeLessThan(50);
+    const gapBelow = async () => {
+      const shown = await form.boundingBox();
+      const height = page.viewportSize()?.height ?? Number.NaN;
+      return shown ? height - shown.y - shown.height : Number.NaN;
+    };
+    if (isMobile) {
+      expect(await gapBelow()).toBeLessThan(20);
+    } else {
+      expect(await gapBelow()).toBeGreaterThan(200);
+    }
 
     await box.fill("One\nTwo\nThree");
     expect((await box.boundingBox())?.height).toBeGreaterThan(80);
+    if (isMobile) {
+      expect(await gapBelow()).toBeLessThan(20);
+    }
     await expectNoSidewaysScroll(page);
     expect(complaints).toEqual([]);
   },
