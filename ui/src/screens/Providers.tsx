@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Jobs, Provider } from "../core/jobs";
 import { Button } from "../parts/Button";
 import { Dialog } from "../parts/Dialog";
@@ -129,8 +129,13 @@ export function ProviderList({
   const [removing, setRemoving] = useState<Provider>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [removals, setRemovals] = useState(0);
   const list = useRef<HTMLElement>(null);
   const saved = providers.filter((each) => each.state !== "off");
+
+  useEffect(() => {
+    if (removals > 0) list.current?.focus();
+  }, [removals]);
 
   const remove = async (provider: Provider) => {
     setBusy(true);
@@ -140,7 +145,7 @@ export function ProviderList({
     setProblem(outcome.ok ? undefined : problemWords(outcome.problem));
     if (outcome.ok) {
       onRemoved();
-      requestAnimationFrame(() => list.current?.focus());
+      setRemovals((count) => count + 1);
     }
   };
 
