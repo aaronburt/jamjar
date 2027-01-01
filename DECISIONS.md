@@ -763,6 +763,17 @@ Ask level: Strict
 - Revisit when: The owner wants a provider outside these three, such as local models.
 - Check: none yet; the model access tests will cover it.
 
+### D71 Jobs run on one default model, set in the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: data
+- Context: Each job needs a model to run on. The classifier's model is named in the settings file (D27), while ordinary settings live in the database and are changed in the page (D47).
+- Decision: One default model is stored in the database and changed from the page with no restart. Every new job uses it, and each job records the model it ran with.
+- Options considered: One default set in the page (follows D47, nothing to type per job; two jobs cannot differ until a per-job choice is added). Default plus a choice per job (cheap and strong models side by side; one more field on the start address and screen). In the settings file (beside the classifier's model; a restart interrupts running jobs). A per-job choice later adds one field.
+- Consequences: The settings table and its address are built with model access. Changing the default never interrupts running jobs.
+- Revisit when: The owner wants different models for different jobs.
+- Check: none yet; the model access tests will cover it.
+
 ## Proposed
 
 ## Delegations
