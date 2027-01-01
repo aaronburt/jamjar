@@ -22,7 +22,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - [x] Setup command that writes the .env settings file with fresh keys and the public address (D49, D24, D55, D87)
 - [x] Sign-in on the server: the first visitor sets the owner's password, 24-hour session records, the guess counter, the cross-site check and a guard on every address except health and sign-in (D1, D6, D10, D29, D33, D56, D58, D59, D61, D62)
 - [ ] Page shell built into the server program, with a password screen and the page checks on GitHub (D4, D12, D45) [blocked: the page's build, test and lint tools]
-- [ ] Live channel: a WebSocket from the core to the page, behind sign-in, with origin checks (D7, D38, D93). The core side is built; the page side comes with the job screen
+- [ ] Live channel: a WebSocket from the core to the page, behind sign-in, with origin checks (D7, D38, D93, D101). The core side is built; the page side comes with the job screen
 - [x] Sandbox container: Ubuntu image with the helper listening on a private network with no internet, a user and folder per job, locked down (D2, D9, D15, D16, D22, D42, D50, D88, D91)
 - [x] Link: the core connects to the helper, every command carries the shared key, and one command runs as a job's user (D15, D22, D23, D86, D89, D90)
 - [x] Model access through Bifrost with the provider key from the settings file (D8, D24, D70 to D73)
