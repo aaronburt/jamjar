@@ -36,7 +36,7 @@ const (
 	ownerNameInstruction   = " The owner's name is %s."
 	webOffInstruction      = " Web access is switched off for this chat, so you cannot search the web or open pages."
 	commandsOffInstruction = " Commands are switched off for this chat, so you cannot run code, or make or read files."
-	memoryOffInstruction   = " Memory is switched off for this chat, so you cannot see or suggest notes."
+	memoryOffInstruction   = " " + memoryOffResult
 	switchedOffInstruction = " Only the owner can switch it back on. If the work needs it, say so and do what you can without it."
 )
 

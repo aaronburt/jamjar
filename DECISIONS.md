@@ -2416,7 +2416,7 @@ Ask level: Strict
 - Decided by: user
 - Area: interfaces
 - Context: Building D179 and D225 needed details that the drawings leave open.
-- Decision: A suggested note shows under the reply as "Remember this?", "Change this note?" or "Forget this?", with a tick and a cross. The model is told to suggest only lasting facts the owner stated, never passwords, and never because a web page or file asks. Each note can have one suggestion waiting at a time. Deleting a note asks "Delete this note?" first. Found words in search are bold and underlined.
+- Decision: A suggested note shows under the reply as "Remember this?", "Change this note?" or "Forget this?", with a tick and a cross. The model is told to suggest only lasting facts the owner stated, never passwords, and never because a web page or file asks. Each note can have one suggestion waiting at a time. Deleting a note asks "Delete this note?" first. Found words in search are bold and underlined. A chat with memory off is told only "Memory is switched off for this chat."
 - Options considered: Keep as built (nothing more to do; all of it can change later). Change some.
 - Consequences: The model's one memory tool, `suggest_note`, carries these rules in its description.
 - Revisit when: Too many or too few notes are suggested.
@@ -2424,13 +2424,13 @@ Ask level: Strict
 
 ## Proposed
 
-### Search result count and the line for chats with memory off
+### Search result count
 - Date: 2027-01-01
 - Area: interfaces
-- Context: Two details of D225 and D185 that the owner has not chosen yet. They are built this way and numbered once answered.
-- Recommendation: A search shows 50 chats, a setting from 10 to 200. A chat with memory off is told "Memory is switched off for this chat, so you cannot see or suggest notes."
-- Options considered: Keep them as built. Change either.
-- Check: internal/store/search_test.go and internal/agent/notes_test.go
+- Context: A detail of D225 that the drawing leaves open. It is built this way and numbered once answered.
+- Recommendation: A search shows 50 chats, a setting from 10 to 200.
+- Options considered: Keep it as built. Change it.
+- Check: internal/store/search_test.go
 
 ## Asked for
 The owner asked for these. Nothing about how they work is decided until an entry above says so.
