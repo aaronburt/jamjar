@@ -29,7 +29,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - [x] Jobs: the conversation and status tables, and the addresses to start a job and read it (D26)
 - [x] Agent loop in the core, one independent loop per job, with one tool: run a command in the sandbox (D3, D51, D76 to D85, D90)
 - [x] Job screen in the page: start a job and watch its messages arrive live (D26, D7, D109, D116, D118, D120, D121)
-- [ ] End-to-end check added to the stack check (D45, D53, D92, D94) [blocked: the owner's OpenCode Go key as the GitHub secret OPENCODE_API_KEY]
+- [x] End-to-end check added to the stack check (D45, D53, D92, D94)
 
 ### Tracks
 - First, alone: merge the skeleton (pull request 2). Then the setup command, the sandbox service and private network in `docker-compose.yml`, and the agreed contracts: the core-to-helper message format, the job addresses beside the sign-in ones of D62, and the shape of live messages. Each track is given its numbered SQL file names here so they cannot collide. The page gets one folder per screen and the stack check one file per milestone, so wave 2 shares neither.
@@ -136,7 +136,6 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 - Gap: the sandbox's memory and process limits and the rights the helper keeps (D50). Blocks the sandbox container in M1.
 - Gap: the message format between core and helper. Blocks the link in M1.
 - Gap: which model provider and model come first, and where the job's model is named. Blocks model access in M1.
-- Gap: how the end-to-end check reaches a model on GitHub. Blocks the end-to-end check in M1.
 - Gap: which MCP servers ship first. Blocks the first built-in MCP server in M2.
 - Gap: whether a passkey alone signs the owner in (D60), and the tool that drives a real browser in checks. Blocks passkeys in M4.
 - Gap: the exact sandbox package list (D43). Blocks M5.
