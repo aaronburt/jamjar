@@ -1247,6 +1247,17 @@ Ask level: Strict
 - Revisit when: Descriptions prove misleading often enough that the command should lead.
 - Check: none yet; the agent loop's and the job screen's tests are to cover it.
 
+### D117 Six behaviours of the screens, as drawn
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The screen mockups had to settle six small behaviours that no record covered. The owner approved them together on one card.
+- Decision: Stop and Mark as done act at once, with no confirmation. The job heading shows the job's number and its model. Long job titles wrap in full. A job paused after 50 model calls has no Continue button and is continued by typing a reply. Settings is one page that saves each change as it is made; only the password has a button. Ending another device's session acts at once.
+- Options considered: Approve as drawn (the screens are built as the mockups show; each is a small change later). Change some (mockups revised first).
+- Consequences: Nothing on these screens asks "are you sure". A stop or an ended session cannot be taken back.
+- Revisit when: A job or session is ended by mistake often enough to want a confirmation.
+- Check: none yet; the screens' browser tests are to cover each.
+
 ## Proposed
 
 ## Delegations
