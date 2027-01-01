@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	MinPasswordLength = 15
 	MaxPasswordLength = 256
 
 	argonMemoryKiB  = 19 * 1024
@@ -28,9 +27,9 @@ var (
 	ErrPasswordTooLong  = errors.New("password is too long")
 )
 
-func CheckPasswordLength(password string) error {
+func CheckPasswordLength(password string, shortest int) error {
 	length := utf8.RuneCountInString(password)
-	if length < MinPasswordLength {
+	if length < shortest {
 		return ErrPasswordTooShort
 	}
 	if length > MaxPasswordLength {

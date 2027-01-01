@@ -16,19 +16,19 @@ func TestGuessLimiterBlocksAfterTenFailuresUntilTheWindowEnds(t *testing.T) {
 	limiter := NewGuessLimiter(c.Now)
 
 	for range 9 {
-		limiter.RecordFailure()
+		limiter.RecordFailure(5 * time.Minute)
 	}
-	blocked, _ := limiter.Blocked()
+	blocked, _ := limiter.Blocked(10)
 	assert.False(t, blocked)
 
 	c.now = c.now.Add(time.Minute)
-	limiter.RecordFailure()
-	blocked, wait := limiter.Blocked()
+	limiter.RecordFailure(5 * time.Minute)
+	blocked, wait := limiter.Blocked(10)
 	assert.True(t, blocked)
 	assert.Equal(t, 4*time.Minute, wait)
 
 	c.now = c.now.Add(4 * time.Minute)
-	blocked, _ = limiter.Blocked()
+	blocked, _ = limiter.Blocked(10)
 	assert.False(t, blocked)
 }
 
@@ -37,11 +37,11 @@ func TestGuessLimiterForgetsFailuresFromAnEarlierWindow(t *testing.T) {
 	limiter := NewGuessLimiter(c.Now)
 
 	for range 9 {
-		limiter.RecordFailure()
+		limiter.RecordFailure(5 * time.Minute)
 	}
 	c.now = c.now.Add(5 * time.Minute)
-	limiter.RecordFailure()
+	limiter.RecordFailure(5 * time.Minute)
 
-	blocked, _ := limiter.Blocked()
+	blocked, _ := limiter.Blocked(10)
 	assert.False(t, blocked)
 }

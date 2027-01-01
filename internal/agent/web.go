@@ -79,7 +79,11 @@ func (r *Runner) checked(ctx context.Context, message store.Message, job store.J
 	if err != nil {
 		return Result{}, false, err
 	}
-	earlier := earlierRefusal(checks, message.ID)
+	askAfter, err := r.store.Limit(ctx, AskAfter)
+	if err != nil {
+		return Result{}, false, err
+	}
+	earlier, refusals := earlierRefusals(checks, message.ID)
 	verdict := outside.Verdict{Verdict: store.VerdictUnchecked}
 	if job.SafetyCheck {
 		question, err := r.question(ctx, job, call, earlier)
@@ -92,7 +96,7 @@ func (r *Runner) checked(ctx context.Context, message store.Message, job store.J
 		}
 	}
 	call.JobID, call.MessageID, call.Verdict, call.Note = job.ID, message.ID, verdict.Verdict, verdict.Note
-	call.Pending = verdict.Verdict == store.VerdictUnchecked || verdict.Verdict == store.VerdictUnclear || (verdict.Verdict == store.VerdictRefused && earlier != nil)
+	call.Pending = verdict.Verdict == store.VerdictUnchecked || verdict.Verdict == store.VerdictUnclear || (verdict.Verdict == store.VerdictRefused && refusals+1 >= askAfter)
 	check, err := r.store.AddCheck(ctx, call, r.now())
 	if err != nil {
 		return Result{}, false, err
@@ -169,17 +173,24 @@ func (r *Runner) question(ctx context.Context, job store.Job, call store.Check, 
 	return question, nil
 }
 
-func earlierRefusal(checks []store.Check, messageID int64) *store.Check {
+func earlierRefusals(checks []store.Check, messageID int64) (last *store.Check, inARow int) {
+	counted := messageID
 	for _, check := range slices.Backward(checks) {
 		if check.MessageID == messageID {
 			continue
 		}
-		if check.Verdict == store.VerdictRefused && check.Answer == "" {
-			return &check
+		if check.Verdict != store.VerdictRefused || check.Answer != "" {
+			break
 		}
-		return nil
+		if last == nil {
+			last = &check
+		}
+		if check.MessageID != counted {
+			counted = check.MessageID
+			inARow++
+		}
 	}
-	return nil
+	return last, inARow
 }
 
 func (r *Runner) settle(ctx context.Context, jobID int64, progress *live.Run) (stop, error) {

@@ -186,6 +186,10 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 	if err != nil {
 		return Verdict{}, err
 	}
+	patience, err := store.ReplyWait.Seconds(ctx, c.settings)
+	if err != nil {
+		return Verdict{}, err
+	}
 	paragraphs, err := rules.Instructions(question.AnyTopic)
 	if err != nil {
 		return Verdict{}, err
@@ -204,6 +208,7 @@ func (c *Classifier) ask(ctx context.Context, question Question, rules Rules) (V
 		System:          strings.Join(instructions, "\n\n"),
 		Messages:        []llm.Message{{Role: llm.RoleUser, Text: string(asked)}},
 		MaxOutputTokens: maxVerdictTokens,
+		Patience:        patience,
 	}))
 	if err != nil {
 		return Verdict{}, err

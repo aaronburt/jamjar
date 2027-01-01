@@ -1,4 +1,4 @@
-import type { Jobs } from "./jobs";
+import type { Jobs, Settings } from "./jobs";
 import { createStore } from "./store";
 
 export type Uploads = Pick<Jobs, "upload" | "removeUpload">;
@@ -19,7 +19,7 @@ export type ChosenFile = Chosen &
 export interface AddedFiles {
   get(): ChosenFile[];
   subscribe(listener: () => void): () => void;
-  add(files: File[]): void;
+  add(files: File[], limits: FileLimits): void;
   remove(key: number): void;
   settled(): Promise<void>;
   held(): string[];
@@ -28,9 +28,19 @@ export interface AddedFiles {
   leave(): void;
 }
 
-const largest = 100_000_000;
-const mostFiles = 20;
-const tooLarge = "Over 100 MB";
+export interface FileLimits {
+  megabytes: number;
+  files: number;
+}
+
+const megabyte = 1_000_000;
+
+export function fileLimits({ numbers }: Settings): FileLimits {
+  return {
+    megabytes: numbers.largest_file_mb.value,
+    files: numbers.files_per_message.value,
+  };
+}
 
 export function createAddedFiles(uploads: Uploads): AddedFiles {
   const store = createStore<ChosenFile[]>([]);
@@ -49,7 +59,12 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
         ),
     );
 
-  const send = async (chosen: Chosen, file: File, stop: AbortController) => {
+  const send = async (
+    chosen: Chosen,
+    file: File,
+    stop: AbortController,
+    tooLarge: string,
+  ) => {
     if (stop.signal.aborted) {
       return;
     }
@@ -79,17 +94,22 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
     );
   };
 
-  const add = (file: File) => {
+  const add = (file: File, limits: FileLimits) => {
+    const tooLarge = `Over ${limits.megabytes.toLocaleString("en-GB")} MB`;
     const chosen = { key: nextKey++, name: file.name, size: file.size };
     const taken = store.get();
     const refuse = (why: string) =>
       store.set([...taken, { ...chosen, state: "refused", why }]);
-    if (file.size > largest) {
+    if (file.size > limits.megabytes * megabyte) {
       refuse(tooLarge);
       return;
     }
-    if (taken.filter((each) => each.state !== "refused").length >= mostFiles) {
-      refuse(`More than ${mostFiles} files`);
+    if (
+      taken.filter((each) => each.state !== "refused").length >= limits.files
+    ) {
+      refuse(
+        `More than ${limits.files} ${limits.files === 1 ? "file" : "files"}`,
+      );
       return;
     }
     const stop = new AbortController();
@@ -97,8 +117,8 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
     store.set([...taken, { ...chosen, state: "adding", sent: 0 }]);
     sending =
       stops.size === 1
-        ? send(chosen, file, stop)
-        : sending.then(() => send(chosen, file, stop));
+        ? send(chosen, file, stop, tooLarge)
+        : sending.then(() => send(chosen, file, stop, tooLarge));
   };
 
   const stopAll = () => {
@@ -112,7 +132,7 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
   return {
     get: store.get,
     subscribe: store.subscribe,
-    add: (files) => files.forEach(add),
+    add: (files, limits) => files.forEach((file) => add(file, limits)),
     remove(key) {
       const taken = store.get().find((each) => each.key === key);
       stops.get(key)?.abort();

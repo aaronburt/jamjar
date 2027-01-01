@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import type { Devices, DevicesState, Passkey } from "../core/devices";
+import type { Settings, SettingsChange } from "../core/jobs";
 import { passkeyWords } from "../core/passkeys";
 import {
   passwordLengthProblem,
@@ -21,8 +22,10 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Dialog } from "../parts/Dialog";
 import { PasswordField, TextField } from "../parts/Field";
+import { Fold } from "../parts/Fold";
 import { IconButton } from "../parts/IconButton";
 import { ListRow } from "../parts/ListRow";
+import { NumberRow } from "../parts/NumberRow";
 import { Rows } from "../parts/Rows";
 import { Section } from "../parts/Section";
 import { useFocusAfter } from "../parts/useFocusAfter";
@@ -33,16 +36,16 @@ import { problemWords } from "./StartScreen";
 
 const longestName = 100;
 
-export function refusalWords(refusal: Refusal, typed = ""): string {
+export function refusalWords(refusal: Refusal): string {
   switch (refusal.problem) {
     case "wrong_password":
       return "That is not the password. Check it and try again.";
     case "too_many_attempts":
-      return `There were 10 wrong passwords in 5 minutes. Try again in ${waitInWords(refusal.waitSeconds)}.`;
+      return `There were too many wrong passwords. Try again in ${waitInWords(refusal.waitSeconds)}.`;
     case "password_too_short":
-      return tooShort(typed);
+      return "That password is too short. Choose a longer one.";
     case "password_too_long":
-      return tooLong(typed);
+      return "That password is too long. Choose a shorter one.";
     case "failed":
     case "unreachable":
       return problemWords(refusal.problem);
@@ -52,6 +55,8 @@ export function refusalWords(refusal: Refusal, typed = ""): string {
 }
 
 interface SignInSectionProps {
+  settings: Settings;
+  onSave: (change: SettingsChange) => Promise<string | undefined>;
   state: DevicesState;
   devices: Devices;
   session: Session;
@@ -59,12 +64,15 @@ interface SignInSectionProps {
 }
 
 export function SignInSection({
+  settings,
+  onSave,
   state,
   devices,
   session,
   onDone,
 }: SignInSectionProps) {
   const now = useNow();
+  const number = { settings, onSave };
 
   useEffect(() => {
     void devices.load();
@@ -74,6 +82,7 @@ export function SignInSection({
     <>
       <Password
         session={session}
+        shortest={settings.numbers.shortest_password.value}
         onChanged={() => {
           onDone("Your password is changed.");
           void devices.load();
@@ -106,16 +115,44 @@ export function SignInSection({
           />
         </>
       ) : null}
+      <Fold name="More">
+        <Rows label="More sign-in settings">
+          <NumberRow
+            {...number}
+            setting="session_hours"
+            label="Stay signed in for"
+            unit="hours"
+          />
+          <NumberRow
+            {...number}
+            setting="wrong_passwords"
+            label="Wrong passwords before a wait"
+          />
+          <NumberRow
+            {...number}
+            setting="password_wait_minutes"
+            label="Length of the wait"
+            unit="minutes"
+          />
+          <NumberRow
+            {...number}
+            setting="shortest_password"
+            label="Shortest password"
+            unit="characters"
+          />
+        </Rows>
+      </Fold>
     </>
   );
 }
 
 interface PasswordProps {
   session: Session;
+  shortest: number;
   onChanged: () => void;
 }
 
-function Password({ session, onChanged }: PasswordProps) {
+function Password({ session, shortest, onChanged }: PasswordProps) {
   const [changing, setChanging] = useState(false);
   const { target: row, focus } = useFocusAfter<HTMLUListElement>();
 
@@ -145,6 +182,7 @@ function Password({ session, onChanged }: PasswordProps) {
         <Well>
           <PasswordForm
             session={session}
+            shortest={shortest}
             onCancel={close}
             onChanged={() => {
               close();
@@ -159,11 +197,17 @@ function Password({ session, onChanged }: PasswordProps) {
 
 interface PasswordFormProps {
   session: Session;
+  shortest: number;
   onCancel: () => void;
   onChanged: () => void;
 }
 
-function PasswordForm({ session, onCancel, onChanged }: PasswordFormProps) {
+function PasswordForm({
+  session,
+  shortest,
+  onCancel,
+  onChanged,
+}: PasswordFormProps) {
   const [current, setCurrent] = useState("");
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
@@ -187,11 +231,13 @@ function PasswordForm({ session, onCancel, onChanged }: PasswordFormProps) {
       refuse("current", "Type your password first.");
       return;
     }
-    const length = passwordLengthProblem(chosen);
+    const length = passwordLengthProblem(chosen, shortest);
     if (length) {
       refuse(
         "chosen",
-        refusalWords({ ok: false, problem: length.problem }, chosen),
+        length.problem === "password_too_short"
+          ? tooShort(chosen, shortest)
+          : tooLong(chosen),
       );
       return;
     }

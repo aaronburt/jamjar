@@ -24,10 +24,17 @@ func (f *fakeSandbox) Run(_ context.Context, command sandbox.Command, output fun
 	return f.result, f.err
 }
 
+type fakeSettings map[string]string
+
+func (f fakeSettings) Setting(_ context.Context, key string) (string, bool, error) {
+	value, set := f[key]
+	return value, set, nil
+}
+
 func ignoreOutput(string) {}
 
 func TestTheCommandToolIsDescribedInTheApprovedWords(t *testing.T) {
-	tool := CommandTool(&fakeSandbox{})
+	tool := CommandTool(&fakeSandbox{}, fakeSettings{})
 
 	assert.Equal(t, "run_command", tool.Name)
 	assert.Equal(t, "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.", tool.Description)
@@ -44,19 +51,19 @@ func TestTheCommandToolRunsTheCommandForItsJobAndWritesTheResult(t *testing.T) {
 		"failure":              {sandbox.Result{Output: "no such file\n", ExitCode: 2}, Result{Output: "no such file\nexit code 2", Failed: true}},
 		"failure mid-line":     {sandbox.Result{Output: "oops", ExitCode: 1}, Result{Output: "oops\nexit code 1", Failed: true}},
 		"silent failure":       {sandbox.Result{ExitCode: 1}, Result{Output: "(no output)\nexit code 1", Failed: true}},
-		"timed out":            {sandbox.Result{Output: "working\n", TimedOut: true}, Result{Output: "working\ntimed out after 120 seconds", Failed: true}},
+		"timed out":            {sandbox.Result{Output: "working\n", TimedOut: true}, Result{Output: "working\ntimed out after 90 seconds", Failed: true}},
 		"too much output":      {sandbox.Result{Output: "aaaa", OutputCut: true}, Result{Output: "aaaa\n[output past 1 MB left out]"}},
 		"too much and failing": {sandbox.Result{Output: "aaaa", OutputCut: true, ExitCode: 9}, Result{Output: "aaaa\n[output past 1 MB left out]\nexit code 9", Failed: true}},
 	} {
 		helper := &fakeSandbox{result: example.result}
 
 		var printed string
-		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), func(text string) { printed += text })
+		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), func(text string) { printed += text })
 
 		require.NoError(t, err, name)
 		assert.Equal(t, example.want, got, name)
 		assert.Equal(t, example.result.Output, printed, name)
-		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls"}}, helper.commands, name)
+		assert.Equal(t, []sandbox.Command{{JobID: 7, Command: "ls", Seconds: 90}}, helper.commands, name)
 	}
 }
 
@@ -64,7 +71,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 	for _, arguments := range []string{`{}`, `{"command":""}`, `{"command":"  "}`, `{"command":5}`, `{"cmd":"ls"}`} {
 		helper := &fakeSandbox{}
 
-		got, err := CommandTool(helper).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
+		got, err := CommandTool(helper, fakeSettings{"command_seconds": "90"}).Run(context.Background(), 7, json.RawMessage(arguments), ignoreOutput)
 
 		require.NoError(t, err, arguments)
 		assert.Equal(t, Result{Output: "This tool needs the argument command, holding the command to run as text.", Failed: true}, got, arguments)
@@ -73,7 +80,7 @@ func TestTheCommandToolTellsTheModelWhenTheCommandIsMissing(t *testing.T) {
 }
 
 func TestTheCommandToolFailsWhenTheSandboxDoes(t *testing.T) {
-	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), ignoreOutput)
+	_, err := CommandTool(&fakeSandbox{err: errors.New("the sandbox could not be reached")}, fakeSettings{}).Run(context.Background(), 7, json.RawMessage(`{"command":"ls"}`), ignoreOutput)
 
 	assert.EqualError(t, err, "the sandbox could not be reached")
 }

@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/aaronburt/jamjar/internal/store"
+	"github.com/aaronburt/jamjar/internal/weblimits"
 )
 
 const (
@@ -26,15 +29,19 @@ const (
 
 	ReasonArgument = "reason"
 
-	listTimeout = 5 * time.Second
-	callTimeout = 150 * time.Second
+	listTimeout  = 5 * time.Second
+	timeForQueue = 2 * time.Minute
 
 	reasonDescription = "Why the owner's request needs this call, in plain words and under 80 characters. A checker reads it, and the owner sees it as this step's line."
 )
 
-type Settings interface {
-	Setting(ctx context.Context, key string) (value string, set bool, err error)
-}
+var (
+	WebResults = store.Limit{Setting: "web_results", Start: 10, Least: 1, Most: 30}
+	PageWait   = store.Limit{Setting: "page_seconds", Start: 30, Least: 5, Most: 120}
+	PageText   = store.Limit{Setting: "page_text", Start: 24000, Least: 2000, Most: 200000}
+)
+
+type Settings = store.Settings
 
 type Tool struct {
 	Server      string
@@ -117,8 +124,6 @@ func (g *Gate) ChecksCommands(ctx context.Context) (bool, error) {
 }
 
 func (g *Gate) Call(ctx context.Context, tool string, arguments json.RawMessage) (string, bool) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
-	defer cancel()
 	result, err := g.call(ctx, tool, arguments)
 	if err != nil {
 		g.logger.WarnContext(ctx, "a call to the web server failed", "tool", tool, "error", err)
@@ -138,12 +143,30 @@ func (g *Gate) connect(ctx context.Context) (*mcp.ClientSession, error) {
 }
 
 func (g *Gate) call(ctx context.Context, tool string, arguments json.RawMessage) (*mcp.CallToolResult, error) {
+	limits, err := g.limits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(limits.Seconds)*time.Second+timeForQueue)
+	defer cancel()
 	session, err := g.connect(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = session.Close() }()
-	return session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: arguments})
+	return session.CallTool(ctx, &mcp.CallToolParams{Meta: limits.Meta(), Name: tool, Arguments: arguments})
+}
+
+func (g *Gate) limits(ctx context.Context) (limits weblimits.Limits, err error) {
+	for _, each := range []struct {
+		limit store.Limit
+		into  *int
+	}{{WebResults, &limits.Results}, {PageWait, &limits.Seconds}, {PageText, &limits.Characters}} {
+		if *each.into, err = each.limit.In(ctx, g.settings); err != nil {
+			return weblimits.Limits{}, err
+		}
+	}
+	return limits, nil
 }
 
 func (g *Gate) list(ctx context.Context) ([]Tool, error) {

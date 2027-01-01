@@ -7,31 +7,36 @@ import {
   CpuIcon,
   DesktopIcon,
   DeviceMobileIcon,
+  GlobeIcon,
   KeyIcon,
   MoonIcon,
   NotePencilIcon,
   PaletteIcon,
   ShieldCheckIcon,
   SunIcon,
+  TerminalWindowIcon,
   type Icon,
 } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore, type Ref } from "react";
 import type { Devices, DevicesState } from "../core/devices";
-import type { Jobs, JobsState, Settings } from "../core/jobs";
+import type { Jobs, JobsState, Settings, SettingsChange } from "../core/jobs";
 import { settingsSections, type SettingsSection } from "../core/router";
 import type { Session } from "../core/session";
 import type { Theme, ThemeChoice } from "../core/theme";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
-import { NameField, NumberField, TimeField } from "../parts/Field";
+import { NameField, TimeField } from "../parts/Field";
+import { Fold } from "../parts/Fold";
+import { IconToggles } from "../parts/IconToggles";
 import { IconLink } from "../parts/JobList";
 import { Link, textLink } from "../parts/Link";
 import { ListRow } from "../parts/ListRow";
+import { NumberRow } from "../parts/NumberRow";
 import { Rows } from "../parts/Rows";
 import { SearchSelect } from "../parts/SearchSelect";
 import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
-import { defaultServiceName } from "../parts/ServiceName";
+import { defaultServiceName, useServiceName } from "../parts/ServiceName";
 import { Switch } from "../parts/Switch";
 import { useWide } from "../parts/useWide";
 import { InstructionsSection } from "./InstructionsSection";
@@ -41,7 +46,7 @@ import { Owner } from "./Owner";
 import { Providers } from "./Providers";
 import { levelName, SafetySection } from "./SafetySection";
 import { SignInSection } from "./SignInSection";
-import { problemWords } from "./StartScreen";
+import { problemWords, startingQuestion } from "./StartScreen";
 
 const sections: Record<SettingsSection, { title: string; icon: Icon }> = {
   models: { title: "Models", icon: CpuIcon },
@@ -228,13 +233,13 @@ function SectionBody({
     );
   }
 
-  const saveInPlace = async (change: Partial<Settings>) => {
+  const saveInPlace = async (change: SettingsChange) => {
     setSaid("");
     const outcome = await jobs.saveSettings(change);
     setSaid(outcome.ok ? "Saved." : "");
     return outcome.ok ? undefined : problemWords(outcome.problem);
   };
-  const save = (change: Partial<Settings>) => {
+  const save = (change: SettingsChange) => {
     void saveInPlace(change).then(setProblem);
   };
 
@@ -271,7 +276,13 @@ function SectionBody({
         return <InstructionsSection settings={settings} onSave={saveInPlace} />;
       case "memory":
         return (
-          <MemorySection jobs={jobs} memory={state.memory} onDone={setSaid} />
+          <MemorySection
+            settings={settings}
+            onSave={saveInPlace}
+            jobs={jobs}
+            memory={state.memory}
+            onDone={setSaid}
+          />
         );
       case "appearance":
         return (
@@ -285,6 +296,8 @@ function SectionBody({
       case "sign-in":
         return (
           <SignInSection
+            settings={settings}
+            onSave={saveInPlace}
             state={devicesState}
             devices={devices}
             session={session}
@@ -309,12 +322,13 @@ interface ModelsProps {
   state: JobsState;
   settings: Settings;
   jobs: Jobs;
-  onSave: (change: Partial<Settings>) => Promise<string | undefined>;
+  onSave: (change: SettingsChange) => Promise<string | undefined>;
   onDone: (words: string) => void;
 }
 
 function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
   const { providers, providersSaved } = state;
+  const number = { settings, onSave };
   const picking = { jobs, providers, providersSaved };
   return (
     <>
@@ -351,17 +365,39 @@ function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
           />
         </Rows>
       </Section>
+      <Fold name="More">
+        <Rows label="More model settings">
+          <NumberRow
+            {...number}
+            setting="reply_length"
+            label="Longest reply"
+            unit="tokens"
+          />
+          <NumberRow
+            {...number}
+            setting="reply_wait_seconds"
+            label="Give up on a reply after"
+            unit="seconds"
+          />
+          <NumberRow
+            {...number}
+            setting="retries"
+            label="Retries after a failure"
+          />
+        </Rows>
+      </Fold>
     </>
   );
 }
 
 interface ChatsProps {
   settings: Settings;
-  onSave: (change: Partial<Settings>) => void;
-  onSaveInPlace: (change: Partial<Settings>) => Promise<string | undefined>;
+  onSave: (change: SettingsChange) => void;
+  onSaveInPlace: (change: SettingsChange) => Promise<string | undefined>;
 }
 
 function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
+  const number = { settings, onSave: onSaveInPlace };
   return (
     <>
       <Rows label="Chats">
@@ -384,25 +420,49 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
             onChange={(automatic_summaries) => onSave({ automatic_summaries })}
           />
         </li>
-        <li>
-          <NumberField
-            label="Chats working at once"
-            value={settings.jobs_at_once}
-            least={1}
-            most={10}
-            onSave={(jobs_at_once) => onSaveInPlace({ jobs_at_once })}
+        <NumberRow
+          {...number}
+          setting="jobs_at_once"
+          label="Chats working at once"
+        />
+        <NumberRow
+          {...number}
+          setting="pause_after"
+          label="Pause a chat after"
+          unit="model calls"
+        />
+        <ListRow title="New chats start with" under>
+          <IconToggles
+            label="New chats start with"
+            options={[
+              {
+                key: "new_chat_web",
+                name: "Web",
+                icon: GlobeIcon,
+                on: settings.new_chat_web,
+              },
+              {
+                key: "new_chat_safety_check",
+                name: "Safety check",
+                icon: ShieldCheckIcon,
+                on: settings.new_chat_safety_check,
+              },
+              {
+                key: "new_chat_commands",
+                name: "Commands",
+                icon: TerminalWindowIcon,
+                on: settings.new_chat_commands,
+              },
+              {
+                key: "new_chat_memory",
+                name: "Memory",
+                icon: BrainIcon,
+                on: settings.new_chat_memory,
+              },
+            ]}
+            onChange={(key, on) => onSave({ [key]: on })}
           />
-        </li>
-        <li>
-          <NumberField
-            label="Pause a chat after"
-            value={settings.pause_after}
-            least={10}
-            most={500}
-            unit="model calls"
-            onSave={(pause_after) => onSaveInPlace({ pause_after })}
-          />
-        </li>
+        </ListRow>
       </Rows>
       {settings.web_access && settings.classifier_model === "" ? (
         <p className="text-small text-ink-muted">
@@ -413,6 +473,77 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
           </Link>
         </p>
       ) : null}
+      <Fold name="More">
+        <div className="flex flex-col gap-4">
+          <Rows label="More chat settings">
+            <NumberRow
+              {...number}
+              setting="title_minutes"
+              label="Check titles every"
+              unit="minutes"
+            />
+            <NumberRow
+              {...number}
+              setting="command_seconds"
+              label="Stop a command after"
+              unit="seconds"
+            />
+            <NumberRow
+              {...number}
+              setting="step_output"
+              label="Output read from a step"
+              unit="characters"
+            />
+            <NumberRow
+              {...number}
+              setting="search_results"
+              label="Chats shown in a search"
+            />
+          </Rows>
+          <Section title="Files">
+            <Rows label="Files">
+              <NumberRow
+                {...number}
+                setting="largest_file_mb"
+                label="Largest file"
+                unit="MB"
+              />
+              <NumberRow
+                {...number}
+                setting="files_per_message"
+                label="Files in a message"
+              />
+              <NumberRow
+                {...number}
+                setting="keep_unsent_hours"
+                label="Clear unsent files after"
+                unit="hours"
+              />
+            </Rows>
+          </Section>
+          <Section title="Web">
+            <Rows label="Web">
+              <NumberRow
+                {...number}
+                setting="web_results"
+                label="Results per search"
+              />
+              <NumberRow
+                {...number}
+                setting="page_seconds"
+                label="Stop loading a page after"
+                unit="seconds"
+              />
+              <NumberRow
+                {...number}
+                setting="page_text"
+                label="Text read from a page"
+                unit="characters"
+              />
+            </Rows>
+          </Section>
+        </div>
+      </Fold>
     </>
   );
 }
@@ -420,8 +551,8 @@ function Chats({ settings, onSave, onSaveInPlace }: ChatsProps) {
 interface AppearanceProps {
   settings: Settings;
   theme: Theme;
-  onSave: (change: Partial<Settings>) => void;
-  onSaveInPlace: (change: Partial<Settings>) => Promise<string | undefined>;
+  onSave: (change: SettingsChange) => void;
+  onSaveInPlace: (change: SettingsChange) => Promise<string | undefined>;
 }
 
 function Appearance({
@@ -441,6 +572,7 @@ function Appearance({
             value={settings.service_name}
             example={defaultServiceName}
             most={30}
+            capitals="words"
             onSave={(service_name) => onSaveInPlace({ service_name })}
           />
         </li>
@@ -485,6 +617,7 @@ const partsOfDay = [
 ] as const;
 
 function HomeHeading({ settings, onSave, onSaveInPlace }: ChatsProps) {
+  const name = useServiceName();
   return (
     <Section title="Home page heading">
       <Rows label="Home page heading">
@@ -500,40 +633,52 @@ function HomeHeading({ settings, onSave, onSaveInPlace }: ChatsProps) {
             onChange={(suggested_heading) => onSave({ suggested_heading })}
           />
         </li>
+        <li>
+          <NameField
+            label="Home page question"
+            value={settings.home_question}
+            example={startingQuestion(name)}
+            most={80}
+            capitals="sentences"
+            onSave={(home_question) => onSaveInPlace({ home_question })}
+          />
+        </li>
         {settings.suggested_heading ? (
-          <>
+          <li className="py-3">
+            <SearchSelect
+              label="Time zone"
+              hint=""
+              empty="No time zone has that name."
+              names={Intl.supportedValuesOf("timeZone")}
+              value={settings.time_zone}
+              listedOnly
+              onChoose={(time_zone) => onSave({ time_zone })}
+            />
+          </li>
+        ) : null}
+      </Rows>
+      {settings.suggested_heading ? (
+        <Fold name="More">
+          <Rows label="More heading settings">
             {partsOfDay.map(({ label, setting }) => (
               <li key={setting}>
                 <TimeField
                   label={label}
                   value={settings[setting]}
+                  start={settings.starting_times[setting]}
                   onSave={(time) => onSaveInPlace({ [setting]: time })}
                 />
               </li>
             ))}
-            <li>
-              <NumberField
-                label="Recent chats it sees"
-                value={settings.heading_chats}
-                least={1}
-                most={50}
-                onSave={(heading_chats) => onSaveInPlace({ heading_chats })}
-              />
-            </li>
-            <li className="py-3">
-              <SearchSelect
-                label="Time zone"
-                hint=""
-                empty="No time zone has that name."
-                names={Intl.supportedValuesOf("timeZone")}
-                value={settings.time_zone}
-                listedOnly
-                onChoose={(time_zone) => onSave({ time_zone })}
-              />
-            </li>
-          </>
-        ) : null}
-      </Rows>
+            <NumberRow
+              settings={settings}
+              setting="heading_chats"
+              label="Recent chats it sees"
+              onSave={onSaveInPlace}
+            />
+          </Rows>
+        </Fold>
+      ) : null}
     </Section>
   );
 }

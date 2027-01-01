@@ -36,11 +36,10 @@ func run(logger *slog.Logger, key string) error {
 	helper := &http.Server{
 		Addr: ":" + sandbox.Port,
 		Handler: sandboxd.New(sandboxd.Config{
-			Key:            key,
-			JobsFolder:     jobsFolder,
-			CommandTimeout: sandbox.CommandTimeout,
-			MaxOutput:      sandbox.MaxOutput,
-			Logger:         logger,
+			Key:        key,
+			JobsFolder: jobsFolder,
+			MaxOutput:  sandbox.MaxOutput,
+			Logger:     logger,
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}

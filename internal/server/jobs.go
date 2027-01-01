@@ -190,13 +190,27 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.changeIsValid(w, r, request.jobChangeRequest) {
 		return
 	}
-	asked := store.NewJob{
-		Title:       titleFrom(message.Text),
-		SafetyCheck: onUnlessOff(request.SafetyCheck),
-		Web:         onUnlessOff(request.Web),
-		Commands:    onUnlessOff(request.Commands),
-		Memory:      onUnlessOff(request.Memory),
-		Message:     message,
+	asked := store.NewJob{Title: titleFrom(message.Text), Message: message}
+	for _, allowed := range []struct {
+		setting string
+		asked   *bool
+		on      *bool
+	}{
+		{newChatSafetyCheckSetting, request.SafetyCheck, &asked.SafetyCheck},
+		{newChatWebSetting, request.Web, &asked.Web},
+		{newChatCommandsSetting, request.Commands, &asked.Commands},
+		{newChatMemorySetting, request.Memory, &asked.Memory},
+	} {
+		if allowed.asked != nil {
+			*allowed.on = *allowed.asked
+			continue
+		}
+		value, _, err := s.store.Setting(r.Context(), allowed.setting)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		*allowed.on = value != outside.SwitchOff
 	}
 	if !s.filesAreAllowed(w, r, asked.Commands, message) {
 		return
@@ -257,10 +271,6 @@ func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
 	}
 	s.live.JobChanged(r.Context(), job.ID)
 	s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
-}
-
-func onUnlessOff(asked *bool) bool {
-	return asked == nil || *asked
 }
 
 func (s *server) filesAreAllowed(w http.ResponseWriter, r *http.Request, commands bool, message store.NewMessage) bool {
@@ -408,8 +418,13 @@ func (s *server) endJob(end func(ctx context.Context, jobID int64, at time.Time)
 }
 
 func (s *server) messageOrRefusal(w http.ResponseWriter, r *http.Request, asked messageRequest) (store.NewMessage, bool) {
-	if len(asked.Files) > uploads.MaxPerMessage {
-		s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("A message can hold at most %d files.", uploads.MaxPerMessage))
+	most, err := s.store.Limit(r.Context(), uploads.FilesPerMessage)
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return store.NewMessage{}, false
+	}
+	if len(asked.Files) > most {
+		s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("A message can hold at most %d files.", most))
 		return store.NewMessage{}, false
 	}
 	text := asked.Message

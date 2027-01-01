@@ -5,7 +5,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Jobs } from "../core/jobs";
+import type { Jobs, Settings, SettingsChange } from "../core/jobs";
 import {
   noteRequestWords,
   usedWords,
@@ -19,8 +19,10 @@ import { shortDay } from "../core/words";
 import { AddButton } from "../parts/AddButton";
 import { Dialog } from "../parts/Dialog";
 import { FieldError } from "../parts/Field";
+import { Fold } from "../parts/Fold";
 import { IconButton } from "../parts/IconButton";
 import { Link, textLink } from "../parts/Link";
+import { NumberRow } from "../parts/NumberRow";
 import { Rows } from "../parts/Rows";
 import { Section } from "../parts/Section";
 import { useFocusAfter } from "../parts/useFocusAfter";
@@ -28,6 +30,8 @@ import { useNow } from "../parts/useNow";
 import { problemWords } from "./StartScreen";
 
 interface MemorySectionProps {
+  settings: Settings;
+  onSave: (change: SettingsChange) => Promise<string | undefined>;
   jobs: Jobs;
   memory: Memory;
   onDone: (words: string) => void;
@@ -162,7 +166,13 @@ function NoteEditor({
   );
 }
 
-export function MemorySection({ jobs, memory, onDone }: MemorySectionProps) {
+export function MemorySection({
+  settings,
+  onSave,
+  jobs,
+  memory,
+  onDone,
+}: MemorySectionProps) {
   const [open, setOpen] = useState<"adding" | number>();
   const [removing, setRemoving] = useState<Note>();
   const [busy, setBusy] = useState<string>();
@@ -316,6 +326,25 @@ export function MemorySection({ jobs, memory, onDone }: MemorySectionProps) {
           )}
         </Rows>
       </Section>
+      <Fold name="More">
+        <Rows label="More memory settings">
+          <NumberRow
+            settings={settings}
+            setting="note_length"
+            label="Longest note"
+            unit="characters"
+            onSave={onSave}
+          />
+          <NumberRow
+            settings={settings}
+            setting="memory_size"
+            label="Room for notes"
+            unit="KB"
+            size={1024}
+            onSave={onSave}
+          />
+        </Rows>
+      </Fold>
       {removing ? (
         <Dialog
           title="Delete this note?"

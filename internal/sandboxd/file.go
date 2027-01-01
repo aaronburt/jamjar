@@ -57,7 +57,7 @@ func (h *helper) postFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.ContentLength < 0 || r.ContentLength > sandbox.MaxFileSize {
-		http.Error(w, "the file must say its size and be no larger than 100 MB", http.StatusRequestEntityTooLarge)
+		http.Error(w, "the file must say its size and be no larger than 1 GB", http.StatusRequestEntityTooLarge)
 		return
 	}
 	endTurn, err := h.takeTurn(r.Context(), jobID)

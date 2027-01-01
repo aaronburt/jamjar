@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -12,6 +13,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aaronburt/jamjar/internal/weblimits"
 )
 
 type searchInput struct {
@@ -22,9 +25,13 @@ func webServer(t *testing.T) (address string, requests *atomic.Int64) {
 	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "web_search", Description: "Search the web."},
-		func(_ context.Context, _ *mcp.CallToolRequest, input searchInput) (*mcp.CallToolResult, any, error) {
+		func(_ context.Context, call *mcp.CallToolRequest, input searchInput) (*mcp.CallToolResult, any, error) {
 			if input.Words == "fail" {
 				return nil, nil, errors.New("no engine answered")
+			}
+			if input.Words == "limits" {
+				limits, err := weblimits.From(call.Params.Meta)
+				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: fmt.Sprint(limits)}}}, nil, err
 			}
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "found " + input.Words}}}, nil, nil
 		})
@@ -74,6 +81,16 @@ func TestACallAnswersWithTheServersTextOrItsFailure(t *testing.T) {
 	output, failed = gate.Call(context.Background(), "web_search", json.RawMessage(`{"words":"fail"}`))
 	assert.Contains(t, output, "no engine answered")
 	assert.True(t, failed)
+}
+
+func TestACallCarriesTheOwnersLimitsBesideItsArguments(t *testing.T) {
+	address, _ := webServer(t)
+	gate := newGate(address, fakeSettings{WebResults.Setting: "30", PageWait.Setting: "5"})
+
+	output, failed := gate.Call(t.Context(), "web_search", json.RawMessage(`{"words":"limits"}`))
+
+	assert.False(t, failed)
+	assert.Equal(t, "{30 5 24000}", output)
 }
 
 func TestWebAccessNeedsAClassifierAndItsSwitchOn(t *testing.T) {

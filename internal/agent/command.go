@@ -8,6 +8,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/sandbox"
+	"github.com/aaronburt/jamjar/internal/store"
 )
 
 const (
@@ -21,7 +22,7 @@ type CommandRunner interface {
 	Run(ctx context.Context, command sandbox.Command, output func(text string)) (sandbox.Result, error)
 }
 
-func CommandTool(runner CommandRunner) Tool {
+func CommandTool(runner CommandRunner, settings store.Settings) Tool {
 	return Tool{
 		Name:        outside.CommandTool,
 		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
@@ -31,11 +32,15 @@ func CommandTool(runner CommandRunner) Tool {
 			if command == "" {
 				return Result{Output: missingCommandResult, Failed: true}, nil
 			}
-			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: command}, output)
+			seconds, err := CommandSeconds.In(ctx, settings)
 			if err != nil {
 				return Result{}, err
 			}
-			return describe(ran), nil
+			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: command, Seconds: seconds}, output)
+			if err != nil {
+				return Result{}, err
+			}
+			return describe(ran, seconds), nil
 		},
 	}
 }
@@ -51,7 +56,7 @@ func commandIn(arguments json.RawMessage) (command, description string) {
 	return input.Command, input.Description
 }
 
-func describe(ran sandbox.Result) Result {
+func describe(ran sandbox.Result, seconds int) Result {
 	output := ran.Output
 	if output == "" {
 		output = noOutput
@@ -61,7 +66,7 @@ func describe(ran sandbox.Result) Result {
 		notes = append(notes, outputCutLine)
 	}
 	if ran.TimedOut {
-		notes = append(notes, fmt.Sprintf("timed out after %d seconds", int(sandbox.CommandTimeout.Seconds())))
+		notes = append(notes, fmt.Sprintf("timed out after %d seconds", seconds))
 	}
 	if ran.ExitCode != 0 {
 		notes = append(notes, fmt.Sprintf("exit code %d", ran.ExitCode))

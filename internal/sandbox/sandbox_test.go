@@ -35,7 +35,7 @@ func TestRunSendsTheCommandWithTheKeyAndPassesItsOutputOnAsItArrives(t *testing.
 		fmt.Fprint(w, `{"output":"one\n"}`+"\n"+`{"output":"two\n"}`+"\n"+`{"exit_code":3,"output_cut":true}`+"\n")
 	})
 
-	result, err := client.Run(context.Background(), Command{JobID: 7, Command: `echo "hi"`}, func(text string) { printed = append(printed, text) })
+	result, err := client.Run(context.Background(), Command{JobID: 7, Command: `echo "hi"`, Seconds: 90}, func(text string) { printed = append(printed, text) })
 
 	require.NoError(t, err)
 	assert.Equal(t, Result{Output: "one\ntwo\n", ExitCode: 3, OutputCut: true}, result)
@@ -43,7 +43,7 @@ func TestRunSendsTheCommandWithTheKeyAndPassesItsOutputOnAsItArrives(t *testing.
 	assert.Equal(t, http.MethodPost, method)
 	assert.Equal(t, "/commands", path)
 	assert.Equal(t, "Bearer "+testKey, key)
-	assert.JSONEq(t, `{"job_id":7,"command":"echo \"hi\""}`, sent)
+	assert.JSONEq(t, `{"job_id":7,"command":"echo \"hi\"","seconds":90}`, sent)
 }
 
 func TestRunReportsACommandThatTimedOut(t *testing.T) {

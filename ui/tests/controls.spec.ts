@@ -35,14 +35,16 @@ const defaultModel = async (page: Page) => {
     .settings.default_model;
 };
 
-const pick = (page: Page, files: { name: string; text: string }[]) =>
-  page.locator("input[type=file]").setInputFiles(
+async function pick(page: Page, files: { name: string; text: string }[]) {
+  await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(
     files.map(({ name, text }) => ({
       name,
       mimeType: "text/plain",
       buffer: Buffer.from(text),
     })),
   );
+}
 
 signedInTest(
   "a chat's model changes for its next step and leaves the default alone",

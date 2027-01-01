@@ -126,7 +126,7 @@ signedInTest(
     await name.fill("n".repeat(31));
     await name.press("Enter");
     await expect(name).toHaveAccessibleDescription(
-      "That name has 31 characters. It can have at most 30.",
+      "That has 31 characters. It can have at most 30.",
     );
     await expectAccessible(page);
     await name.fill("Aunt Marmalade");

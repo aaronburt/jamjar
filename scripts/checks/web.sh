@@ -25,7 +25,7 @@ same "only the web server and SearXNG are on the search network" $'jamjar-searxn
 web_tool() {
   local request
   request=$(jq --null-input --compact-output --arg name "$1" --argjson arguments "$2" \
-    '{jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: $name, arguments: $arguments}}')
+    '{jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: $name, arguments: $arguments, _meta: {"jamjar/limits": {results: 10, seconds: 30, characters: 24000}}}}')
   docker run --rm --network jamjar_web --entrypoint /bin/bash "$image" -c '
     exec 3<>/dev/tcp/jamjar-web-tools/8082
     printf "POST / HTTP/1.0\r\nHost: jamjar-web-tools\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: %s\r\n\r\n%s" "${#1}" "$1" >&3

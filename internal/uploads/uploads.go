@@ -21,20 +21,24 @@ import (
 )
 
 const (
-	MaxPerMessage = 20
+	Megabyte = 1_000_000
 
-	keepUnsentFor = 24 * time.Hour
-	sweepEvery    = time.Hour
-	maxNameBytes  = 200
-	maxExtension  = 20
+	sweepEvery   = time.Hour
+	maxNameBytes = 200
+	maxExtension = 20
 )
 
 var (
-	ErrTooLarge = errors.New("the file is over 100 MB")
+	LargestFile     = store.Limit{Setting: "largest_file_mb", Start: 100, Least: 1, Most: sandbox.MaxFileSize / Megabyte}
+	FilesPerMessage = store.Limit{Setting: "files_per_message", Start: 20, Least: 1, Most: 100}
+	KeepUnsent      = store.Limit{Setting: "keep_unsent_hours", Start: 24, Least: 1, Most: 720}
+
+	ErrTooLarge = errors.New("the file is over the largest size")
 	ErrName     = errors.New("the file has no usable name")
 )
 
 type Store interface {
+	store.Settings
 	AddFile(ctx context.Context, file store.File, at time.Time) error
 	DeleteUnsentFile(ctx context.Context, id string) (bool, error)
 	DeleteUnsentFilesBefore(ctx context.Context, before time.Time) error
@@ -79,7 +83,11 @@ func (k *Keeper) Add(ctx context.Context, name string, content io.Reader) (added
 			err = errors.Join(err, k.forget(id))
 		}
 	}()
-	size, err := k.write(id, content)
+	largest, err := LargestFile.In(ctx, k.config.Store)
+	if err != nil {
+		return store.File{}, err
+	}
+	size, err := k.write(id, content, int64(largest)*Megabyte)
 	if err != nil {
 		return store.File{}, err
 	}
@@ -87,13 +95,13 @@ func (k *Keeper) Add(ctx context.Context, name string, content io.Reader) (added
 	return file, k.config.Store.AddFile(ctx, file, k.config.Now())
 }
 
-func (k *Keeper) write(id string, content io.Reader) (size int64, err error) {
+func (k *Keeper) write(id string, content io.Reader, most int64) (size int64, err error) {
 	file, err := os.OpenFile(k.path(id), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, fmt.Errorf("save an added file: %w", err)
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	size, err = io.Copy(file, http.MaxBytesReader(nil, io.NopCloser(content), sandbox.MaxFileSize))
+	size, err = io.Copy(file, http.MaxBytesReader(nil, io.NopCloser(content), most))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		return 0, ErrTooLarge
@@ -151,7 +159,11 @@ func (k *Keeper) Run(ctx context.Context) {
 }
 
 func (k *Keeper) Sweep(ctx context.Context) error {
-	before := k.config.Now().Add(-keepUnsentFor)
+	hours, err := KeepUnsent.In(ctx, k.config.Store)
+	if err != nil {
+		return err
+	}
+	before := k.config.Now().Add(-time.Duration(hours) * time.Hour)
 	if err := k.config.Store.DeleteUnsentFilesBefore(ctx, before); err != nil {
 		return err
 	}
