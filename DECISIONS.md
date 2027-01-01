@@ -752,17 +752,6 @@ Ask level: Strict
 - Revisit when: The agent loop defines the content of agent and tool messages.
 - Check: the jobs tests in internal/store and internal/server
 
-### D70 Anthropic, OpenAI and Gemini are the first model providers
-- Date: 2027-01-01
-- Decided by: user
-- Area: money
-- Context: Bifrost (D8) can reach about forty providers in its core release 1.22.0 (Apache 2.0, read 2027-01-01). Each one switched on needs a key line in the settings file (D24) and a test of ours. Jammy lists keys for Anthropic, OpenAI, Gemini and OpenCode.
-- Decision: The first version supports Anthropic, OpenAI and Gemini. Each works once its key is in the settings file.
-- Options considered: Anthropic, OpenAI and Gemini (the three main model families; three to test). Those three plus OpenRouter and Ollama (one key for many models, and local models with no bill; Ollama needs an address setting and a route from the core). One provider only (smallest; problems that need a second provider surface later). Adding a provider later is one settings line and one test.
-- Consequences: The model layer is proven against three providers from the start. Each provider bills the owner for what jobs use; no prices were checked.
-- Revisit when: The owner wants a provider outside these three, such as local models.
-- Check: none yet; the model access tests will cover it.
-
 ### D71 Jobs run on one default model, set in the page
 - Date: 2027-01-01
 - Decided by: user
@@ -1027,6 +1016,17 @@ Ask level: Strict
 - Revisit when: The subscription ends, or OpenCode retires the model.
 - Check: none yet; the end-to-end check itself.
 
+### D95 OpenCode Go joins Anthropic, OpenAI and Gemini as a model provider
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D94 runs the end-to-end check on OpenCode Go, which D70 left out. OpenCode asks clients for a steady session name per conversation and for their own name; Bifrost 1.22.0 supports the first and has an older address built in.
+- Decision: JamJar supports Anthropic, OpenAI, Gemini and OpenCode Go for any job. OpenCode Go is named opencode-go, its key is the settings file line OPENCODE_API_KEY, and it is called at https://opencode.ai/inference/go/openai. Every call a job makes carries jamjar-job- and the job's number in x-opencode-session, and names the client jamjar. The GitHub secret is also OPENCODE_API_KEY.
+- Options considered: Approve as listed (uses the subscription the owner has, and Jammy's names; OpenCode says Go is for coding agents and watches for unusual traffic). Change some first.
+- Consequences: Replaces D70. The owner also asked that JamJar support what Bifrost supports, within reason; which providers that covers is asked separately.
+- Revisit when: OpenCode refuses JamJar's traffic, or its address changes.
+- Check: none yet; the model access tests and the end-to-end check will cover it.
+
 ## Proposed
 
 ## Delegations
@@ -1036,3 +1036,4 @@ Ask level: Strict
 
 ## Superseded
 - D19 Test Go code with the built-in runner only. Replaced by D20, 2027-01-01.
+- D70 Anthropic, OpenAI and Gemini are the first model providers. Replaced by D95, 2027-01-01.
