@@ -576,6 +576,17 @@ Ask level: Strict
 - Revisit when: The core nears its memory or process limit, or a pinned image needs a security update.
 - Check: .github/workflows/stack.yml
 
+### D54 Six small details inside the skeleton
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: No detail is to be implied. Six details in the skeleton pull request had not been on a card and were approved as a list.
+- Decision: When the database does not respond, the health address answers status 503 with "database unavailable" and the cause goes only to the log. The table tracking applied SQL files is schema_migrations (name, applied_at). The stack check is the script scripts/stack-check.sh. GitHub's own build steps are named by major version (actions/checkout@v7, actions/setup-go@v7) and a newer push cancels a check still running on the same pull request. On a stop signal the core waits up to 10 seconds for open requests. .gitignore and .dockerignore list .env.
+- Options considered: Approve as listed (each follows Jammy or the plainest common form). Change some first.
+- Consequences: Later code copies these forms. Each is a one-line change if it proves wrong.
+- Revisit when: The repository goes public, when pinning GitHub's build steps to exact versions is worth reconsidering.
+- Check: internal/server and internal/store tests, and scripts/stack-check.sh
+
 ## Proposed
 
 ## Delegations
