@@ -142,20 +142,12 @@ signedInTest(
     await expect(page.getByRole("radio", { name: /Strict/ })).toBeChecked();
     await web.press("Space");
     await expect(web).not.toBeChecked();
-    const model = page.getByLabel("Default model");
-    expect((await model.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await model.fill("claude");
-    await model.blur();
-    await expect(model).toHaveAccessibleDescription(/Write it as/);
-    await model.fill("vllm/other");
-    await model.press("Enter");
     await expect(page.getByText("Saved.")).toBeAttached();
     await expectAccessible(page);
 
     await page.reload();
     await expect(page.getByRole("radio", { name: /Strict/ })).toBeChecked();
     await expect(web).not.toBeChecked();
-    await expect(model).toHaveValue("vllm/other");
     expect(complaints).toEqual([]);
   },
 );

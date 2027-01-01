@@ -4,7 +4,7 @@ import { Banner } from "../parts/Banner";
 import { RadioGroup } from "../parts/RadioGroup";
 import { Section } from "../parts/Section";
 import { Switch } from "../parts/Switch";
-import { ModelField } from "./ModelField";
+import { ModelPicker } from "./ModelPicker";
 import { Page } from "./Shell";
 import { problemWords } from "./StartScreen";
 
@@ -67,9 +67,10 @@ export function SettingsScreen({
       ) : null}
       <output className="sr-only">{saved}</output>
       <Section title="Jobs">
-        <ModelField
+        <ModelPicker
+          jobs={jobs}
           current={settings.default_model}
-          hint="Written as provider/model. Every new job uses it. A job already started keeps the model it began with."
+          hint="Every new job uses it. A job already started keeps the model it began with."
           onSave={async (model) => {
             const outcome = await jobs.saveSettings({ default_model: model });
             setSaved(outcome.ok ? "Saved." : "");

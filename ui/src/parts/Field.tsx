@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode, type Ref } from "react";
 import { Button } from "./Button";
 
 interface FieldErrorProps {
-  id: string;
+  id?: string;
   children: ReactNode;
 }
 
@@ -23,7 +23,7 @@ export function FieldError({ id, children }: FieldErrorProps) {
   );
 }
 
-const inputLook =
+export const inputLook =
   "block h-control w-full min-w-0 rounded-pill border-2 border-outline bg-page px-5 text-body text-ink hover:border-ink disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger";
 
 interface TextFieldProps {

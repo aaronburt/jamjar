@@ -67,7 +67,7 @@ Inside JamJar the name `host.docker.internal` points at the server itself, so Ol
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its job with the provider's own message.
 
-Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+Jobs run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings. Pick a provider whose key or address is in `.env`, then one of its models. Where a provider gives no list, type the model's name. A job cannot be started until it is set.
 
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
 

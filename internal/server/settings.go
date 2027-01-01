@@ -64,7 +64,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "default_model must be named provider/model.")
 			return
 		}
-		if !slices.Contains(s.providers, provider) {
+		if !slices.Contains(s.models.Providers(), provider) {
 			s.writeError(w, r, http.StatusBadRequest, "provider_not_configured", "This provider has no key in the settings file.")
 			return
 		}

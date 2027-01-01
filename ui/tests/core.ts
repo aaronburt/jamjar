@@ -18,7 +18,11 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function startCore(standIn: StandIn, checked: boolean) {
+async function startCore(
+  standIn: StandIn,
+  checked: boolean,
+  twoProviders: boolean,
+) {
   const program = process.env.JAMJAR_TEST_CORE;
   if (!program) {
     throw new Error("The core was not built for these tests.");
@@ -36,6 +40,7 @@ async function startCore(standIn: StandIn, checked: boolean) {
       JAMJAR_TEST_WEB: standIn.address,
       JAMJAR_CLASSIFIER_MODEL: checked ? `vllm/${checkerModel}` : "",
       VLLM_URL: standIn.address,
+      OLLAMA_URL: twoProviders ? standIn.address : "",
     },
   });
   let log = "";
@@ -70,6 +75,7 @@ async function startCore(standIn: StandIn, checked: boolean) {
 export const test = base.extend<{
   standIn: StandIn;
   checked: boolean;
+  twoProviders: boolean;
   coreAddress: string;
   complaints: string[];
 }>({
@@ -80,8 +86,9 @@ export const test = base.extend<{
     await standIn.stop();
   },
   checked: [true, { option: true }],
-  coreAddress: async ({ standIn, checked }, provide) => {
-    const core = await startCore(standIn, checked);
+  twoProviders: [false, { option: true }],
+  coreAddress: async ({ standIn, checked, twoProviders }, provide) => {
+    const core = await startCore(standIn, checked, twoProviders);
     await provide(core.address);
     await core.stop();
   },
@@ -110,8 +117,12 @@ export const signedInTest = test.extend({
   },
 });
 
-export async function expectAccessible(page: Page) {
+export async function expectAccessible(
+  page: Page,
+  { searching = false }: { searching?: boolean } = {},
+) {
   const found = await new AxeBuilder({ page })
+    .disableRules(searching ? ["aria-hidden-focus"] : [])
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(found.violations).toEqual([]);

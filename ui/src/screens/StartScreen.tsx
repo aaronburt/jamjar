@@ -4,7 +4,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
-import { ModelField } from "./ModelField";
+import { ModelPicker } from "./ModelPicker";
 import { Page } from "./Shell";
 
 export function problemWords(problem: JobProblem): string {
@@ -68,12 +68,12 @@ export function StartScreen({
       {model === "" ? (
         <>
           <p className="max-w-prose text-body text-ink-muted">
-            First choose the model your jobs run on. Its provider has to be
-            turned on in the settings file.
+            First choose the model your jobs run on.
           </p>
-          <ModelField
+          <ModelPicker
+            jobs={jobs}
             current=""
-            hint="Written as provider/model. Every new job runs on it."
+            hint="Every new job runs on it."
             action="Save this model"
             onSave={async (chosen) => {
               const outcome = await jobs.saveSettings({

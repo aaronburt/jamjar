@@ -146,7 +146,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Store:           database,
 		Logger:          logger,
 		PublicURL:       publicURL,
-		Providers:       models.Providers(),
+		Models:          models,
 		ClassifierModel: settings.classifier,
 		Jobs:            jobs,
 		Live:            pages,

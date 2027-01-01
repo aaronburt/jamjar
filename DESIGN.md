@@ -95,8 +95,8 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, Lid, JobListItem, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
-- Parts with complex behaviour (dialog, menu, select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, SearchSelect, Lid, JobListItem, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
+- Parts with complex behaviour (dialog, menu, select, searchable select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a job, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
