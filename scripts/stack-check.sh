@@ -172,6 +172,7 @@ wait_for_job() {
   done
 }
 
+web_calls='[.checks[]? | select(.tool | IN("run_command", "open_site") | not) | .tool] | join(", ")'
 commands_run='([.checks[]? | select(.tool != "run_command") | .step_id]
   + [.messages[] | select(.role == "tool" and .text == "Commands are switched off for this chat.") | .step_id]) as $others
   | [.messages[].steps[]? | select(.command != "" and (.id | IN($others[]) | not)) | .command] | join(", ")'
