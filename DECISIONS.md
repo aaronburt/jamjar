@@ -994,6 +994,17 @@ Ask level: Strict
 - Revisit when: A host that matters cannot run Docker 28.
 - Check: The stack check tries the server's address from inside the sandbox, and it must fail.
 
+### D92 The end-to-end check talks to a real provider
+- Date: 2027-01-01
+- Decided by: user
+- Area: money
+- Context: Milestone 1 ends with a GitHub check that starts a job, has the agent run a sandbox command and reads the output. Something has to play the model. The recommendation was a stand-in program.
+- Decision: The end-to-end check uses a real model provider, with its key stored as a GitHub secret.
+- Options considered: A stand-in model (free, no key, same answer every time; never proves a real provider works; adds a setting that redirects the OpenAI key). A real provider with a key (proves the real thing on every run; costs a little each time, can fail when the provider does).
+- Consequences: No setting to redirect provider calls is added. Pull requests from outsiders cannot use the secret once the project is public, and a red check may be the provider's fault.
+- Revisit when: The project goes public, or the check fails often for reasons that are not JamJar's.
+- Check: none
+
 ## Proposed
 
 ## Delegations
