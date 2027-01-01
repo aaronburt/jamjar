@@ -37,3 +37,4 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race -count=1 ./...
+      - run: go test -race -count=1 -exec sudo ./internal/sandboxd

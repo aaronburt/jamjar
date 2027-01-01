@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,7 +20,20 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/aaronburt/jamjar/internal/llm"
+	"github.com/aaronburt/jamjar/internal/sandbox"
 )
+
+const sandboxKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func settingsFor(t *testing.T) settings {
+	t.Helper()
+	return settings{
+		databasePath:   filepath.Join(t.TempDir(), "jamjar.db"),
+		publicURL:      "http://localhost:8080",
+		sandboxAddress: "http://127.0.0.1:1",
+		sandboxKey:     sandboxKey,
+	}
+}
 
 func TestRunServesHealthzUntilCancelled(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -29,7 +43,7 @@ func TestRunServesHealthzUntilCancelled(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	go func() {
-		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080", nil)
+		finished <- run(ctx, logger, listener, settingsFor(t))
 	}()
 
 	url := "http://" + listener.Addr().String() + "/healthz"
@@ -58,7 +72,10 @@ func TestRunFailsWhenTheDatabaseCannotBeOpened(t *testing.T) {
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "missing", "jamjar.db"), "http://localhost:8080", nil)
+	wrong := settingsFor(t)
+	wrong.databasePath = filepath.Join(t.TempDir(), "missing", "jamjar.db")
+
+	err = run(context.Background(), logger, listener, wrong)
 
 	require.Error(t, err)
 }
@@ -69,7 +86,10 @@ func TestRunFailsWhenThePublicAddressIsMissingOrMalformed(t *testing.T) {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)
 
-		err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), publicURL, nil)
+		wrong := settingsFor(t)
+		wrong.publicURL = publicURL
+
+		err = run(context.Background(), logger, listener, wrong)
 
 		require.ErrorContains(t, err, "JAMJAR_PUBLIC_URL")
 	}
@@ -79,19 +99,50 @@ func TestRunFailsWhenAModelProviderIsNotOneOfTheAgreedThree(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	providers := map[string]llm.Provider{"mistral": {APIKey: "key"}}
+	wrong := settingsFor(t)
+	wrong.providers = map[string]llm.Provider{"mistral": {APIKey: "key"}}
 
-	err = run(context.Background(), logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080", providers)
+	err = run(context.Background(), logger, listener, wrong)
 
 	require.ErrorContains(t, err, "mistral")
 }
 
-func TestAJobStartedOverHTTPIsAnsweredByTheModelAndEndsAsDone(t *testing.T) {
+func TestRunFailsWithoutAProperSandboxKey(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	wrong := settingsFor(t)
+	wrong.sandboxKey = "short"
+
+	err = run(context.Background(), logger, listener, wrong)
+
+	require.ErrorContains(t, err, "JAMJAR_SANDBOX_KEY")
+}
+
+func TestListenRefusesToOpenAPortOnEveryNetwork(t *testing.T) {
+	for _, address := range []string{"", ":8080", "0.0.0.0:0", "[::]:0", "127.0.0.1"} {
+		_, err := listen(address)
+		require.ErrorContains(t, err, "JAMJAR_LISTEN_ADDRESS", address)
+	}
+
+	listener, err := listen("localhost:0")
+
+	require.NoError(t, err)
+	assert.True(t, listener.Addr().(*net.TCPAddr).IP.IsLoopback())
+	require.NoError(t, listener.Close())
+}
+
+func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) {
+	var modelCalls atomic.Int64
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
+		delta, reason := `{"role":"assistant","content":"There is one file."}`, "stop"
+		if modelCalls.Add(1) == 1 {
+			delta, reason = `{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"run_command","arguments":"{\"command\":\"ls\"}"}}]}`, "tool_calls"
+		}
 		for _, event := range []string{
-			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello from the model"},"finish_reason":null}]}`,
-			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":` + delta + `,"finish_reason":null}]}`,
+			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"` + reason + `"}]}`,
 			`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[],"usage":{"prompt_tokens":40,"completion_tokens":4,"total_tokens":44}}`,
 			`data: [DONE]`,
 		} {
@@ -99,15 +150,24 @@ func TestAJobStartedOverHTTPIsAnsweredByTheModelAndEndsAsDone(t *testing.T) {
 		}
 	}))
 	defer provider.Close()
+	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		command, _ := io.ReadAll(r.Body)
+		if r.Header.Get("Authorization") != sandbox.Authorization(sandboxKey) || string(command) != `{"job_id":1,"command":"ls"}` {
+			http.Error(w, "unexpected command: "+string(command), http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(w, `{"output":"a.txt\n"}`+"\n"+`{"exit_code":0}`+"\n")
+	}))
+	defer helper.Close()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	finished := make(chan error, 1)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	providers := map[string]llm.Provider{"openai": {APIKey: "test-key", BaseURL: provider.URL}}
-	go func() {
-		finished <- run(ctx, logger, listener, filepath.Join(t.TempDir(), "jamjar.db"), "http://localhost:8080", providers)
-	}()
+	linked := settingsFor(t)
+	linked.providers = map[string]llm.Provider{"openai": {APIKey: "test-key", BaseURL: provider.URL}}
+	linked.sandboxAddress = helper.URL
+	go func() { finished <- run(ctx, logger, listener, linked) }()
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	client := &http.Client{Jar: jar, Timeout: 5 * time.Second}
@@ -134,7 +194,7 @@ func TestAJobStartedOverHTTPIsAnsweredByTheModelAndEndsAsDone(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, answer)
 	status, answer = send(http.MethodPut, "/api/settings", `{"default_model":"openai/test-model"}`)
 	require.Equal(t, http.StatusOK, status, answer)
-	status, answer = send(http.MethodPost, "/api/jobs", `{"message":"Say hello"}`)
+	status, answer = send(http.MethodPost, "/api/jobs", `{"message":"What is here?"}`)
 	require.Equal(t, http.StatusCreated, status, answer)
 
 	var read struct {
@@ -154,11 +214,14 @@ func TestAJobStartedOverHTTPIsAnsweredByTheModelAndEndsAsDone(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(answer), &read))
 		return read.Job.Status == "done"
 	}, 5*time.Second, 20*time.Millisecond, answer)
-	require.Len(t, read.Messages, 2)
+	require.Len(t, read.Messages, 4)
 	assert.Equal(t, "agent", read.Messages[1].Role)
-	assert.Equal(t, "Hello from the model", read.Messages[1].Text)
 	assert.Equal(t, 40, read.Messages[1].InputTokens)
 	assert.Equal(t, 4, read.Messages[1].OutputTokens)
+	assert.Equal(t, "tool", read.Messages[2].Role)
+	assert.Equal(t, "a.txt\n", read.Messages[2].Text)
+	assert.Equal(t, "agent", read.Messages[3].Role)
+	assert.Equal(t, "There is one file.", read.Messages[3].Text)
 
 	client.CloseIdleConnections()
 	cancel()

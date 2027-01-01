@@ -6,7 +6,11 @@ on:
       - docker/**
       - docker-compose.yml
       - .dockerignore
+      - scripts/setup.sh
       - scripts/stack-check.sh
+      - cmd/jamjar-sandboxd/**
+      - internal/sandbox/**
+      - internal/sandboxd/**
       - .github/workflows/stack.yml
 
 permissions:

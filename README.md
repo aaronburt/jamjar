@@ -2,16 +2,21 @@
 
 A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, a health address, password sign-in, job records, access to model providers and the agent loop. There is no page yet, and the agent has no tools yet: a job gets the model's plain answer and ends as done. The sandbox and its command tool come next.
+So far this is the core program with its database, password sign-in, jobs, access to model providers and the agent loop, and a sandbox where the agent runs commands. There is no page yet: everything goes through the addresses below.
 
 ## Run
 
+JamJar needs Docker Engine 28 or newer. Setup writes the settings file, `.env`, with a fresh random key; running it again keeps what is already there. Add a key for at least one model provider to that file, then start:
+
 ```sh
+./scripts/setup.sh
 docker compose up --build --detach
 curl http://127.0.0.1:8080/healthz
 ```
 
-The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume.
+The health address answers `ok` once the database is open and its numbered SQL files have been applied. Data is kept in the `jamjar_data` volume and job files in `jamjar_jobs`.
+
+If Docker says an address range overlaps, change the two `subnet` lines in `docker-compose.yml`.
 
 ## Sign-in
 
@@ -25,11 +30,11 @@ curl -X PUT http://127.0.0.1:8080/api/password \
 
 A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
 
-JamJar must know the address you reach it at. It starts as `http://localhost:8080`. When you put a proxy in front, set the line `JAMJAR_PUBLIC_URL=https://your.address` in a `.env` file beside `docker-compose.yml` and restart.
+JamJar must know the address you reach it at. It starts as `http://localhost:8080`. When you put a proxy in front, set the line `JAMJAR_PUBLIC_URL=https://your.address` in `.env` and restart.
 
 ## Models
 
-JamJar reaches Anthropic, OpenAI and Gemini. A provider is on once its key is in the `.env` file beside `docker-compose.yml`; restart after changing it:
+JamJar reaches Anthropic, OpenAI and Gemini. A provider is on once its key is in `.env`; restart after changing it:
 
 ```
 ANTHROPIC_API_KEY=
@@ -41,15 +46,24 @@ Jobs run on one default model, named as provider/model and changed without a res
 
 Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
 
+## Sandbox
+
+The agent has one tool, `run_command`. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+
+All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. Job folders have no size limit of their own.
+
 ## Test
 
 ```sh
 gofmt -l cmd internal
 go vet ./...
 go test -race -count=1 ./...
+go test -race -count=1 -exec sudo ./internal/sandboxd
 ```
 
-To check the running container and its lock-down settings (needs Docker):
+The last line runs the sandbox helper's tests as root, because they switch between job users; without root they are skipped.
+
+To check the running containers, their lock-down settings and what the sandbox can reach (needs Docker and `jq`, and writes `.env` if it is missing):
 
 ```sh
 scripts/stack-check.sh

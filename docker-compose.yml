@@ -17,15 +17,71 @@ services:
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
     environment:
+      JAMJAR_LISTEN_ADDRESS: jamjar-front:8080
       JAMJAR_PUBLIC_URL: ${JAMJAR_PUBLIC_URL:-http://localhost:8080}
+      JAMJAR_SANDBOX_KEY: ${JAMJAR_SANDBOX_KEY:?run ./scripts/setup.sh first}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
+    networks:
+      jamjar_front:
+        aliases:
+          - jamjar-front
+      jamjar_sandbox: {}
     volumes:
       - jamjar_data:/data
+
+  jamjar-sandbox:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sandbox
+    container_name: jamjar-sandbox
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - KILL
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    ipc: none
+    tmpfs:
+      - /tmp:size=256m,mode=1777,nosuid,nodev
+    environment:
+      JAMJAR_SANDBOX_KEY: ${JAMJAR_SANDBOX_KEY:?run ./scripts/setup.sh first}
+    networks:
+      jamjar_sandbox: {}
+    volumes:
+      - jamjar_jobs:/jobs
+
+networks:
+  jamjar_front:
+    name: jamjar_front
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  jamjar_sandbox:
+    name: jamjar_sandbox
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
 
 volumes:
   jamjar_data:
     name: jamjar_data
+  jamjar_jobs:
+    name: jamjar_jobs
