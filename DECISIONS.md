@@ -1324,6 +1324,17 @@ Ask level: Strict
 - Revisit when: Knowing how long a job has worked matters enough to save when a run began.
 - Check: The page's tests.
 
+### D124 Small details inside the end-to-end check
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Writing the check of D92 and D94 settled six small details that were not on a card; they were approved together.
+- Decision: The job asks the agent to find the number of the user it runs commands as, save it in a file and report it. It passes only if the job finishes, the agent described a command, the file in the sandbox holds the right number, the command's output arrived on the live channel, and the last reply gives the number. It waits about three minutes at most and tries once. A short Python script, scripts/read-live.py, reads the live channel. The check also runs when the core's Go files or anything in scripts/ change.
+- Options considered: Approve as listed (the code stays as built). Change some (edited before merging).
+- Consequences: An OpenCode outage turns the check red, and a model that words its answer oddly could too.
+- Revisit when: The check fails for reasons that are not JamJar's.
+- Check: scripts/stack-check.sh.
+
 ## Proposed
 
 ## Delegations
