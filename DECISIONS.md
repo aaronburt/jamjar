@@ -719,6 +719,17 @@ Ask level: Strict
 - Revisit when: Jobs ever need to move between installs.
 - Check: none yet; the jobs tests will cover it.
 
+### D67 Job tables, addresses and answers
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D64 to D66 fix the shape of jobs. The exact tables, addresses and error codes were approved as a list so none is implied. Nothing runs a job yet, and there is no delete address.
+- Decision: 003_jobs.sql makes jobs (id, title, status, created_at, updated_at) and messages (id, job_id, role, content_text, content_json, created_at); deleting a job deletes its messages. A role is owner, agent or tool. A title is the first line of the first message, cut at 80 characters. POST /api/jobs starts a queued job and answers 201. GET /api/jobs lists newest first, 50 at a time, with before=id. GET /api/jobs/{id} gives a job with its messages. POST /api/jobs/{id}/messages adds the owner's message; a waiting, done, failed or stopped job becomes queued, a queued or running one keeps its status. POST /api/jobs/{id}/stop sets a queued, running or waiting job to stopped. A job is sent as id, title, status, created_at, updated_at; a message as id, role, text, created_at; times are UTC in RFC 3339 form. New error codes: job_not_found (404), job_already_ended (409), and invalid_request (400) for an empty message.
+- Options considered: Approve as listed (follows D57, D62 and D64 to D66). Change some first.
+- Consequences: The page and the agent loop are written against these tables and addresses. Renaming one later means a new SQL file or a page change.
+- Revisit when: The agent loop is built, or keeping and deleting jobs is decided.
+- Check: the jobs tests in internal/store and internal/server
+
 ## Proposed
 
 ## Delegations
