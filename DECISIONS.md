@@ -334,6 +334,17 @@ Ask level: Strict
 - Revisit when: Jobs stall too often, or retries are seen slipping disguised calls through.
 - Check: none
 
+### D32 One strictness level for the classifier, covering every MCP server
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The owner wanted a toggle for how aggressive the classifier (D25) is. Where the setting lives decides how finely it can be tuned and how much there is to configure.
+- Decision: The classifier has a single strictness setting, lenient, balanced or strict, that applies to every MCP server.
+- Options considered: One level for everything (one thing to set; harmless and sensitive tools share it; easy to undo). A level per MCP server (sensitive servers exact, harmless ones free; more settings, quiet weak spots; easy to undo). Always strict with no setting (nothing to get wrong; no way to ease off; easy to undo).
+- Consequences: One setting that is easy to reason about. A level strict enough for a sensitive server is stricter than a harmless one needs. The starting level is still to be decided.
+- Revisit when: A sensitive MCP server such as mail is connected.
+- Check: none
+
 ## Proposed
 
 ## Delegations
