@@ -2,6 +2,7 @@ import {
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
+  openSteps,
   signedInTest,
   startChat,
 } from "./core";
@@ -37,7 +38,7 @@ signedInTest(
       "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
     );
     await expect(
-      page.getByRole("button", { name: "Mark as done" }),
+      page.getByRole("button", { name: "More for this chat" }),
     ).toBeHidden();
     await expectAccessible(page);
 
@@ -71,14 +72,18 @@ signedInTest(
     await expect(steps.nth(0)).toContainText("Working: List the photos");
 
     const box = page.getByLabel("Add to this chat");
+    await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
     await box.fill("Keep them all");
+    await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
     await box.press("Enter");
     await expect(page.getByRole("main")).toContainText("Keep them all");
     running.open();
 
+    await expect(page.getByRole("main")).toContainText("Nothing was deleted.");
+    await openSteps(page);
     await expect(steps.nth(0)).toContainText("Done: List the photos");
     await expect(steps.nth(1)).toContainText("Not run: Delete the photos");
-    await expect(page.getByRole("main")).toContainText("Nothing was deleted.");
     await expectAccessible(page);
   },
 );
@@ -109,6 +114,8 @@ signedInTest(
     await expectAccessible(page);
     await expectNoSidewaysScroll(page);
 
+    await page.getByRole("button", { name: "More for this chat" }).click();
+    await expectAccessible(page, { searching: true });
     await page.getByRole("button", { name: "Mark as done" }).click();
 
     await expect(main).toContainText(/Done at/);
@@ -116,7 +123,7 @@ signedInTest(
       page.getByRole("region", { name: "Conversation" }),
     ).toBeFocused();
     await expect(
-      page.getByRole("button", { name: "Mark as done" }),
+      page.getByRole("button", { name: "More for this chat" }),
     ).toBeHidden();
     await page.getByLabel("Add to this chat").fill("The second");
     await page.getByRole("button", { name: "Send" }).click();
@@ -141,7 +148,7 @@ signedInTest(
     await expect(asking).toContainText(
       "Paused after 10 model calls. Reply to continue.",
     );
-    await expect(page.getByLabel("Reply to this chat")).toBeVisible();
+    await expect(page.getByPlaceholder("Reply to this chat")).toBeVisible();
     await expectAccessible(page);
   },
 );
@@ -160,7 +167,7 @@ signedInTest("older jobs are loaded on request", async ({ page }) => {
   await main.getByRole("button", { name: "Show older chats" }).click();
 
   await expect(main.getByRole("listitem")).toHaveCount(51);
-  await expect(main.getByRole("link", { name: "Job 1 Failed" })).toBeFocused();
+  await expect(main.getByRole("link", { name: /^Job 1 Failed/ })).toBeFocused();
   await expect(
     main.getByRole("button", { name: "Show older chats" }),
   ).toBeHidden();

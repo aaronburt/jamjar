@@ -4,6 +4,10 @@ import type { Store } from "./store";
 export type JobStatus =
   "queued" | "running" | "waiting" | "done" | "failed" | "stopped";
 
+export function isEnded(status: JobStatus): boolean {
+  return status === "done" || status === "failed" || status === "stopped";
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -53,6 +57,7 @@ export interface Settings {
   web_access: boolean;
   jobs_at_once: number;
   pause_after: number;
+  fold_steps: boolean;
 }
 
 export interface Provider {
@@ -266,14 +271,14 @@ export function createJobs(
     return { jobs, next: page.next };
   };
 
-  const end = (id: string, how: "stop" | "done") =>
-    attempt(async () => {
-      const { job } = await call<{ job: Job }>(
-        "POST",
-        `/api/jobs/${id}/${how}`,
-      );
-      keepJob(job);
+  const changeJob = (...request: [address: string, body?: unknown]) =>
+    reading(async () => {
+      const { job } = await call<{ job: Job }>("POST", ...request);
+      keepJob(heardWhileReading.get(job.id) ?? job);
     });
+
+  const end = (id: string, how: "stop" | "done") =>
+    attempt(() => changeJob(`/api/jobs/${id}/${how}`));
 
   const changeProvider = (
     method: "PUT" | "DELETE",
@@ -431,14 +436,9 @@ export function createJobs(
     stop: (id) => end(id, "stop"),
     markDone: (id) => end(id, "done"),
     answer: (check, jobID, answer) =>
-      attempt(async () => {
-        const { job } = await call<{ job: Job }>(
-          "POST",
-          `/api/jobs/${jobID}/checks/${check.id}`,
-          { answer },
-        );
-        keepJob(job);
-      }),
+      attempt(() =>
+        changeJob(`/api/jobs/${jobID}/checks/${check.id}`, { answer }),
+      ),
     saveSettings: (settings) =>
       attempt(async () => {
         const answer = await call<{ settings: Settings }>(
@@ -491,7 +491,14 @@ export type Turn =
       who: "agent";
       parts: AgentPart[];
       writing?: string;
+      took?: number;
     };
+
+interface WorkSpan {
+  from: number;
+  to: number;
+  steps: ShownStep[];
+}
 
 export function waitingCheck(checks: Check[], job: Job): Check | undefined {
   return job.status === "waiting"
@@ -521,9 +528,15 @@ export function conversation(
     return started as Extract<Turn, { who: "agent" }>;
   };
   const shown: ShownStep[] = [];
+  let askedAt: number | undefined;
+  const worked = new Map<Extract<Turn, { who: "agent" }>, WorkSpan>();
   for (const message of messages) {
+    const at = Date.parse(message.created_at);
     switch (message.role) {
       case "owner":
+        if (turns.at(-1)?.who !== "owner") {
+          askedAt = at;
+        }
         turns.push({ key: message.id, who: "owner", text: message.text });
         break;
       case "agent": {
@@ -536,7 +549,16 @@ export function conversation(
           ),
         }));
         shown.push(...steps);
-        agentTurn(message.id).parts.push({
+        const turn = agentTurn(message.id);
+        const span = worked.get(turn) ?? {
+          from: askedAt ?? at,
+          to: at,
+          steps: [],
+        };
+        span.to = at;
+        span.steps.push(...steps);
+        worked.set(turn, span);
+        turn.parts.push({
           key: message.id,
           text: message.text,
           steps,
@@ -549,11 +571,23 @@ export function conversation(
           const ended = message.failed ? "failed" : "done";
           step.state = message.skipped ? "skipped" : ended;
           step.output = message.text;
+          for (const span of worked.values()) {
+            if (span.steps.includes(step)) {
+              span.to = Math.max(span.to, at);
+            }
+          }
         }
       }
     }
   }
   const lastTurn = turns[turns.length - 1];
+  for (const [turn, { from, to, steps }] of worked) {
+    const settled =
+      turn !== lastTurn && steps.every((step) => step.state !== "unfinished");
+    if (settled || isEnded(job.status)) {
+      turn.took = to - from;
+    }
+  }
   const latest = lastTurn?.who === "agent" ? lastTurn.parts.at(-1) : undefined;
   const open = latest?.steps.filter((step) => step.state === "unfinished");
   const asking = waitingCheck(checks, job) !== undefined;

@@ -59,6 +59,7 @@ const settings: Settings = {
   classifier_model: "openai/checker",
   classifier_strictness: "balanced",
   web_access: true,
+  fold_steps: true,
   jobs_at_once: 3,
   pause_after: 50,
 };
@@ -336,6 +337,7 @@ test("a conversation joins an agent's messages and pairs each step with its resu
         { key: 5, text: "Done.", steps: [] },
       ],
       writing: undefined,
+      took: 0,
     },
     { key: 6, who: "owner", text: "Message 6" },
   ]);
@@ -563,4 +565,38 @@ test("saving and removing a provider keep the list the server answers", async ()
     ["DELETE", "/api/providers/openai", undefined],
   ]);
   expect(store.get().providersSaved).toBe(2);
+});
+
+const minuteOf = (minute: number) => `2027-01-01T12:0${minute}:00Z`;
+const tookOf = (read: Message[], status: Job["status"] = "running") =>
+  conversation(read, [], job("1", { status }), undefined).map((turn) =>
+    turn.who === "agent" ? turn.took : turn.who,
+  );
+
+test("a turn says how long it took once it is over and its steps are settled", () => {
+  const messages = [
+    message(1, { created_at: minuteOf(0) }),
+    message(2, { role: "agent", steps: [step("a")], created_at: minuteOf(1) }),
+    message(3, { created_at: minuteOf(2) }),
+  ];
+  const answered = [
+    ...messages,
+    { ...result(4, "a"), created_at: minuteOf(3) },
+  ];
+
+  expect(tookOf(messages)).toEqual(["owner", undefined, "owner"]);
+  expect(tookOf(answered)).toEqual(["owner", 180_000, "owner"]);
+  expect(tookOf(messages.slice(0, 2))).toEqual(["owner", undefined]);
+  expect(tookOf(messages.slice(0, 2), "stopped")).toEqual(["owner", 60_000]);
+});
+
+test("news heard before an answer arrives is newer than the answer", async () => {
+  const { jobs, store } = jobsAnswering(() => {
+    jobs.hear({ type: "job", job: job("1", { status: "done" }) });
+    return { job: job("1", { status: "queued" }) };
+  });
+
+  await jobs.answer(check(1), "1", "allowed");
+
+  expect(store.get().jobs[0]?.status).toBe("done");
 });

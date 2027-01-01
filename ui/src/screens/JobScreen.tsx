@@ -1,3 +1,4 @@
+import { CheckIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import {
   conversation,
@@ -9,7 +10,6 @@ import {
   type OpenJob,
 } from "../core/jobs";
 import {
-  isEnded,
   isPaused,
   pausedQuestion,
   queueLine,
@@ -17,10 +17,11 @@ import {
   statusLine,
 } from "../core/words";
 import { Banner } from "../parts/Banner";
-import { Button } from "../parts/Button";
 import { Conversation } from "../parts/Conversation";
 import { Lid } from "../parts/Lid";
 import { useNow } from "../parts/useNow";
+import { ModelName } from "../parts/ModelName";
+import { Panel, PanelRow } from "../parts/Panel";
 import { MessageBox } from "../parts/MessageBox";
 import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
 import { problemWords } from "./StartScreen";
@@ -83,7 +84,7 @@ export function JobScreen({
   const latestReply = open.messages.findLast(
     (message) => message.role === "agent" && message.text !== "",
   );
-  const ended = isEnded(job.status);
+  const waiting = job.status === "waiting" && !asking;
 
   const paused = isPaused(job);
   const queued =
@@ -126,85 +127,73 @@ export function JobScreen({
       data-jam={job.jam}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
     >
-      <div className="flex flex-none flex-col items-center px-5 py-4  wide:px-12 wide:pt-8">
-        <div className="flex w-full max-w-measure flex-col gap-4">
-          <header className="flex flex-wrap items-center gap-x-4 gap-y-3 wide:flex-nowrap wide:gap-x-6">
-            <Lid status={job.status} size="heading" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h1
-                ref={titleRef}
-                tabIndex={-1}
-                className="text-ui font-bold wrap-anywhere wide:font-display wide:text-title-md"
-              >
-                {job.title}
-              </h1>
-              <p
-                className={
-                  job.status === "waiting"
-                    ? "text-ui font-bold"
-                    : "text-ui text-ink-muted"
-                }
-              >
-                {statusLine(job.status, job.updated_at, now)}
-              </p>
-              <p className="text-small wrap-anywhere text-ink-muted tabular-nums">
-                {job.model}
-              </p>
-            </div>
-            {job.status === "done" ? null : (
-              <div className="flex basis-full flex-wrap gap-3 wide:flex-none wide:basis-auto">
-                {job.status === "queued" ? null : (
-                  <Button
-                    type="button"
-                    kind="secondary"
-                    busy={ending === "markDone"}
-                    unavailable={ending === "stop"}
-                    onPress={() => void end("markDone")}
-                  >
-                    Mark as done
-                  </Button>
-                )}
-                {ended ? null : (
-                  <Button
-                    type="button"
-                    kind="secondary"
-                    busy={ending === "stop"}
-                    unavailable={ending === "markDone"}
-                    onPress={() => void end("stop")}
-                  >
-                    Stop this chat
-                  </Button>
-                )}
-              </div>
-            )}
-          </header>
-          {endProblem ? (
-            <Banner headline={endProblem.headline}>{endProblem.words}</Banner>
-          ) : null}
-          {answerProblem ? (
-            <Banner headline="JamJar could not take that answer.">
-              {answerProblem}
-            </Banner>
-          ) : null}
-          {state.connectionLost ? (
-            <output className="block rounded-md bg-ink px-5 py-3 text-ui text-on-ink">
-              <strong className="font-bold">
-                The live connection dropped.
-              </strong>{" "}
-              What you see may be out of date. Trying again.
-            </output>
-          ) : null}
+      <header className="flex min-h-control-lg flex-none items-center gap-3 border-b-2 border-hairline py-1 pr-2 pl-4 wide:min-h-16 wide:py-2 wide:pr-5 wide:pl-6">
+        <span title={statusLine(job.status, job.updated_at, now)}>
+          <Lid status={job.status} size="heading" />
+        </span>
+        <h1
+          ref={titleRef}
+          tabIndex={-1}
+          className="min-w-0 flex-1 text-ui font-bold wrap-anywhere wide:text-title-xs"
+        >
+          {job.title}
+          <span className="sr-only">
+            , {statusLine(job.status, job.updated_at, now)}
+          </span>
+        </h1>
+        <div className="hidden min-w-0 wide:flex">
+          <ModelName model={job.model} />
         </div>
-      </div>
+        {job.status === "done" || job.status === "queued" ? null : (
+          <Panel name="More for this chat" icon={DotsThreeIcon}>
+            {(close) => (
+              <PanelRow
+                icon={CheckIcon}
+                onPress={() => {
+                  close();
+                  void end("markDone");
+                }}
+              >
+                Mark as done
+              </PanelRow>
+            )}
+          </Panel>
+        )}
+      </header>
+      {endProblem || answerProblem || state.connectionLost ? (
+        <div className="flex flex-none flex-col items-center px-3 pt-3 wide:px-10">
+          <div className="flex w-full max-w-conversation flex-col gap-3">
+            {endProblem ? (
+              <Banner headline={endProblem.headline}>{endProblem.words}</Banner>
+            ) : null}
+            {answerProblem ? (
+              <Banner headline="JamJar could not take that answer.">
+                {answerProblem}
+              </Banner>
+            ) : null}
+            {state.connectionLost ? (
+              <output className="block rounded-md bg-ink px-5 py-3 text-ui text-on-ink">
+                <strong className="font-bold">
+                  The live connection dropped.
+                </strong>{" "}
+                What you see may be out of date. Trying again.
+              </output>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <section
         ref={region}
         tabIndex={0}
         aria-label="Conversation"
-        className="relative flex min-h-lid-xl flex-1 flex-col items-center overflow-y-auto px-5 py-4 -outline-offset-4 wide:px-12"
+        className="relative flex min-h-lid-xl flex-1 flex-col items-center overflow-y-auto p-4  -outline-offset-4 wide:px-10 wide:py-6"
         onScroll={onScroll}
       >
-        <div className="flex w-full max-w-measure flex-col gap-6">
-          <Conversation turns={turns} />
+        <div className="flex w-full max-w-conversation flex-col gap-4 wide:gap-5">
+          <Conversation
+            turns={turns}
+            folds={state.settings?.fold_steps ?? true}
+          />
           {asking ? (
             <div ref={request}>
               <RequestBlock
@@ -242,17 +231,19 @@ export function JobScreen({
             ? `JamJar said: ${latestReply.text}`
             : ""}
       </output>
-      <div className="relative flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-5 py-4 wide:px-12">
-        <div className="w-full max-w-measure">
+      <div className="relative flex max-h-1/2 flex-none flex-col items-center overflow-y-auto px-3 pt-1 pb-3 wide:px-10 wide:pb-5">
+        <div className="w-full max-w-conversation">
           <MessageBox
             key={job.id}
-            label={
-              job.status === "waiting" && !asking
-                ? "Reply to this chat"
-                : "Add to this chat"
-            }
+            label={waiting ? "Reply to this chat" : "Add to this chat"}
+            prompt={waiting ? "Reply to this chat" : undefined}
             action="Send"
-            hint={ended ? "A new message queues this chat again." : undefined}
+            stopping={ending === "stop"}
+            onStop={
+              job.status === "running" || job.status === "queued"
+                ? () => void end("stop")
+                : undefined
+            }
             onSend={async (message) => {
               const outcome = await jobs.reply(job.id, message);
               return outcome.ok ? undefined : problemWords(outcome.problem);
