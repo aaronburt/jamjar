@@ -15,19 +15,22 @@ const (
 )
 
 type jobJSON struct {
-	ID        int64  `json:"id"`
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	Model     string `json:"model"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Status     string `json:"status"`
+	StatusNote string `json:"status_note"`
+	Model      string `json:"model"`
+	CreatedAt  string `json:"created_at"`
+	UpdatedAt  string `json:"updated_at"`
 }
 
 type messageJSON struct {
-	ID        int64  `json:"id"`
-	Role      string `json:"role"`
-	Text      string `json:"text"`
-	CreatedAt string `json:"created_at"`
+	ID           int64  `json:"id"`
+	Role         string `json:"role"`
+	Text         string `json:"text"`
+	InputTokens  *int   `json:"input_tokens,omitempty"`
+	OutputTokens *int   `json:"output_tokens,omitempty"`
+	CreatedAt    string `json:"created_at"`
 }
 
 type jobEnvelope struct {
@@ -42,21 +45,24 @@ type jobListEnvelope struct {
 
 func toJobJSON(job store.Job) jobJSON {
 	return jobJSON{
-		ID:        job.ID,
-		Title:     job.Title,
-		Status:    job.Status,
-		Model:     job.Model,
-		CreatedAt: job.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: job.UpdatedAt.UTC().Format(time.RFC3339),
+		ID:         job.ID,
+		Title:      job.Title,
+		Status:     job.Status,
+		StatusNote: job.StatusNote,
+		Model:      job.Model,
+		CreatedAt:  job.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:  job.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
 func toMessageJSON(message store.Message) messageJSON {
 	return messageJSON{
-		ID:        message.ID,
-		Role:      message.Role,
-		Text:      message.Text,
-		CreatedAt: message.CreatedAt.UTC().Format(time.RFC3339),
+		ID:           message.ID,
+		Role:         message.Role,
+		Text:         message.Text,
+		InputTokens:  message.InputTokens,
+		OutputTokens: message.OutputTokens,
+		CreatedAt:    message.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -79,6 +85,7 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		s.writeInternalError(w, r, err)
 		return
 	}
+	s.jobs.Wake()
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job)})
 }
 
@@ -150,6 +157,7 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 		s.writeJobNotFound(w, r)
 		return
 	}
+	s.jobs.Wake()
 	added := toMessageJSON(message)
 	s.writeJSON(w, r, http.StatusCreated, jobEnvelope{Job: toJobJSON(job), Message: &added})
 }
@@ -171,6 +179,7 @@ func (s *server) postJobStop(w http.ResponseWriter, r *http.Request) {
 	case store.AlreadyEnded:
 		s.writeError(w, r, http.StatusConflict, "job_already_ended", "This job has already ended.")
 	default:
+		s.jobs.Cancel(job.ID)
 		s.writeJSON(w, r, http.StatusOK, jobEnvelope{Job: toJobJSON(job)})
 	}
 }

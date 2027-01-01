@@ -2,7 +2,7 @@
 
 A self-hosted agent service: give it a job and it works on it in a sandbox. The decisions behind it are in [DECISIONS.md](DECISIONS.md).
 
-So far this is the core program with its database, a health address, password sign-in, job records and access to model providers. There is no page yet, and nothing runs a job yet: a new job stays queued.
+So far this is the core program with its database, a health address, password sign-in, job records, access to model providers and the agent loop. There is no page yet, and the agent has no tools yet: a job gets the model's plain answer and ends as done. The sandbox and its command tool come next.
 
 ## Run
 
@@ -38,6 +38,8 @@ GEMINI_API_KEY=
 ```
 
 Jobs run on one default model, named as provider/model and changed without a restart through `PUT /api/settings`. A job cannot be started until it is set.
+
+Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
 
 ## Test
 

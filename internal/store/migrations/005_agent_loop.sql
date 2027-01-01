@@ -1,0 +1,5 @@
+ALTER TABLE messages ADD COLUMN input_tokens INTEGER;
+
+ALTER TABLE messages ADD COLUMN output_tokens INTEGER;
+
+ALTER TABLE jobs ADD COLUMN status_note TEXT NOT NULL DEFAULT '';

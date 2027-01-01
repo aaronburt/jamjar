@@ -37,11 +37,17 @@ type Store interface {
 	SetSetting(ctx context.Context, key, value string, at time.Time) error
 }
 
+type JobRunner interface {
+	Wake()
+	Cancel(jobID int64)
+}
+
 type Config struct {
 	Store     Store
 	Logger    *slog.Logger
 	PublicURL *url.URL
 	Providers []string
+	Jobs      JobRunner
 	Now       func() time.Time
 }
 
@@ -51,6 +57,7 @@ type server struct {
 	now          func() time.Time
 	publicOrigin string
 	providers    []string
+	jobs         JobRunner
 	secureCookie bool
 	crossOrigin  *http.CrossOriginProtection
 	limiter      *auth.GuessLimiter
@@ -81,6 +88,7 @@ func New(config Config) (http.Handler, error) {
 		now:          config.Now,
 		publicOrigin: origin(config.PublicURL),
 		providers:    config.Providers,
+		jobs:         config.Jobs,
 		secureCookie: config.PublicURL.Scheme == "https",
 		crossOrigin:  http.NewCrossOriginProtection(),
 		limiter:      auth.NewGuessLimiter(config.Now),
