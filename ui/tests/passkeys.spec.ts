@@ -47,6 +47,10 @@ async function addPasskey(page: Page, name: string) {
 
 signedInTest.describe("at localhost", () => {
   signedInTest.use({ coreHost: "localhost" });
+  signedInTest.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "Only Chromium has a security key for tests.",
+  );
 
   signedInTest(
     "a passkey is added, signs in by itself, and ends another device's session",

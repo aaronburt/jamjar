@@ -209,7 +209,11 @@ export async function startStandIn(): Promise<StandIn> {
       }
       response.writeHead(400, { "Content-Type": "application/json" });
       response.end('{"error":{"message":"The test gave no answer for this."}}');
-    })();
+    })().catch((error: unknown) => {
+      if (request.complete) {
+        throw error;
+      }
+    });
   }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
