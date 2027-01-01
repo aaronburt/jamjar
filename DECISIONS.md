@@ -1522,6 +1522,17 @@ Ask level: Strict
 - Revisit when: A provider's list regularly takes longer than 20 seconds.
 - Check: ui/tests/model.spec.ts, except the 20 second limit.
 
+### D142 Docker chooses the address ranges of JamJar's networks
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: D89 fixed two ranges, and web access added three. On the owner's PC one of them was already used by Docker Desktop, so the install needed an edit to docker-compose.yml that conflicts with updates.
+- Decision: docker-compose.yml names no address ranges and Docker picks free ones. This replaces the fixed ranges in D89. Containers go on finding each other by name.
+- Options considered: Let Docker choose (no edits; addresses differ between installs). Set them in the settings file (predictable; five more lines). Keep them fixed (no work; clashes stay a manual edit).
+- Consequences: Firewall rules written by address have to be looked up per install.
+- Revisit when: Something outside JamJar needs to know an address.
+- Check: The stack check reads the sandbox's range from Docker and proves the server cannot be reached through it.
+
 ## Proposed
 
 ## Delegations

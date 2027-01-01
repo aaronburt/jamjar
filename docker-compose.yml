@@ -162,42 +162,27 @@ networks:
   jamjar_front:
     name: jamjar_front
     driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.0.0/24
   jamjar_sandbox:
     name: jamjar_sandbox
     driver: bridge
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
-    ipam:
-      config:
-        - subnet: 172.29.0.0/24
   jamjar_web:
     name: jamjar_web
     driver: bridge
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
-    ipam:
-      config:
-        - subnet: 172.29.1.0/24
   jamjar_browser:
     name: jamjar_browser
     driver: bridge
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
-    ipam:
-      config:
-        - subnet: 172.29.2.0/24
   jamjar_search:
     name: jamjar_search
     driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.1.0/24
 
 volumes:
   jamjar_data:
