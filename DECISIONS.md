@@ -1236,6 +1236,17 @@ Ask level: Strict
 - Revisit when: The job screen wants to show thinking, or a provider refuses thinking sent back this way.
 - Check: The tests in internal/llm and internal/agent.
 
+### D116 The agent describes each command in plain words
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The approved screens list each step of a job in plain words, but the command tool (D90) supplied only the command, so nothing wrote those words.
+- Decision: The command tool takes a second argument: a short plain description of what the command is for, written by the agent. The page shows it as the step's line, and the real command still shows when the step's output is opened. Everything else in D90 stands.
+- Options considered: Agent describes each step (readable at a glance; one more field on the tool, and the words are the agent's own account). Show the command itself (nothing to add; steps read as shell commands).
+- Consequences: The description is the agent's claim and is shown as such, never in place of the command. The argument's name, its limit and how it is stored are still to be approved.
+- Revisit when: Descriptions prove misleading often enough that the command should lead.
+- Check: none yet; the agent loop's and the job screen's tests are to cover it.
+
 ## Proposed
 
 ## Delegations
