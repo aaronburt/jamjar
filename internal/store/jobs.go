@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -21,9 +22,11 @@ const (
 	RoleAgent = "agent"
 	RoleTool  = "tool"
 
-	jobColumns     = "id, title, status, status_note, model, created_at, updated_at"
+	jobColumns     = "id, title, status, status_note, model, jam, created_at, updated_at"
 	messageColumns = "id, job_id, role, content_text, content_json, input_tokens, output_tokens, created_at"
 )
+
+var jams = []string{"raspberry", "apricot", "greengage", "blackcurrant", "blueberry"}
 
 type Job struct {
 	ID         int64
@@ -31,6 +34,7 @@ type Job struct {
 	Status     string
 	StatusNote string
 	Model      string
+	Jam        string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
@@ -60,9 +64,13 @@ type queryer interface {
 
 func (s *Store) CreateJob(ctx context.Context, title, model, firstMessage string, at time.Time) (job Job, message Message, err error) {
 	err = s.inTransaction(ctx, func(tx *sql.Tx) error {
+		jam, err := nextJam(ctx, tx)
+		if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO jobs (title, status, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-			title, StatusQueued, model, formatTime(at), formatTime(at))
+			"INSERT INTO jobs (title, status, model, jam, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+			title, StatusQueued, model, jam, formatTime(at), formatTime(at))
 		if err != nil {
 			return err
 		}
@@ -70,7 +78,7 @@ func (s *Store) CreateJob(ctx context.Context, title, model, firstMessage string
 		if err != nil {
 			return err
 		}
-		job = Job{ID: id, Title: title, Status: StatusQueued, Model: model, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
+		job = Job{ID: id, Title: title, Status: StatusQueued, Model: model, Jam: jam, CreatedAt: storedTime(at), UpdatedAt: storedTime(at)}
 		message, err = insertOwnerMessage(ctx, tx, id, firstMessage, at)
 		return err
 	})
@@ -251,10 +259,22 @@ func findJob(ctx context.Context, db queryer, id int64) (Job, bool, error) {
 	return job, true, nil
 }
 
+func nextJam(ctx context.Context, q queryer) (string, error) {
+	var newest string
+	err := q.QueryRowContext(ctx, "SELECT jam FROM jobs ORDER BY id DESC LIMIT 1").Scan(&newest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return jams[0], nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return jams[(slices.Index(jams, newest)+1)%len(jams)], nil
+}
+
 func scanJob(scan func(dest ...any) error) (Job, error) {
 	var job Job
 	var createdAt, updatedAt string
-	if err := scan(&job.ID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &createdAt, &updatedAt); err != nil {
+	if err := scan(&job.ID, &job.Title, &job.Status, &job.StatusNote, &job.Model, &job.Jam, &createdAt, &updatedAt); err != nil {
 		return Job{}, err
 	}
 	var err error

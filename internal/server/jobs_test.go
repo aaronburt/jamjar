@@ -22,6 +22,7 @@ type jobBody struct {
 	Status     string `json:"status"`
 	StatusNote string `json:"status_note"`
 	Model      string `json:"model"`
+	Jam        string `json:"jam"`
 	CreatedAt  string `json:"created_at"`
 	UpdatedAt  string `json:"updated_at"`
 }
@@ -85,7 +86,7 @@ func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: 1, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: 1, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
 }
 
 func TestAJobTitleIsCutAtEightyCharacters(t *testing.T) {

@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -23,7 +26,7 @@ func TestCreateJobStoresAQueuedJobWithItsFirstOwnerMessage(t *testing.T) {
 	job, message, err := s.CreateJob(ctx, "Sort the photos", "openai/test-model", "Sort the photos\nby year", noon)
 
 	require.NoError(t, err)
-	assert.Equal(t, Job{ID: 1, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", CreatedAt: noon, UpdatedAt: noon}, job)
+	assert.Equal(t, Job{ID: 1, Title: "Sort the photos", Status: StatusQueued, Model: "openai/test-model", Jam: "raspberry", CreatedAt: noon, UpdatedAt: noon}, job)
 	assert.Equal(t, Message{ID: 1, JobID: 1, Role: RoleOwner, Text: "Sort the photos\nby year", Content: `{"text":"Sort the photos\nby year"}`, CreatedAt: noon}, message)
 	found, ok, err := s.FindJob(ctx, 1)
 	require.NoError(t, err)
@@ -46,6 +49,69 @@ func TestJobIDsCountUpAndAreNeverReused(t *testing.T) {
 	assert.Equal(t, int64(1), first.ID)
 	assert.Equal(t, int64(2), second.ID)
 	assert.Equal(t, int64(3), third.ID)
+}
+
+func TestEachNewJobTakesTheJamColourAfterTheNewestJobs(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	var jams []string
+	for range 7 {
+		jams = append(jams, newJob(t, s, "a job").Jam)
+	}
+
+	assert.Equal(t, []string{"raspberry", "apricot", "greengage", "blackcurrant", "blueberry", "raspberry", "apricot"}, jams)
+	listed, err := s.ListJobs(ctx, 0, 3)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"apricot", "raspberry", "blueberry"}, []string{listed[0].Jam, listed[1].Jam, listed[2].Jam})
+}
+
+func TestAJobKeepsItsJamColourWhenItChanges(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	newJob(t, s, "one")
+	second := newJob(t, s, "two")
+
+	stopped, _, err := s.StopJob(ctx, second.ID, noon)
+	require.NoError(t, err)
+	replied, _, _, err := s.AddOwnerMessage(ctx, second.ID, "go on", noon)
+	require.NoError(t, err)
+
+	assert.Equal(t, "apricot", stopped.Jam)
+	assert.Equal(t, "apricot", replied.Jam)
+}
+
+func TestTheDatabaseRefusesAnUnknownJamColour(t *testing.T) {
+	s, _ := openTemp(t)
+	job := newJob(t, s, "one")
+
+	_, err := s.db.Exec("UPDATE jobs SET jam = 'marmalade' WHERE id = ?", job.ID)
+
+	require.Error(t, err)
+}
+
+func TestJobsFromBeforeTheColoursGetThemInTurn(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "jamjar.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	earlier := fstest.MapFS{}
+	for _, name := range shippedMigrations[:5] {
+		body, err := migrationFiles.ReadFile("migrations/" + name)
+		require.NoError(t, err)
+		earlier["migrations/"+name] = &fstest.MapFile{Data: body}
+	}
+	require.NoError(t, migrate(ctx, db, earlier))
+	for _, id := range []int{1, 2, 4, 5, 6, 9} {
+		_, err := db.Exec("INSERT INTO jobs (id, title, status, model, created_at, updated_at) VALUES (?, 'old', 'done', 'openai/m', '', '')", id)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, migrate(ctx, db, migrationFiles))
+
+	var jams string
+	require.NoError(t, db.QueryRow("SELECT group_concat(jam, ' ') FROM (SELECT jam FROM jobs ORDER BY id)").Scan(&jams))
+	assert.Equal(t, "raspberry apricot greengage blackcurrant blueberry raspberry", jams)
 }
 
 func TestDeletingAJobDeletesItsMessages(t *testing.T) {
