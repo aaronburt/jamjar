@@ -149,6 +149,7 @@ The Chart part draws a graph in a reply. The model gives the kind, the title, th
 - Bars lie on their side, so that names are readable on a phone: the name, the bar, the value. They start at zero, square there and rounded at the other end, `h-4` for one series and `h-3` for several. The chart is a table underneath, so a screen reader reads every value.
 - A line chart is `h-chart` tall, with 2 px lines over `hairline` rules and round numbers up its side. It starts at zero unless the values sit close together well above it. Above it stand the names with their values at the last point, or at the point under the pointer or finger. Each line also has its own shape there, so that colour is never the only sign. Numbers, a Fold under it, holds every value in a table, for the keyboard and screen readers.
 - A pie is `size-pie`, starts at the top and runs clockwise. Its parts are divided by a 2 px gap in `page`. Beside it, or under it on a phone, each part has its name, share and value.
+- Money with pence has two decimals, as in £49.50. Whole amounts have none.
 - A value that is missing says "None given" and leaves a gap. It is never drawn as zero.
 - With several series in bars, or in a pie, a square in the series' colour stands before its name.
 - While a chart is being written, one quiet line says "Drawing a chart." A chart that can't be drawn says so and shows what was written as a code block.
