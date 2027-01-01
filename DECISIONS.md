@@ -928,6 +928,17 @@ Ask level: Strict
 - Revisit when: The job screen is designed, or writers are seen waiting the full five seconds.
 - Check: The tests in internal/agent and internal/store.
 
+### D86 The core and the sandbox helper talk in HTTP with JSON lines
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: D15, D22 and D23 fix the private network, that the core connects to the helper, and the shared key, but not the message format. The agent's command tool needs the link.
+- Decision: The core sends the helper plain HTTP requests carrying the shared key, and the helper streams a command's output back as lines of JSON, ending with the exit code. Closing the request stops the command. The link is unencrypted on the private network.
+- Options considered: HTTP with JSON lines (Go's built-in tools on both sides, nothing new to depend on; output flows one way; both ends ours to rewrite). gRPC (typed contract, two-way streams; a large library and generated code in both programs). WebSocket (two-way from the start; a library in the helper beside untrusted jobs, every message still ours to design).
+- Consequences: The helper carries no third-party code. Typing into a running command later needs a second format beside this one.
+- Revisit when: Interactive commands or a terminal are wanted, or the link must cross machines.
+- Check: The link's tests.
+
 ## Proposed
 
 ## Delegations
