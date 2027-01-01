@@ -1346,6 +1346,17 @@ Ask level: Strict
 - Revisit when: Jobs need to act on pages, not only read them.
 - Check: none yet; the stack check of milestone 2.
 
+### D126 Web searches go to a SearXNG that runs beside JamJar
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: The first MCP server searches the web (D125), so something has to answer the searches. Any choice sends the search words off the server.
+- Decision: Searches are answered by SearXNG, a free search program that passes them on to engines such as Google, run by the owner in its own container.
+- Options considered: Exa (10 dollars of free searches a month; an account and a key). SearXNG (no account or cost; one more container). Brave Search (5 dollars free a month; storing results needs a custom plan). Tavily (1,000 free credits a month; an account and a key).
+- Consequences: No account, key or bill for search. One more container to run and update, and search engines may block a server that searches automatically.
+- Revisit when: Engines block the searches often enough to spoil jobs.
+- Check: none yet; the stack check of milestone 2.
+
 ## Proposed
 
 ## Delegations
