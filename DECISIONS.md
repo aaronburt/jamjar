@@ -917,6 +917,17 @@ Ask level: Strict
 - Revisit when: A provider needs something kept with a reply that this shape has no field for, such as signed thinking.
 - Check: The agent loop's tests.
 
+### D85 Small details inside the agent loop code
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: Building the agent loop to D76 to D84 settled small details that were not on a card; they were listed in pull request 8 and approved together. With several jobs writing at once the database had refused writes as locked.
+- Decision: Database writers wait up to five seconds for each other before failing. An agent row's JSON always has tool_calls, empty when there are none. Arguments that are not a JSON object are stored as an empty object and the model is told so; an unknown tool answers "There is no tool named X." A reply cut off at the length limit is not stored. A tool that cannot run at all fails the job with "The tool X could not run: reason", and a fault's note reads "JamJar hit an unexpected fault while running this job." A tool call left unfinished by a stop or failure gets no stored result, and the model is told "This tool call did not finish. It may or may not have run." A message added while the last reply is being written keeps the job going and resets the count of 50; retries do not count toward it. A reply or a stop clears the job's note. If the loop cannot read the queue, the core stops with an error. Job answers give each message's text only until the job screen is built.
+- Options considered: Approve as listed (the plainest behaviour fitting D76 to D84; none moves stored data). Change some (code and tests changed before recording).
+- Consequences: Parallel jobs cannot lose a write to a locked database. The page cannot yet show tool calls from the job answers.
+- Revisit when: The job screen is designed, or writers are seen waiting the full five seconds.
+- Check: The tests in internal/agent and internal/store.
+
 ## Proposed
 
 ## Delegations
