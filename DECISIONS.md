@@ -510,6 +510,17 @@ Ask level: Strict
 - Revisit when: The owner wants the page to be unable to weaken security settings.
 - Check: none
 
+### D48 Log with Go's built-in structured logger
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The core and the sandbox helper need one way of logging that all code follows. Go has a structured logger built in.
+- Decision: Both Go programs log through Go's built-in structured logger, written to the container's output for Docker to collect.
+- Options considered: Go's built-in logger (no dependency, other libraries plug into it; slower at extreme volume; tedious to undo). A logging library such as zap or zerolog (fastest; one more dependency used everywhere, speed not needed; tedious to undo).
+- Consequences: Events carry named fields that can be filtered, with nothing added to the dependency list.
+- Revisit when: Logging volume becomes heavy enough to measure.
+- Check: none
+
 ## Proposed
 
 ## Delegations
