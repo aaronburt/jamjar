@@ -1390,6 +1390,17 @@ Ask level: Strict
 - Revisit when: People setting JamJar up miss the step often.
 - Check: none yet; the core's tests in milestone 2.
 
+### D130 Allow covers that one call only
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: A call the classifier refuses twice stalls the job until the owner allows or denies it (D31). How much one press of Allow covers was open.
+- Decision: Allow lets through exactly the one call the owner was shown. Every later call is checked as usual.
+- Options considered: That one call (tightest; a job may come back again). That server for the rest of the job (fewer stops; later calls go out unchecked). Both buttons (a choice each time; the wider one is easy to press out of habit).
+- Consequences: The owner approves only what they saw. A job that reads several similar pages may stop several times.
+- Revisit when: Jobs stop for the owner too often.
+- Check: none yet; the core's tests in milestone 2.
+
 ## Proposed
 
 ## Delegations
