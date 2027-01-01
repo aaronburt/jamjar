@@ -785,6 +785,17 @@ Ask level: Strict
 - Revisit when: Handling partial replies costs more than live progress is worth.
 - Check: none yet; the model access tests will cover it.
 
+### D73 Model access details
+- Date: 2027-01-01
+- Decided by: user
+- Area: dependencies
+- Context: D70 to D72 fix the shape of model access. The exact version, names and addresses were approved as a list. A test program with Bifrost core 1.22.0 linked 65 further libraries, including parts of the Amazon, Microsoft and Google cloud kits, and was 18 MB against the core's 11 MB.
+- Decision: Bifrost core is pinned at 1.22.0. Keys are the settings file lines ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY, passed in by Compose; a provider with no key is off and the core starts with none. A model is named provider/model. 004_settings.sql makes settings (key, value, updated_at) and adds a model column to jobs. GET and PUT /api/settings read and change settings; the only one is default_model, whose provider must have a key or the answer is provider_not_configured (400); the model's name is not checked until used. Starting a job records the default model and is refused with no_default_model (409) until one is set; a job is sent with a model field. Model calls use Bifrost's streamed chat call with its defaults: 300 seconds per call and no automatic retries. Tests run against a stand-in provider and need no key.
+- Options considered: Approve as listed (follows D70 to D72 and Jammy's key names, Bifrost's defaults untouched). Change some first.
+- Consequences: The trusted program grows by Bifrost's whole dependency tree. Retrying failed calls and checking a real provider are still to be decided.
+- Revisit when: The agent loop is built, or Bifrost's size or dependencies cause a problem (D8).
+- Check: the model access tests in internal/llm, internal/store and internal/server
+
 ## Proposed
 
 ## Delegations
