@@ -598,6 +598,17 @@ Ask level: Strict
 - Revisit when: The owner needs to reach JamJar at more than one address at once.
 - Check: none yet; the sign-in tests will cover it.
 
+### D56 Slow wrong password guesses with one shared counter
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Sign-in needs a brake on guessing. Behind the owner's proxy (D28) every caller looks like the proxy unless JamJar trusts an address header.
+- Decision: One counter shared by all callers: after 10 wrong guesses in 5 minutes, password sign-in is refused for everyone until the 5 minutes end. The count is held in memory and starts again when the core restarts.
+- Options considered: One shared counter (no caller addresses to configure or fake; easy to undo). Per caller address, as Jammy (a stranger cannot lock the owner out; needs a trusted-proxy setting). No limit (rely on slow checking only).
+- Consequences: Works the same with or without a proxy and adds no setting. Someone hammering sign-in can keep password sign-in paused; passkeys still work.
+- Revisit when: The owner is locked out by someone else's guessing.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
