@@ -1060,6 +1060,17 @@ Ask level: Strict
 - Revisit when: Phone use turns out to be rare enough that the extra checking is not worth it.
 - Check: none yet.
 
+### D99 Light and dark themes that follow the device
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The look the owner chose was drawn in light and dark. Which themes are kept decides how many colour pairs the design system defines and checks.
+- Decision: The page has a light and a dark theme. It follows the device's setting by default, and a switch in settings overrides it.
+- Options considered: Light and dark, follows the device (comfortable day and night without asking; every component designed and checked in both; dropping one later is easy). Light only (half the colour work; bright at night). Dark only (half the colour work; harder to read in bright light).
+- Consequences: Every colour is a named role with a light and a dark value, and both are contrast-checked. Where the override is kept is still to be decided.
+- Revisit when: Checking both themes slows work more than the second theme is worth.
+- Check: none yet; the contrast check on the colour file is to cover both themes.
+
 ## Proposed
 
 ## Delegations
