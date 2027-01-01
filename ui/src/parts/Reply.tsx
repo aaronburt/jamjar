@@ -1,0 +1,195 @@
+import { CheckSquareIcon, SquareIcon } from "@phosphor-icons/react";
+import { memo, type ReactNode } from "react";
+import {
+  defaultRemarkPlugins,
+  Streamdown,
+  type Components,
+  type StreamdownProps,
+} from "streamdown/core";
+import { keepLineBreaks, outsideAddress } from "../core/replyText";
+import { textLink } from "./Link";
+
+type Plugins = NonNullable<StreamdownProps["remarkPlugins"]>;
+
+const { gfm, ...otherPlugins } = defaultRemarkPlugins;
+const [tables] = gfm as Extract<Plugins[number], unknown[]>;
+const plugins: Plugins = [
+  [tables, { singleTilde: false }],
+  ...Object.values(otherPlugins),
+  keepLineBreaks,
+];
+
+function OutsideLink({
+  address,
+  children,
+}: {
+  address: string | undefined;
+  children: ReactNode;
+}) {
+  const href = outsideAddress(address);
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={textLink}
+    >
+      {children}
+    </a>
+  ) : (
+    children
+  );
+}
+
+const sides: Record<string, string> = {
+  right: "text-right",
+  center: "text-center",
+};
+
+const cell = "border-b-2 border-hairline py-2 pr-4 align-top";
+
+const shown: Components = {
+  p: ({ children }) => <p className="max-w-prose">{children}</p>,
+  h1: ({ children }) => (
+    <h3 className="mt-2 max-w-prose font-display text-title-sm">{children}</h3>
+  ),
+  h2: ({ children }) => (
+    <h4 className="mt-2 max-w-prose font-display text-title-xs">{children}</h4>
+  ),
+  h3: ({ children }) => (
+    <h5 className="mt-1 max-w-prose font-bold">{children}</h5>
+  ),
+  h4: ({ children }) => (
+    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
+  ),
+  h5: ({ children }) => (
+    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
+  ),
+  h6: ({ children }) => (
+    <h6 className="mt-1 max-w-prose font-semibold">{children}</h6>
+  ),
+  strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+  em: ({ children }) => (
+    <em className="font-semibold not-italic">{children}</em>
+  ),
+  a: ({ href, children }) => (
+    <OutsideLink address={href}>{children}</OutsideLink>
+  ),
+  img: ({ src, alt }) => {
+    const address = typeof src === "string" ? src : undefined;
+    return (
+      <OutsideLink address={address}>{alt || address || "Picture"}</OutsideLink>
+    );
+  },
+  ul: ({ children, className }) => (
+    <ul
+      className={`flex max-w-prose flex-col gap-1 ${className?.includes("contains-task-list") ? "" : "list-disc pl-6"}`}
+    >
+      {children}
+    </ul>
+  ),
+  ol: ({ children, start }) => (
+    <ol
+      start={start}
+      className="flex max-w-prose list-decimal flex-col gap-1 pl-8"
+    >
+      {children}
+    </ol>
+  ),
+  li: ({ children }) => <li className="space-y-2">{children}</li>,
+  input: ({ checked }) => {
+    const Box = checked ? CheckSquareIcon : SquareIcon;
+    return (
+      <>
+        <Box
+          weight="bold"
+          className="mr-1 mb-0 inline size-5 align-text-bottom"
+          aria-hidden="true"
+        />
+        <span className="sr-only">{checked ? "Done:" : "To do:"}</span>
+      </>
+    );
+  },
+  blockquote: ({ children }) => (
+    <blockquote className="flex max-w-prose flex-col gap-3 border-l-2 border-outline pl-4 text-ink-muted">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-2 border-t-2 border-hairline" />,
+  code: ({ children }) => (
+    <code className="rounded-sm bg-surface px-1 font-mono text-output">
+      {children}
+    </code>
+  ),
+  pre: ({ children }) => (
+    <section
+      tabIndex={0}
+      aria-label="Code"
+      className="relative overflow-x-auto rounded-md bg-surface px-5 py-4"
+    >
+      <pre className="whitespace-pre">{children}</pre>
+    </section>
+  ),
+  table: ({ children }) => (
+    <section
+      tabIndex={0}
+      aria-label="Table"
+      className="relative overflow-x-auto"
+    >
+      <table className="w-full border-collapse text-ui wrap-normal tabular-nums">
+        {children}
+      </table>
+    </section>
+  ),
+  th: ({ children, style }) => (
+    <th
+      scope="col"
+      className={`${cell} font-semibold ${sides[style?.textAlign ?? ""] ?? "text-left"}`}
+    >
+      {children}
+    </th>
+  ),
+  td: ({ children, style }) => (
+    <td className={`${cell} ${sides[style?.textAlign ?? ""] ?? "text-left"}`}>
+      {children}
+    </td>
+  ),
+};
+
+interface ReplyProps {
+  text: string;
+  writing?: boolean;
+}
+
+export const Reply = memo(function Reply({
+  text,
+  writing = false,
+}: ReplyProps) {
+  return (
+    <Streamdown
+      mode={writing ? "streaming" : "static"}
+      remarkPlugins={plugins}
+      components={shown}
+      controls={false}
+      linkSafety={{ enabled: false }}
+      className="flex min-w-0 flex-col gap-3 wrap-anywhere"
+    >
+      {text}
+    </Streamdown>
+  );
+});
+
+const spokenParts = ["p", "ul", "ol", "li"];
+
+export function SpokenReply({ text }: { text: string }) {
+  return (
+    <Streamdown
+      mode="static"
+      remarkPlugins={plugins}
+      allowedElements={spokenParts}
+      unwrapDisallowed
+    >
+      {text}
+    </Streamdown>
+  );
+}
