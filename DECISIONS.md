@@ -664,6 +664,17 @@ Ask level: Strict
 - Revisit when: Daily sign-in proves a burden once passkeys exist.
 - Check: none yet; the sign-in tests will cover it.
 
+### D62 Sign-in addresses and their answers
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The shape of sign-in is fixed by D55 to D61. The exact addresses and error codes were approved as a list so none is implied.
+- Decision: GET /api/session says whether a password is set and whether this browser is signed in. PUT /api/password sets the first password while none is set and signs that browser in; once set, it changes the password, needs the current one, and ends every other session. POST /api/session signs in; DELETE /api/session signs out and deletes the session record. Error codes: wrong_password (401), too_many_attempts (429, with the wait in seconds), not_signed_in (401), password_too_short and password_too_long (400), invalid_request (400), cross_site_request (403), internal_error (500, cause only in the log). Request bodies are JSON of at most 64 KB and unknown fields are refused. Every address under /api needs a session except these three; the health address stays open.
+- Options considered: Approve as listed (the smallest set sign-in needs, in the form of D57). Change some first.
+- Consequences: The page is written against these addresses and codes. Renaming one later means changing the page with it.
+- Revisit when: Passkeys are added with the page (D60).
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
