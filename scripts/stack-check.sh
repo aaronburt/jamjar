@@ -52,7 +52,7 @@ program=$(grep --only-matching '/assets/[^"]*\.js' <<<"$page" || true)
 same "the core serves the built page's program" "200 text/javascript; charset=utf-8" \
   "$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code} %{content_type}' "http://127.0.0.1:8080$program")"
 
-for container in jamjar-core jamjar-sandbox; do
+for container in jamjar-core jamjar-sandbox jamjar-web jamjar-browser jamjar-searxng; do
   expect "$container" "read-only file system" '{{.HostConfig.ReadonlyRootfs}}' true
   expect "$container" "special rights dropped" '{{.HostConfig.CapDrop}}' '[ALL]'
   expect "$container" "no gaining rights" '{{.HostConfig.SecurityOpt}}' '[no-new-privileges:true]'
@@ -196,6 +196,8 @@ run_real_job() {
 }
 
 run_real_job
+
+source scripts/checks/web.sh
 
 if ((failures > 0)); then
   fail "$failures of the checks above did not hold"
