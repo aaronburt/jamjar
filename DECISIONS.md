@@ -345,6 +345,17 @@ Ask level: Strict
 - Revisit when: A sensitive MCP server such as mail is connected.
 - Check: none
 
+### D33 Store the owner's password with Argon2id
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Built-in sign-in (D6, D10) must keep a form of the password that is slow to guess. OWASP's password storage guidance, read 2026-12-31, lists Argon2id first; Jammy uses it.
+- Decision: The password is stored with Argon2id at OWASP's published minimum settings: 19 MiB of memory, 2 iterations, 1 thread.
+- Options considered: Argon2id (OWASP's first choice, resists graphics-card guessing; settings need care; re-scramble at next sign-in to undo). bcrypt (simplest, long scrutiny; listed for legacy systems, ignores input past 72 bytes; re-scramble at next sign-in to undo).
+- Consequences: Follows current guidance using Go's extended crypto library. Each sign-in briefly uses about 19 MB of memory.
+- Revisit when: OWASP's guidance or its minimum settings change.
+- Check: none
+
 ## Proposed
 
 ## Delegations
