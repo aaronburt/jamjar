@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/llm"
@@ -14,7 +15,6 @@ import (
 const (
 	defaultModelSetting = "default_model"
 	foldStepsSetting    = "fold_steps"
-	switchOn            = "on"
 )
 
 type settingsJSON struct {
@@ -25,6 +25,9 @@ type settingsJSON struct {
 	JobsAtOnce           int    `json:"jobs_at_once"`
 	PauseAfter           int    `json:"pause_after"`
 	FoldSteps            bool   `json:"fold_steps"`
+	RelaxedAbout         string `json:"classifier_relaxed_about"`
+	StrictAbout          string `json:"classifier_strict_about"`
+	CheckCommands        bool   `json:"check_commands"`
 }
 
 type settingsEnvelope struct {
@@ -37,7 +40,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
-	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting} {
+	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -64,6 +67,9 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		JobsAtOnce:           numbers[agent.JobsAtOnce.Setting],
 		PauseAfter:           numbers[agent.PauseAfter.Setting],
 		FoldSteps:            stored[foldStepsSetting] != outside.SwitchOff,
+		RelaxedAbout:         stored[outside.RelaxedSetting],
+		StrictAbout:          stored[outside.StrictSetting],
+		CheckCommands:        stored[outside.CommandsSetting] == outside.SwitchOn,
 	}})
 }
 
@@ -76,6 +82,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		JobsAtOnce           *int    `json:"jobs_at_once"`
 		PauseAfter           *int    `json:"pause_after"`
 		FoldSteps            *bool   `json:"fold_steps"`
+		RelaxedAbout         *string `json:"classifier_relaxed_about"`
+		StrictAbout          *string `json:"classifier_strict_about"`
+		CheckCommands        *bool   `json:"check_commands"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -103,14 +112,27 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	for _, asked := range []struct {
 		setting string
 		on      *bool
-	}{{outside.SwitchSetting, request.WebAccess}, {foldStepsSetting, request.FoldSteps}} {
+	}{{outside.SwitchSetting, request.WebAccess}, {foldStepsSetting, request.FoldSteps}, {outside.CommandsSetting, request.CheckCommands}} {
 		if asked.on == nil {
 			continue
 		}
 		changes[asked.setting] = outside.SwitchOff
 		if *asked.on {
-			changes[asked.setting] = switchOn
+			changes[asked.setting] = outside.SwitchOn
 		}
+	}
+	for _, asked := range []struct {
+		setting string
+		field   string
+		rules   *string
+	}{{outside.RelaxedSetting, "classifier_relaxed_about", request.RelaxedAbout}, {outside.StrictSetting, "classifier_strict_about", request.StrictAbout}} {
+		if asked.rules == nil {
+			continue
+		}
+		if !s.ownRulesFit(w, r, asked.field, *asked.rules) {
+			return
+		}
+		changes[asked.setting] = strings.TrimSpace(*asked.rules)
 	}
 	for _, asked := range []struct {
 		limit  agent.Limit

@@ -112,7 +112,8 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	gate := outside.New(outside.Config{Address: settings.webAddress, Settings: database, Classifier: outside.NewClassifier(models, database, logger), Logger: logger})
+	classifier := outside.NewClassifier(models, database, logger)
+	gate := outside.New(outside.Config{Address: settings.webAddress, Settings: database, Classifier: classifier, Logger: logger})
 
 	machine := sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey)
 	files, err := uploads.New(uploads.Config{
@@ -151,6 +152,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		PublicURL: publicURL,
 		Models:    models,
 		Providers: keeper,
+		Checker:   classifier,
 		Files:     files,
 		Jobs:      jobs,
 		Live:      pages,

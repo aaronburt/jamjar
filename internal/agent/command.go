@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
 
 const (
+	commandsOffResult    = "Commands are switched off for this chat."
 	missingCommandResult = "This tool needs the argument command, holding the command to run as text."
 	noOutput             = "(no output)"
 	outputCutLine        = "[output past 1 MB left out]"
@@ -21,23 +23,32 @@ type CommandRunner interface {
 
 func CommandTool(runner CommandRunner) Tool {
 	return Tool{
-		Name:        "run_command",
+		Name:        outside.CommandTool,
 		Description: "Run a shell command in this job's own folder inside the sandbox, a Linux machine with no internet. Returns what the command printed and its exit code.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"},"description":{"type":"string","description":"What this command is for, in plain words and under 80 characters, such as \"List the photos by year\". The owner sees it as this step's line."}},"required":["command","description"]}`),
 		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error) {
-			var input struct {
-				Command string `json:"command"`
-			}
-			if err := json.Unmarshal(arguments, &input); err != nil || strings.TrimSpace(input.Command) == "" {
+			command, _ := commandIn(arguments)
+			if command == "" {
 				return Result{Output: missingCommandResult, Failed: true}, nil
 			}
-			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: input.Command}, output)
+			ran, err := runner.Run(ctx, sandbox.Command{JobID: jobID, Command: command}, output)
 			if err != nil {
 				return Result{}, err
 			}
 			return describe(ran), nil
 		},
 	}
+}
+
+func commandIn(arguments json.RawMessage) (command, description string) {
+	var input struct {
+		Command     string `json:"command"`
+		Description string `json:"description"`
+	}
+	if err := json.Unmarshal(arguments, &input); err != nil || strings.TrimSpace(input.Command) == "" {
+		return "", ""
+	}
+	return input.Command, input.Description
 }
 
 func describe(ran sandbox.Result) Result {

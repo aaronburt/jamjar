@@ -73,7 +73,7 @@ func TestOnlyUnsentFilesAreDeleted(t *testing.T) {
 func TestAChangeToAJobLeavesTheRestAlone(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTemp(t)
-	job, _, err := s.CreateJob(ctx, NewJob{Title: "one", Model: "openai/test-model", SafetyCheck: true, Message: NewMessage{Text: "one"}}, noon)
+	job, _, err := s.CreateJob(ctx, NewJob{Title: "one", Model: "openai/test-model", SafetyCheck: true, Web: true, Commands: true, Message: NewMessage{Text: "one"}}, noon)
 	require.NoError(t, err)
 
 	off, model := false, "groq/other"

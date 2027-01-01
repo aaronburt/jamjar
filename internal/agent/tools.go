@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/aaronburt/jamjar/internal/live"
+	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
 )
 
@@ -50,7 +51,7 @@ func (r *Runner) runTools(ctx context.Context, message store.Message, calls []to
 			return stop{status: store.StatusFailed, note: fmt.Sprintf("The tool %s could not run: %s", call.Name, err)}, nil
 		}
 		if asking {
-			return stop{status: store.StatusWaiting, note: askingNote, asking: true}, nil
+			return stop{status: store.StatusWaiting, note: askingNoteFor(call.Name), asking: true}, nil
 		}
 		if err := r.saveResult(ctx, message.JobID, call, result); err != nil {
 			return stop{}, err
@@ -85,9 +86,16 @@ func (r *Runner) saveToolMessage(ctx context.Context, jobID int64, output, conte
 }
 
 func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCall, output func(text string)) (result Result, asking bool, err error) {
+	job, err := r.findJob(ctx, message.JobID)
+	if err != nil {
+		return Result{}, false, err
+	}
 	for _, tool := range r.tools {
 		if tool.Name != call.Name {
 			continue
+		}
+		if tool.Name == outside.CommandTool {
+			return r.runCommand(ctx, message, job, tool, call, output)
 		}
 		if call.invalid {
 			return Result{Output: badArgumentsResult, Failed: true}, false, nil
@@ -95,17 +103,13 @@ func (r *Runner) runCall(ctx context.Context, message store.Message, call toolCa
 		result, err = tool.Run(ctx, message.JobID, call.Arguments, output)
 		return result, false, err
 	}
-	job, err := r.findJob(ctx, message.JobID)
-	if err != nil {
-		return Result{}, false, err
-	}
-	webTools, err := r.webTools(ctx, job.SafetyCheck)
+	webTools, err := r.webTools(ctx, job)
 	if err != nil {
 		return Result{}, false, err
 	}
 	for _, tool := range webTools {
 		if tool.Name == call.Name {
-			return r.runWebCall(ctx, message, tool, call, job.SafetyCheck)
+			return r.runWebCall(ctx, message, tool, call, job)
 		}
 	}
 	return Result{Output: fmt.Sprintf("There is no tool named %s.", call.Name), Failed: true}, false, nil

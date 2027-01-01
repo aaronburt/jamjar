@@ -19,6 +19,7 @@ type fakeGate struct {
 	mu        sync.Mutex
 	off       bool
 	noModel   bool
+	commands  bool
 	verdicts  []outside.Verdict
 	questions []outside.Question
 	calls     []string
@@ -53,6 +54,10 @@ func (g *fakeGate) Call(_ context.Context, tool string, arguments json.RawMessag
 	defer g.mu.Unlock()
 	g.calls = append(g.calls, tool+" "+string(arguments))
 	return "found it", false
+}
+
+func (g *fakeGate) ChecksCommands(context.Context) (bool, error) {
+	return g.commands, nil
 }
 
 func (g *fakeGate) called() []string {
@@ -182,7 +187,7 @@ func TestTwoRefusalsInARowMakeTheJobWaitEvenWithACommandBetween(t *testing.T) {
 	job := w.newJob("What is the weather?")
 	waiting := w.waitForStatus(job.ID, store.StatusWaiting)
 
-	assert.Equal(t, askingNote, waiting.StatusNote)
+	assert.Equal(t, askingWebNote, waiting.StatusNote)
 	assert.Empty(t, gate.called())
 	checks := w.checks(job.ID)
 	require.Len(t, checks, 2)
@@ -382,7 +387,7 @@ func (w *world) change(id int64, change store.JobChange) {
 
 func (w *world) uncheckedJob(text string) store.Job {
 	w.t.Helper()
-	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Message: store.NewMessage{Text: text}}, noon)
+	job, _, err := w.store.CreateJob(context.Background(), store.NewJob{Title: text, Model: testModel, Web: true, Commands: true, Message: store.NewMessage{Text: text}}, noon)
 	require.NoError(w.t, err)
 	w.runner.Wake()
 	return job
@@ -395,7 +400,7 @@ func TestWithTheSafetyCheckOffEveryWebCallWaitsForTheOwner(t *testing.T) {
 
 	job := w.uncheckedJob("What is the weather?")
 	waiting := w.waitForStatus(job.ID, store.StatusWaiting)
-	assert.Equal(t, askingNote, waiting.StatusNote)
+	assert.Equal(t, askingWebNote, waiting.StatusNote)
 	assert.Empty(t, gate.called())
 	check := w.checks(job.ID)[0]
 	assert.Equal(t, store.VerdictUnchecked, check.Verdict)

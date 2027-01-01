@@ -1,4 +1,5 @@
 import {
+  commandTool,
   isEnded,
   type Check,
   type Job,
@@ -193,6 +194,7 @@ interface Request {
 const uncheckedQuestions: Record<string, string> = {
   web_search: "Allow this web search?",
   read_page: "Allow this web page?",
+  [commandTool]: "Allow this command?",
 };
 
 export function requestWords(check: Check): Request {
@@ -218,6 +220,13 @@ export function requestWords(check: Check): Request {
         question: "Let this chat open a web page?",
         call: `Web page · ${check.call}`,
         allow: "Allow this page",
+        deny,
+      };
+    case commandTool:
+      return {
+        question: "Allow this command?",
+        call: check.call,
+        allow: "Allow this command",
         deny,
       };
   }

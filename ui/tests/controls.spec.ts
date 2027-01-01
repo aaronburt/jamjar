@@ -72,7 +72,9 @@ signedInTest(
     await page.goto("/");
     await pickOther(page);
     await page
-      .getByRole("button", { name: "Safety check, on" })
+      .getByRole("button", {
+        name: "What this chat can do: everything. Safety check, on",
+      })
       .filter({ visible: true })
       .click();
     await page.getByRole("switch", { name: "Safety check" }).press("Space");
@@ -89,7 +91,9 @@ signedInTest(
     await expect(page).toHaveURL(chatAddress);
     await expect(modelButton(page, "vllm/other")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Safety check, off" }),
+      page.getByRole("button", {
+        name: "What this chat can do: everything. Safety check, off",
+      }),
     ).toBeVisible();
     await expect(page.getByRole("main")).toContainText("Hello.");
     expect(standIn.asked).toMatchObject([{ model: "other" }]);
@@ -98,7 +102,9 @@ signedInTest(
     await expect(modelButton(page, "vllm/test-model")).toBeVisible();
     await expect(
       page
-        .getByRole("button", { name: "Safety check, on" })
+        .getByRole("button", {
+          name: "What this chat can do: everything. Safety check, on",
+        })
         .filter({ visible: true }),
     ).toBeVisible();
   },
@@ -128,7 +134,9 @@ signedInTest(
 
     await page
       .getByRole("button", {
-        name: isMobile ? "More for this chat" : "Safety check, on",
+        name: isMobile
+          ? "More for this chat"
+          : "What this chat can do: everything. Safety check, on",
       })
       .click();
     await page.getByRole("switch", { name: "Safety check" }).press("Space");
@@ -138,7 +146,9 @@ signedInTest(
     await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("button", { name: "Safety check, off" }),
+      page.getByRole("button", {
+        name: "What this chat can do: everything. Safety check, off",
+      }),
     ).toBeVisible();
 
     await page

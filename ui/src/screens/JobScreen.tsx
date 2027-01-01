@@ -24,7 +24,12 @@ import { useNow } from "../parts/useNow";
 import { Panel, PanelRow } from "../parts/Panel";
 import { MessageBox } from "../parts/MessageBox";
 import { AskingBlock, RequestBlock } from "../parts/RequestBlock";
-import { ChatModel, SafetyCheck, SafetySwitch } from "./ChatControls";
+import {
+  ChatModel,
+  ChatPermissions,
+  isLimited,
+  PermissionSwitches,
+} from "./ChatControls";
 import { problemWords } from "./StartScreen";
 
 interface JobScreenProps {
@@ -102,12 +107,12 @@ export function JobScreen({
     return outcome.ok ? undefined : problemWords(outcome.problem);
   };
 
-  const switchCheck = async (choices: ChatChoices) => {
+  const switchPermission = async (choices: ChatChoices) => {
     const words = await change(choices);
     setEndProblem(
       words === undefined
         ? undefined
-        : { headline: "JamJar could not change the safety check.", words },
+        : { headline: "JamJar could not change what this chat can do.", words },
     );
     return words;
   };
@@ -161,9 +166,15 @@ export function JobScreen({
         </h1>
         <div className="flex max-w-field min-w-0 items-center gap-2">
           <div
-            className={`flex-none ${job.safety_check ? "max-wide:hidden" : ""}`}
+            className={`flex-none ${isLimited(job) ? "" : "max-wide:hidden"}`}
           >
-            <SafetyCheck on={job.safety_check} onChange={switchCheck} />
+            {state.settings ? (
+              <ChatPermissions
+                chat={job}
+                settings={state.settings}
+                onChange={switchPermission}
+              />
+            ) : null}
           </div>
           <div className="flex min-w-0 max-wide:hidden">
             <ChatModel
@@ -188,10 +199,13 @@ export function JobScreen({
               {(close) => (
                 <>
                   <div className="px-3 wide:hidden">
-                    <SafetySwitch
-                      on={job.safety_check}
-                      onChange={switchCheck}
-                    />
+                    {state.settings ? (
+                      <PermissionSwitches
+                        chat={job}
+                        settings={state.settings}
+                        onChange={switchPermission}
+                      />
+                    ) : null}
                   </div>
                   {canEnd ? (
                     <>
@@ -298,6 +312,7 @@ export function JobScreen({
                 : undefined
             }
             uploads={jobs}
+            takesFiles={job.commands}
             onSend={async (message, files) => {
               const outcome = await jobs.reply(job.id, message, files);
               return outcome.ok ? undefined : problemWords(outcome.problem);

@@ -40,17 +40,17 @@ The values behind the names used here (every colour, size and duration) live in 
 
 Colours are roles. Use the role, never a value.
 
-| Role | Use |
-| --- | --- |
-| `page` | The page, fields, the selected row of the chat list. |
-| `surface` | The chat list, output blocks. |
-| `surface-hover` | A row or quiet button under the pointer. |
-| `ink` | Main text, primary buttons, the focus ring. |
-| `ink-muted` | Secondary text: status lines, hints, times. |
-| `on-ink` | Text and icons on ink. |
-| `outline` | The edge of fields and switches. |
-| `hairline` | Decorative dividers only. Never the only sign of a boundary. |
-| `danger`, `danger-tint` | Things that went wrong or cannot be undone. Never decoration. |
+| Role                                     | Use                                                                                           |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `page`                                   | The page, fields, the selected row of the chat list.                                          |
+| `surface`                                | The chat list, output blocks.                                                                 |
+| `surface-hover`                          | A row or quiet button under the pointer.                                                      |
+| `ink`                                    | Main text, primary buttons, the focus ring.                                                   |
+| `ink-muted`                              | Secondary text: status lines, hints, times.                                                   |
+| `on-ink`                                 | Text and icons on ink.                                                                        |
+| `outline`                                | The edge of fields and switches.                                                              |
+| `hairline`                               | Decorative dividers only. Never the only sign of a boundary.                                  |
+| `danger`, `danger-tint`                  | Things that went wrong or cannot be undone. Never decoration.                                 |
 | `jam`, `jam-solid`, `jam-tint`, `on-jam` | The current chat's colour, at lid, block and background strength, and what sits on the solid. |
 
 - Text is `ink` or `ink-muted`. Jam colours are never used for running text.
@@ -99,7 +99,7 @@ Colours are roles. Use the role, never a value.
 
 ## Parts
 
-- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, RadioGroup, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, SafetyCheck, JobList, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
+- Use an existing part before making a new one: Button, Link, Field, MessageBox, ChosenFiles, FileName, Switch, RadioGroup, Select, SearchSelect, Lid, IconButton, IconLink, Panel, ChatModel, ChatPermissions, JobList, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
 - Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
@@ -107,15 +107,16 @@ Colours are roles. Use the role, never a value.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
 - A field always has a visible label, except the message box, whose label is for screen readers only. Placeholder text is never the label. An error sits under its field, names the fix and is tied to the field for screen readers.
 - The message box holds one filled round button, which is Stop while the chat works and the box is empty, otherwise Send, and a quiet paperclip. Files to send sit at the top of the box, each with its size or its progress and a cross to take it out. One that could not be added is outlined in `danger` with the reason.
-- The safety check is a shield, struck through when it is off. On a phone it is a switch in the chat's menu, and the struck-through shield shows beside that menu.
+- What a chat can do sits behind a shield: switches for Web, Safety check and Commands, level with each other. The shield is struck through while the safety check is off. When the web or commands are off, icons of what is still on stand beside it. On a phone the switches are in the chat's menu, and the shield shows beside that menu only when something is off.
+- The paperclip is hidden in a chat whose commands are off.
 - A Panel opens under its button. Its `form` width is `w-panel`; its `menu` width fits its rows, and is `w-panel` on a phone.
 - Steps take one line each, and the one at work shows its output. When a turn is over they fold into one line with the time, the count and any failures, unless the owner switched folding off.
-- A web call carries a globe, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
+- A web call carries a globe, and a command that was checked a terminal window, then who decided it: a shield for allowed, a struck-through shield for refused, a person for the owner.
 - In the chat list only a chat that waits for the owner or has failed shows its lid, at the right in place of the time. Those chats come first, waiting before failed, and a rule divides them from the rest. The two parts are lists named for screen readers.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
-- Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks. With the safety check off the block is compact: the question, the call with a globe, Deny and Allow.
+- Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks. With the safety check off the block is compact: the question, the call with its icon, Deny and Allow.
 
 ## Icons
 

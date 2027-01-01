@@ -23,6 +23,8 @@ function job(id: string, change: Partial<Job> = {}): Job {
     status_note: "",
     model: "openai/test-model",
     safety_check: true,
+    web: true,
+    commands: true,
     jam: "raspberry",
     created_at: "2027-01-01T12:00:00Z",
     updated_at: "2027-01-01T12:00:00Z",
@@ -64,6 +66,9 @@ const settings: Settings = {
   classifier_strictness: "balanced",
   web_access: true,
   fold_steps: true,
+  classifier_relaxed_about: "",
+  classifier_strict_about: "",
+  check_commands: false,
   jobs_at_once: 3,
   pause_after: 50,
 };

@@ -10,7 +10,7 @@ import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { Link, textLink } from "../parts/Link";
 import { MessageBox } from "../parts/MessageBox";
-import { ChatModel, SafetyCheck, type Change } from "./ChatControls";
+import { ChatModel, ChatPermissions, type Change } from "./ChatControls";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderForm } from "./Providers";
 import { Page } from "./Shell";
@@ -31,6 +31,8 @@ export function problemWords(problem: JobProblem): string {
       return "A file can be up to 100 MB.";
     case "file_not_found":
       return "JamJar no longer holds one of these files. Take them out and add them again.";
+    case "commands_off":
+      return "This chat can’t take files while Commands is off. Take the files out, or switch Commands on.";
     case "unreachable":
       return "JamJar could not be reached. Check that it is running, then try again.";
     case "failed":
@@ -68,13 +70,21 @@ export function StartScreen({
   const model = settings?.default_model;
   const hasProvider = state.providers.some((each) => each.state === "on");
   if (settings && model) {
-    const checked = choices.safety_check ?? true;
-    const missing = webMissing(settings, checked);
-    const check = <SafetyCheck on={checked} onChange={onChoose} />;
+    const chat = {
+      web: choices.web ?? true,
+      commands: choices.commands ?? true,
+      safety_check: choices.safety_check ?? true,
+    };
+    const missing = chat.web
+      ? webMissing(settings, chat.safety_check)
+      : undefined;
+    const permissions = (
+      <ChatPermissions chat={chat} settings={settings} onChange={onChoose} />
+    );
     return (
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto px-3 py-6 wide:px-10 wide:pt-3">
         <div className="hidden w-full flex-none justify-end gap-2 wide:flex">
-          {check}
+          {permissions}
           <ChatModel
             jobs={jobs}
             state={state}
@@ -97,6 +107,7 @@ export function StartScreen({
             prompt="Say what you want done"
             action="Start this chat"
             uploads={jobs}
+            takesFiles={chat.commands}
             onSend={async (message, files) => {
               const outcome = await jobs.start(message, files, choices);
               if (!outcome.ok) {
@@ -106,7 +117,7 @@ export function StartScreen({
               return undefined;
             }}
           />
-          <div className="flex wide:hidden">{check}</div>
+          <div className="flex wide:hidden">{permissions}</div>
           {missing ? (
             <p className="max-w-prose text-small text-ink-muted">
               {missing}{" "}
