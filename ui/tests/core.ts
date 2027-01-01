@@ -156,4 +156,13 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+export async function expectPageStaysPut(page: Page) {
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollHeight -
+      document.documentElement.clientHeight,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
 export { expect };

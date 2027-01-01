@@ -43,7 +43,7 @@ export function RequestBlock({ check, onAnswer }: RequestBlockProps) {
     <AskingBlock question={question}>
       <p className="max-w-bubble text-body">
         {check.verdict === "refused"
-          ? "The safety check has refused this job’s web calls twice in a row, because they do not seem to fit what you asked for."
+          ? "The safety check has refused this chat’s web calls twice in a row, because they do not seem to fit what you asked for."
           : "The safety check could not reach a decision, so this call was not sent."}
       </p>
       <dl className="mt-1 flex flex-col gap-2 rounded-md bg-jam-shade p-4 text-ui">

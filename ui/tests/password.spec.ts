@@ -24,11 +24,11 @@ test("the first visitor sets the password and is signed in", async ({
   await field.press("Enter");
 
   await expect(
-    page.getByRole("heading", { name: "Start a job" }),
+    page.getByRole("heading", { name: "Start a chat" }),
   ).toBeFocused();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Start a job" }),
+    page.getByRole("heading", { name: "Start a chat" }),
   ).toBeVisible();
   expect(complaints).toEqual([]);
 });
@@ -58,7 +58,7 @@ test("a later visitor signs in, and a wrong password is refused", async ({
   await field.fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    page.getByRole("heading", { name: "Start a job" }),
+    page.getByRole("heading", { name: "Start a chat" }),
   ).toBeVisible();
 });
 

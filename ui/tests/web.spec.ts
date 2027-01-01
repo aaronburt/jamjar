@@ -23,9 +23,9 @@ async function askTwiceRefused(page: Page, standIn: StandIn) {
   await page.request.post("/api/jobs", {
     data: { message: "What is the weather?" },
   });
-  await page.goto("/jobs/1");
+  await page.goto("/chats/1");
   await expect(
-    page.getByRole("heading", { name: "Let this job search the web?" }),
+    page.getByRole("heading", { name: "Let this chat search the web?" }),
   ).toBeVisible();
 }
 
@@ -34,9 +34,9 @@ signedInTest(
   async ({ page, standIn }) => {
     await askTwiceRefused(page, standIn);
     const request = page.getByRole("region", {
-      name: "Let this job search the web?",
+      name: "Let this chat search the web?",
     });
-    await expect(request).toContainText("refused this job’s web calls twice");
+    await expect(request).toContainText("refused this chat’s web calls twice");
     await expect(request).toContainText("Web search · “hats”");
     await expect(request).toContainText("“Find hats”");
     await expect(page.getByRole("main")).toContainText(
@@ -44,7 +44,7 @@ signedInTest(
     );
     await expect(
       page.getByText(
-        "This job is waiting for you. Let this job search the web?",
+        "This chat is waiting for you. Let this chat search the web?",
       ),
     ).toBeAttached();
     await expectAccessible(page);
@@ -94,7 +94,7 @@ signedInTest(
     await askTwiceRefused(page, standIn);
 
     await expect(
-      page.getByRole("heading", { name: "Let this job search the web?" }),
+      page.getByRole("heading", { name: "Let this chat search the web?" }),
     ).toBeInViewport();
     await expectNoSidewaysScroll(page);
   },
@@ -109,7 +109,7 @@ signedInTest(
     await page.request.post("/api/jobs", {
       data: { message: "What is the weather?" },
     });
-    await page.goto("/jobs/1");
+    await page.goto("/chats/1");
 
     await expect(page.getByRole("article").last()).toContainText(
       "It will rain.",

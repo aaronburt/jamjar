@@ -617,7 +617,7 @@ func TestAnUnexpectedFaultFailsOnlyItsOwnJob(t *testing.T) {
 	fine := w.newJob("Work")
 
 	failed := w.waitForStatus(broken.ID, store.StatusFailed)
-	assert.Equal(t, "JamJar hit an unexpected fault while running this job.", failed.StatusNote)
+	assert.Equal(t, "JamJar hit an unexpected fault while running this chat.", failed.StatusNote)
 	w.waitForStatus(fine.ID, store.StatusDone)
 }
 

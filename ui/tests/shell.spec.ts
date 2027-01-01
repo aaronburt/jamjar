@@ -34,12 +34,12 @@ test("moving between addresses keeps the browser's history, title and focus", as
   await expect(page).toHaveTitle("Nothing at this address · JamJar");
   await expectAccessible(page);
 
-  await page.getByRole("link", { name: "Go to Start a job" }).click();
+  await page.getByRole("link", { name: "Go to Start a chat" }).click();
 
-  const start = page.getByRole("heading", { name: "Start a job" });
+  const start = page.getByRole("heading", { name: "Start a chat" });
   await expect(start).toBeFocused();
   await expect(page).toHaveURL("/");
-  await expect(page).toHaveTitle("Start a job · JamJar");
+  await expect(page).toHaveTitle("Start a chat · JamJar");
   await expectAccessible(page);
 
   await page.goBack();

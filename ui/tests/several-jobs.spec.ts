@@ -15,7 +15,7 @@ signedInTest(
       { pieces: ["My turn."] },
     );
     await page.goto("/settings");
-    const limit = page.getByLabel("Jobs working at once");
+    const limit = page.getByLabel("Chats working at once");
     await expect(limit).toHaveValue("3");
     await expectAccessible(page);
     await limit.fill("11");
@@ -30,10 +30,10 @@ signedInTest(
     await page.request.post("/api/jobs", { data: { message: "First" } });
     await page.request.post("/api/jobs", { data: { message: "Second" } });
 
-    await page.goto("/jobs/2");
+    await page.goto("/chats/2");
     const main = page.getByRole("main");
     await expect(main).toContainText(
-      "1 job is working, which is the limit in Settings. This one starts when it finishes.",
+      "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
     );
     await expect(
       page.getByRole("button", { name: "Mark as done" }),
@@ -63,13 +63,13 @@ signedInTest(
     );
     standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
     await page.request.post("/api/jobs", { data: { message: "Tidy up" } });
-    await page.goto("/jobs/1");
+    await page.goto("/chats/1");
     const steps = page
       .getByRole("list", { name: "Steps" })
       .getByRole("listitem");
     await expect(steps.nth(0)).toContainText("Working: List the photos");
 
-    const box = page.getByLabel("Add to this job");
+    const box = page.getByLabel("Add to this chat");
     await box.fill("Keep them all");
     await box.press("Enter");
     await expect(page.getByRole("main")).toContainText("Keep them all");
@@ -98,7 +98,7 @@ signedInTest(
       { pieces: ["Thank you."] },
     );
     await page.request.post("/api/jobs", { data: { message: "Sort them" } });
-    await page.goto("/jobs/1");
+    await page.goto("/chats/1");
     const main = page.getByRole("main");
     await expect(main).toContainText("Waiting for you");
     await expect(page.getByRole("article").last()).toContainText(
@@ -117,7 +117,7 @@ signedInTest(
     await expect(
       page.getByRole("button", { name: "Mark as done" }),
     ).toBeHidden();
-    await page.getByLabel("Add to this job").fill("The second");
+    await page.getByLabel("Add to this chat").fill("The second");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(main).toContainText("Thank you.");
   },
@@ -132,15 +132,15 @@ signedInTest(
       standIn.commands.push({ pieces: ["a.jpg\n"] });
     }
     await page.request.post("/api/jobs", { data: { message: "Loop" } });
-    await page.goto("/jobs/1");
+    await page.goto("/chats/1");
 
     const asking = page.getByRole("region", {
-      name: "Keep going with this job?",
+      name: "Keep going with this chat?",
     });
     await expect(asking).toContainText(
       "Paused after 10 model calls. Reply to continue.",
     );
-    await expect(page.getByLabel("Reply to this job")).toBeVisible();
+    await expect(page.getByLabel("Reply to this chat")).toBeVisible();
     await expectAccessible(page);
   },
 );
@@ -151,16 +151,16 @@ signedInTest("older jobs are loaded on request", async ({ page }) => {
       data: { message: `Job ${number}` },
     });
   }
-  await page.goto("/jobs");
+  await page.goto("/chats");
   const main = page.getByRole("main");
   await expect(main.getByRole("listitem")).toHaveCount(50);
   await expectAccessible(page);
 
-  await main.getByRole("button", { name: "Show older jobs" }).click();
+  await main.getByRole("button", { name: "Show older chats" }).click();
 
   await expect(main.getByRole("listitem")).toHaveCount(51);
   await expect(main.getByRole("link", { name: "Job 1 Failed" })).toBeFocused();
   await expect(
-    main.getByRole("button", { name: "Show older jobs" }),
+    main.getByRole("button", { name: "Show older chats" }),
   ).toBeHidden();
 });

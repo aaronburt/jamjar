@@ -1,12 +1,12 @@
 # Design rules
 
-These rules bind every change to JamJar's web page. They follow from the accepted entries in DECISIONS.md on accessibility, screen sizes, themes, styling, the parts library, icons and job colours. Where a rule here and an accepted decision disagree, the decision wins and this file is wrong.
+These rules bind every change to JamJar's web page. They follow from the accepted entries in DECISIONS.md on accessibility, screen sizes, themes, styling, the parts library, icons and chat colours. Where a rule here and an accepted decision disagree, the decision wins and this file is wrong.
 
 The values behind the names used here (every colour, size and duration) live in the page's theme files under `ui/src/theme/`. This file says what the names are for. It never repeats a value.
 
 ## Principles
 
-1. **The job is the unit.** One job on screen at a time. Its lid, its colour and its title stay together wherever it appears.
+1. **The chat is the unit.** One chat on screen at a time. Its lid, its colour and its title stay together wherever it appears.
 2. **Waiting for you is the loudest thing on the page.** The only solid block of colour is a request that needs the owner's answer. Nothing else competes with it.
 3. **Show the work.** Every step the agent took is listed in plain words, with its output one tap away.
 4. **Never colour alone.** A status is always a shape and a word as well as a colour.
@@ -22,14 +22,14 @@ The values behind the names used here (every colour, size and duration) live in 
 - Every control shows the focus ring when reached by keyboard: 3 px, offset 3 px, in `ink` on the page, `on-jam` on a jam solid and `on-ink` on ink. Never remove it.
 - Focus order follows reading order. Only an open dialog traps focus, and closing it returns focus to what opened it.
 - Every screen works at 320 CSS pixels wide and at 200% text size without sideways scrolling, except inside an output block.
-- Streaming text is announced once, when the reply is complete, through a single live region. While a job works, "still working" is announced at most every five seconds.
-- Output from a job is untrusted. It is rendered as text. It never becomes HTML and never loads a remote image.
+- Streaming text is announced once, when the reply is complete, through a single live region. While a chat works, "still working" is announced at most every five seconds.
+- Output from a chat is untrusted. It is rendered as text. It never becomes HTML and never loads a remote image.
 
 ## Words
 
-- A job is a "job". Never task, run, thread or session.
+- A chat is a "chat". Never job, task, run, thread or session. Names in the code still say job.
 - The six statuses are always these words: Queued, Working, Waiting for you, Done, Failed, Stopped.
-- A button says what it does: "Start a job", "Stop this job", "Allow this search". Never "OK", "Submit" or "Confirm".
+- A button says what it does: "Start a chat", "Stop this chat", "Allow this search". Never "OK", "Submit" or "Confirm".
 - A request asks one question, then gives one or two sentences on why.
 - An error says what happened and what to do next. Never a code alone.
 - Sentence case everywhere. No exclamation marks, no emoji.
@@ -41,8 +41,8 @@ Colours are roles. Use the role, never a value.
 
 | Role | Use |
 | --- | --- |
-| `page` | The page, fields, the selected row of the job list. |
-| `surface` | The job list, output blocks. |
+| `page` | The page, fields, the selected row of the chat list. |
+| `surface` | The chat list, output blocks. |
 | `surface-hover` | A row or quiet button under the pointer. |
 | `ink` | Main text, primary buttons, the focus ring. |
 | `ink-muted` | Secondary text: status lines, hints, times. |
@@ -50,12 +50,12 @@ Colours are roles. Use the role, never a value.
 | `outline` | The edge of fields and switches. |
 | `hairline` | Decorative dividers only. Never the only sign of a boundary. |
 | `danger`, `danger-tint` | Things that went wrong or cannot be undone. Never decoration. |
-| `jam`, `jam-solid`, `jam-tint`, `on-jam` | The current job's colour, at lid, block and background strength, and what sits on the solid. |
+| `jam`, `jam-solid`, `jam-tint`, `on-jam` | The current chat's colour, at lid, block and background strength, and what sits on the solid. |
 
 - Text is `ink` or `ink-muted`. Jam colours are never used for running text.
-- A part never names a jam colour. It sits inside an element carrying the job's `data-jam` and uses `jam`, `jam-solid` and `jam-tint`.
-- A job's colour comes from the job's record. The page never chooses or changes it.
-- Jam colours tell jobs apart and mean nothing else. Status is the lid's shape and its word.
+- A part never names a jam colour. It sits inside an element carrying the chat's `data-jam` and uses `jam`, `jam-solid` and `jam-tint`.
+- A chat's colour comes from the chat's record. The page never chooses or changes it.
+- Jam colours tell chats apart and mean nothing else. Status is the lid's shape and its word.
 - `jam-solid` is only for a request that waits on the owner.
 - Light and dark are the same roles. The page follows the device unless the owner overrides it. Nothing is styled for one theme only.
 
@@ -64,7 +64,7 @@ Colours are roles. Use the role, never a value.
 - Titles use the display face (`font-display`) at `text-title-sm` to `text-title-xl`. At most one `text-title-xl` per screen.
 - Everything read uses the sans face (`font-sans`): `text-body` for messages, `text-ui` for controls and rows, `text-small` for status lines, hints and errors. Nothing is smaller than `text-small`.
 - `font-mono` with `text-output` is only for sandbox output and commands.
-- Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected job. No italics for emphasis, no underline except on links, no capitals for emphasis.
+- Emphasis is weight: `font-semibold` for labels, `font-bold` for buttons and the selected chat. No italics for emphasis, no underline except on links, no capitals for emphasis.
 - Running text is at most `max-w-prose` wide.
 - Fonts are packed into the build. The page never loads a font from another host.
 
@@ -75,8 +75,8 @@ Colours are roles. Use the role, never a value.
 - Lids are `size-lid-sm`, `size-lid-md`, `size-lid-lg` or `size-lid-xl`.
 - Buttons, fields and switches are `rounded-pill`. Blocks use `rounded-sm` to `rounded-xl`.
 - Boundaries are colour fills and 2 px outlines. `shadow-float` is the only shadow and is only for things that float over the page: menus, popovers, dialogs, toasts.
-- There is one breakpoint, `wide:`. Below it the page is one column with the other jobs as small lids in a top bar. From it up the job list sits beside the conversation.
-- On a job's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
+- There is one breakpoint, `wide:`. Below it the page is one column with the other chats as small lids in a top bar. From it up the chat list sits beside the conversation.
+- On a chat's screen the JobHeading and the MessageBox stay fixed and the conversation scrolls between them. It opens at the newest message, or at the top of a request block that is taller than the space. In a window under 30rem tall nothing is fixed.
 - The JobHeading is small because it is fixed: `size-lid-lg` with `text-title-lg` from `wide:` up, `size-lid-md` with bold `text-ui` below it.
 
 ## Motion
@@ -89,6 +89,7 @@ Colours are roles. Use the role, never a value.
 ## Styling
 
 - Styles are Tailwind classes from the theme. The theme clears Tailwind's own scales, so a class exists only if the design system defines it.
+- Every area that scrolls is `relative`, so words hidden for screen readers stay inside it and cannot make the whole page scroll.
 - Arbitrary values in square brackets, such as `text-[13px]` or `bg-[#fff]`, are not allowed.
 - Parts do not write inline `style` attributes, because they bypass the theme.
 - A new value is added to the theme and its token file first, by pull request, with a usage note. It is never typed into a part.
@@ -97,7 +98,7 @@ Colours are roles. Use the role, never a value.
 
 - Use an existing part before making a new one: Button, Link, Field, MessageBox, Switch, RadioGroup, Select, SearchSelect, Lid, JobListItem, JobHeading, JobBar, Message, Step, RequestBlock, Banner, Toast, EmptyState, Dialog, Menu, ListRow, Tag, Section, EntryCard.
 - Parts with complex behaviour (dialog, menu, select, searchable select, popover, tooltip, tabs, toast) are built on React Aria Components and styled with theme classes. They are never built by hand.
-- Stopping a job, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
+- Stopping a chat, marking it done and ending a device's session act at once, with no confirming dialog. A Dialog is for removing something that cannot be got back.
 - The button on an EntryCard is the full width of the card, and the card carries no explanatory lines.
 - One primary button per view. Danger buttons are outlined, never filled, never first in a row and never the default.
 - A disabled control that the owner may need to understand uses `aria-disabled` and stays focusable, with the reason in text nearby.
@@ -105,7 +106,7 @@ Colours are roles. Use the role, never a value.
 - A lid always has its status word beside it or as its accessible name.
 - A switch shows the word On or Off beside its track. A chosen radio option is bold with a filled ring. State is never colour alone.
 - EntryCard is the only card, and only on signed-out screens. Signed-in screens draw boundaries with rules and fills.
-- Inside a RequestBlock, the exact call and the job's own reason sit on `jam-shade`, the reason in quotation marks.
+- Inside a RequestBlock, the exact call and the chat's own reason sit on `jam-shade`, the reason in quotation marks.
 
 ## Icons
 
