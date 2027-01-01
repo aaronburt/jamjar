@@ -653,6 +653,17 @@ Ask level: Strict
 - Revisit when: The page piece starts.
 - Check: none
 
+### D61 A signed-in device stays signed in for a fixed 24 hours
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: Each signed-in device has a session record (D29). A longer life is convenient; a shorter one limits how long a stolen cookie works.
+- Decision: A session ends 24 hours after sign-in, whether or not it was used. Use does not extend it.
+- Options considered: 30 days without use, as Jammy (rare sign-ins; a stolen cookie in use lasts until ended by hand). 7 days without use. 24 hours fixed (NIST's middle assurance level; daily sign-in). The number is one constant and easy to change.
+- Consequences: A stolen cookie dies within a day whatever happens. The owner signs in every day, by typing the password until passkeys arrive with the page (D60).
+- Revisit when: Daily sign-in proves a burden once passkeys exist.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
