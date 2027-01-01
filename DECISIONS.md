@@ -312,6 +312,17 @@ Ask level: Strict
 - Revisit when: The per-request lookup becomes a measurable cost.
 - Check: none
 
+### D30 The classifier reads the owner's words, the call and the stated reason
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: The classifier (D25) judges MCP calls only, not sandbox commands. The owner said it needs what they asked for, the call and its target, and the job model's reason. Tool results such as web pages are where hostile text arrives.
+- Decision: For each MCP call the classifier reads the owner's messages in the job, the proposed call with its target, and the job model's stated reason. It does not read tool results.
+- Options considered: Owner's words, call and reason (hostile text never reaches the judge, cheapest; fair follow-ups to a page may be refused; easy to undo). The whole conversation (fewer false alarms; hostile text can sway the judge, cost grows with the job; easy to undo).
+- Consequences: Attacker-written text cannot reach the judge and each check is small. The judge treats the stated reason as a claim to check against the owner's request, and may refuse a fair call that follows from something the agent read.
+- Revisit when: False refusals on multi-step jobs become frequent.
+- Check: none
+
 ## Proposed
 
 ## Delegations
