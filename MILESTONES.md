@@ -1,7 +1,7 @@
 # Milestones
 
 Source: DECISIONS.md, D1 to D62
-Status: Draft, not confirmed
+Status: Confirmed 2027-01-01
 
 ## Order
 - Wave 1: M1
@@ -84,6 +84,8 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 ### Work
 - [ ] Passkey registration and sign-in: the server addresses with go-webauthn and the page's screens, built together and tried in a real browser (D10, D39, D55, D60) [blocked: whether a passkey alone signs the owner in, and the tool that drives a real browser in checks]
 - [ ] Signed-in devices screen in the page, with a way to end each one (D29, D61)
+
+D60 says passkeys are built in the piece that adds the page. The owner confirmed on 2027-01-01 that they stay here: after the page of M1 exists, and tried in a real browser.
 - [ ] Notes in the README on putting a proxy or VPN in front, which passkeys away from localhost need (D28)
 
 ### Tracks
@@ -127,7 +129,6 @@ Shown by the passing format, vet, test and stack checks on pull request 2, which
 - D17 The repository aaronburt/jamjar.
 
 ## Waiting on you
-- D60 says passkeys are built in the piece that adds the page, and the page shell is in M1. Passkeys sit in M4, after the page exists. Confirm that reading, or move them into M1.
 - Pull requests 1 (the record, D18 onward) and 2 (the skeleton) are open and unmerged.
 - Gap: the form of the setup command (D49). Blocks the setup command in M1.
 - Gap: the page's build, test and lint tools. Blocks the page shell in M1.
