@@ -1478,6 +1478,17 @@ Ask level: Strict
 - Revisit when: The levels refuse too much or too little in use.
 - Check: The tests in internal/outside, internal/agent and cmd/jamjar-core.
 
+### D138 Small details inside the web access screens
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building the Settings screen and the allow or deny prompt from the approved drawings raised choices the records did not cover.
+- Decision: The page calls the classifier the safety check. Each web step says who decided, the safety check or the owner. After the first time, the default model is changed only in Settings, and the Start screen links there. The model's name is typed, with no list to pick from, and is saved on leaving the field or pressing Enter. On a phone a job's own screen has no Settings link; the other screens do. After the owner answers, keyboard focus moves to the conversation. The drawn settings for jobs at once, pausing, theme and sign-in wait for the milestones that build them.
+- Options considered: Approve as listed (follows the drawings). Change some.
+- Consequences: Settings is the one place for ordinary settings.
+- Revisit when: Typing model names proves a nuisance.
+- Check: ui/tests/web.spec.ts.
+
 ## Proposed
 
 ## Delegations
