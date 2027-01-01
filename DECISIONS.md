@@ -521,6 +521,17 @@ Ask level: Strict
 - Revisit when: Logging volume becomes heavy enough to measure.
 - Check: none
 
+### D49 One setup command creates the settings file and its keys
+- Date: 2027-01-01
+- Decided by: user
+- Area: running it
+- Context: Secrets live in the settings file (D24), which needs random keys such as the core-to-helper key (D23) before first start. Jammy has the installer run several openssl commands by hand.
+- Decision: A single setup command writes the settings file with fresh random keys. The owner adds only their provider keys.
+- Options considered: One setup command (no weak or mistyped keys, simplest install; one more small program or script to maintain; easy to undo). By hand from the README (nothing to build, each key visible; steps easily skipped or left blank; easy to undo).
+- Consequences: Install is one command plus pasting provider keys. The form of the command is still to be decided.
+- Revisit when: The setup command becomes a burden to keep working across systems.
+- Check: none
+
 ## Proposed
 
 ## Delegations
