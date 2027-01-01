@@ -1126,6 +1126,17 @@ Ask level: Strict
 - Revisit when: Screens start nesting, or the store and router grow past what is comfortable to test.
 - Check: The page's own tests.
 
+### D106 Test the page with Vitest and a real browser
+- Date: 2027-01-01
+- Decided by: user
+- Area: shared techniques
+- Context: The page's first code needs tests (test first). The accessibility standard (D97), phone widths (D98) and themes (D99) can only be checked in a real browser, and passkeys (D60) will need one too.
+- Decision: The page's logic is tested in Vitest 5.1.2 with no fake browser. Every screen is tested in real Chromium with Playwright 1.66.1, with axe-core 4.14.1 checking accessibility.
+- Options considered: Vitest plus a real browser (checks contrast, focus, phone widths, cookies and the live channel as a browser treats them; browser tests take seconds each and GitHub downloads Chromium; easy to undo). Add fake-browser component tests with Testing Library and jsdom (fastest feedback on one component; three more packages, and a fake browser has no layout or colour). Real browser only (one tool; slow for test-first on logic).
+- Consequences: Vitest is MIT, Playwright Apache 2.0, and axe-core Mozilla Public License 2.0, used only in checks and never shipped. How browser tests get a model that answers the same way each time is still to be approved.
+- Revisit when: Components grow complex enough to want tests of their own.
+- Check: The page's test jobs on every pull request (D45).
+
 ## Proposed
 
 ## Delegations
