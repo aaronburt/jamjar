@@ -2422,6 +2422,28 @@ Ask level: Strict
 - Revisit when: Too many or too few notes are suggested.
 - Check: internal/agent/notes_test.go, ui/tests/memory.spec.ts and ui/tests/search.spec.ts
 
+### D227 The owner can give JamJar a name of its own
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: The owner asked that JamJar be only the default title, and that they can name it themselves. Every choice belongs in Settings.
+- Decision: The name is set in Settings, under Appearance, and is saved on leaving the field or pressing Enter. It replaces "JamJar" at the top of the chat list, in the browser tab, in the home page's questions and in "said" and "is writing" for screen readers. Error messages, help about the program and the signed-out pages keep "JamJar". It has up to 30 characters, and emptying it brings "JamJar" back. It is kept as the setting `service_name`.
+- Options considered: Title, tab, questions and replies (errors keep the README's name; two names show when something goes wrong). Everywhere once signed in (one name; errors no longer name the program). The sign-in page as well (anyone who opens the page sees the name).
+- Consequences: New screens choose between the name and "JamJar" by this rule.
+- Revisit when: Two names on one screen confuse.
+- Check: ui/tests/home.spec.ts and internal/server/settings_test.go
+
+### D228 The agent goes by the name its owner chose
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Each chat's model is told "You are JamJar" (D83), which would not match the page once the name is changed (D227).
+- Decision: The starting instructions say "You are" and the chosen name. When the owner has written their own instructions (D221), which replace that text, "Your name is" and the name is added after them. With no name chosen, nothing is added.
+- Options considered: One name for both (the agent knows its name; it goes to the model provider, and chats already under way change too). Only on the page (nothing new is sent; the agent still says JamJar).
+- Consequences: The Instructions section shows its starting text with the chosen name.
+- Revisit when: The owner's own instructions give it another name.
+- Check: internal/agent/permissions_test.go and internal/server/notes_test.go
+
 ## Proposed
 
 ### Search result count

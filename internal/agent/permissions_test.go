@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -176,4 +177,20 @@ func TestTheAgentIsToldTheOwnersNameOnceItIsKnown(t *testing.T) {
 	w.waitForStatus(job.ID, store.StatusDone)
 
 	assert.Equal(t, StandingInstructions+" The owner's name is Sam."+commandsOffInstruction+switchedOffInstruction, w.model.seen()[0].System)
+}
+
+func TestTheAgentGoesByTheNameItsOwnerChose(t *testing.T) {
+	for own, told := range map[string]string{
+		"":             strings.Replace(StandingInstructions, "You are JamJar,", "You are Marmalade,", 1),
+		"Be cheerful.": "Be cheerful. Your name is Marmalade.",
+	} {
+		w := newWebWorld(t, &fakeGate{})
+		require.NoError(t, w.store.SetSetting(t.Context(), ServiceNameSetting, "Marmalade", noon))
+		require.NoError(t, w.store.SetSetting(t.Context(), InstructionsSetting, own, noon))
+		w.start()
+		job := w.limitedJob(store.NewJob{SafetyCheck: true, Web: true})
+		w.waitForStatus(job.ID, store.StatusDone)
+
+		assert.True(t, strings.HasPrefix(w.model.seen()[0].System, told+commandsOffInstruction), w.model.seen()[0].System)
+	}
 }

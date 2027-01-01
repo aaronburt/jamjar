@@ -91,6 +91,7 @@ export interface Settings {
   owner_name: string;
   instructions: string;
   default_instructions: string;
+  service_name: string;
 }
 
 export interface Provider {

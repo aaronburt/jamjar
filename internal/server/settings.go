@@ -19,6 +19,7 @@ const (
 	defaultModelSetting = "default_model"
 	foldStepsSetting    = "fold_steps"
 	maxOwnerName        = 50
+	maxServiceName      = 30
 )
 
 type settingsJSON struct {
@@ -40,6 +41,7 @@ type settingsJSON struct {
 	NoteLength           int    `json:"note_length"`
 	MemorySize           int    `json:"memory_size"`
 	SearchResults        int    `json:"search_results"`
+	ServiceName          string `json:"service_name"`
 }
 
 type settingsEnvelope struct {
@@ -52,7 +54,7 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 	stored := map[string]string{outside.StrictnessSetting: outside.Balanced}
-	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, agent.OwnerNameSetting} {
+	for _, key := range []string{defaultModelSetting, outside.ModelSetting, outside.StrictnessSetting, outside.SwitchSetting, foldStepsSetting, outside.RelaxedSetting, outside.StrictSetting, outside.CommandsSetting, titles.ModelSetting, titles.SwitchSetting, agent.OwnerNameSetting, agent.ServiceNameSetting} {
 		value, set, err := s.store.Setting(r.Context(), key)
 		if err != nil {
 			s.writeInternalError(w, r, err)
@@ -71,7 +73,7 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		numbers[limit.Setting] = number
 	}
-	instructions, err := agent.CurrentInstructions(r.Context(), s.store)
+	instructions, starting, err := agent.Instructions(r.Context(), s.store)
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -91,10 +93,11 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 		AutomaticSummaries:   stored[titles.SwitchSetting] != outside.SwitchOff,
 		OwnerName:            stored[agent.OwnerNameSetting],
 		Instructions:         instructions,
-		DefaultInstructions:  agent.StandingInstructions,
+		DefaultInstructions:  starting,
 		NoteLength:           numbers[store.NoteLength.Setting],
 		MemorySize:           numbers[store.MemorySize.Setting],
 		SearchResults:        numbers[store.SearchResults.Setting],
+		ServiceName:          stored[agent.ServiceNameSetting],
 	}})
 }
 
@@ -117,6 +120,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NoteLength           *int    `json:"note_length"`
 		MemorySize           *int    `json:"memory_size"`
 		SearchResults        *int    `json:"search_results"`
+		ServiceName          *string `json:"service_name"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -166,13 +170,20 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		changes[asked.setting] = strings.TrimSpace(*asked.rules)
 	}
-	if request.OwnerName != nil {
-		name := strings.Join(strings.Fields(*request.OwnerName), " ")
-		if name == "" || utf8.RuneCountInString(name) > maxOwnerName {
-			s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("owner_name must have 1 to %d characters.", maxOwnerName))
+	for _, asked := range []struct {
+		setting     string
+		name        *string
+		least, most int
+	}{{agent.OwnerNameSetting, request.OwnerName, 1, maxOwnerName}, {agent.ServiceNameSetting, request.ServiceName, 0, maxServiceName}} {
+		if asked.name == nil {
+			continue
+		}
+		name := strings.Join(strings.Fields(*asked.name), " ")
+		if length := utf8.RuneCountInString(name); length < asked.least || length > asked.most {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("%s must have %d to %d characters.", asked.setting, asked.least, asked.most))
 			return
 		}
-		changes[agent.OwnerNameSetting] = name
+		changes[asked.setting] = name
 	}
 	for _, asked := range []struct {
 		limit  agent.Limit
@@ -194,7 +205,12 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, r, http.StatusBadRequest, "invalid_request", fmt.Sprintf("instructions must have 1 to %d characters.", agent.MaxInstructions))
 			return
 		}
-		if own == agent.StandingInstructions {
+		_, starting, err := agent.Instructions(r.Context(), s.store)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		if own == starting {
 			own = ""
 		}
 		changes[agent.InstructionsSetting] = own

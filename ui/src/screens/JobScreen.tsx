@@ -18,6 +18,7 @@ import {
   statusLine,
 } from "../core/words";
 import { Banner } from "../parts/Banner";
+import { useServiceName } from "../parts/ServiceName";
 import { Conversation } from "../parts/Conversation";
 import { NoteRequestBlock } from "../parts/NoteRequestBlock";
 import { Lid } from "../parts/Lid";
@@ -97,6 +98,7 @@ export function JobScreen({
   found,
   titleRef,
 }: JobScreenProps) {
+  const name = useServiceName();
   const now = useNow();
   const [ending, setEnding] = useState<"stop" | "markDone">();
   const [endProblem, setEndProblem] = useState<{
@@ -341,7 +343,7 @@ export function JobScreen({
           `This chat is waiting for you. ${asked}`
         ) : latestReply ? (
           <>
-            JamJar said: <SpokenReply text={latestReply.text} />
+            {name} said: <SpokenReply text={latestReply.text} />
           </>
         ) : null}
       </output>

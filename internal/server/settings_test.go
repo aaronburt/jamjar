@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,7 +12,7 @@ import (
 	"github.com/aaronburt/jamjar/internal/agent"
 )
 
-const untouchedInstructions = `,"instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","note_length":500,"memory_size":8192,"search_results":50`
+const untouchedInstructions = `,"service_name":"","instructions":"` + agent.StandingInstructions + `","default_instructions":"` + agent.StandingInstructions + `","note_length":500,"memory_size":8192,"search_results":50`
 
 func TestSettingsStartWithNoDefaultModel(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
@@ -147,4 +148,18 @@ func TestTheOwnersNameIsKeptTrimmed(t *testing.T) {
 	for _, refused := range []string{"", "   ", strings.Repeat("é", 51)} {
 		requireError(t, h.do(http.MethodPut, "/api/settings", `{"owner_name":"`+refused+`"}`, cookie), http.StatusBadRequest, "invalid_request")
 	}
+}
+
+func TestTheServicesOwnNameCanBeSetAndEmptied(t *testing.T) {
+	h := newHarness(t, "http://localhost:8080")
+	cookie := h.signedInWithAModel()
+
+	for given, kept := range map[string]string{" Aunt \n Marmalade ": "Aunt Marmalade", strings.Repeat("é", 30): strings.Repeat("é", 30), "  ": "", "": ""} {
+		body, err := json.Marshal(map[string]string{"service_name": given})
+		require.NoError(t, err)
+		changed := h.do(http.MethodPut, "/api/settings", string(body), cookie)
+		require.Equal(t, http.StatusOK, changed.Code, changed.Body.String())
+		assert.Contains(t, h.do(http.MethodGet, "/api/settings", "", cookie).Body.String(), `"service_name":"`+kept+`"`)
+	}
+	requireError(t, h.do(http.MethodPut, "/api/settings", `{"service_name":"`+strings.Repeat("é", 31)+`"}`, cookie), http.StatusBadRequest, "invalid_request")
 }

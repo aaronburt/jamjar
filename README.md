@@ -55,6 +55,8 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
+You can give JamJar a name of its own in Settings, under Appearance. The page's title and the agent then use it.
+
 JamJar also asks for your name before your first chat. It shows beside Settings, where you can change it by pressing it, and it is sent to a chat's model with every call.
 
 Chats run on one default model, named as provider/model, such as `opencode-go/deepseek-v4.1-flash` or `ollama/qwen3`, and chosen in the page: on the first start, then in Settings, under Models. Pick a provider that is turned on, then one of its models. Where a provider gives no list, type the model's name. A chat cannot be started until it is set.

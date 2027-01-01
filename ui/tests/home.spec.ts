@@ -114,3 +114,47 @@ signedInTest(
     }
   },
 );
+
+signedInTest(
+  "the owner can give JamJar a name of its own, and take it back",
+  async ({ page, standIn, isMobile, complaints }) => {
+    standIn.replies.push({ pieces: ["Hello."] });
+    const chat = await startChat(page, "Say hello");
+    await page.goto("/settings/appearance");
+    const name = page.getByLabel("JamJar’s name");
+    await expect(name).toHaveAttribute("placeholder", "JamJar");
+    await name.fill("n".repeat(31));
+    await name.press("Enter");
+    await expect(name).toHaveAccessibleDescription(
+      "That name has 31 characters. It can have at most 30.",
+    );
+    await expectAccessible(page);
+    await name.fill("Aunt Marmalade");
+    await name.press("Enter");
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await expect(page).toHaveTitle("Appearance settings · Aunt Marmalade");
+
+    await page.goto(chat);
+    await expect(
+      page.getByRole("heading", { name: "Aunt Marmalade said" }),
+    ).toBeAttached();
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "What should Aunt Marmalade do?" }),
+    ).toBeVisible();
+    await page.goto(isMobile ? "/chats" : "/");
+    await expect(
+      page.getByText("Aunt Marmalade", { exact: true }).filter({
+        visible: true,
+      }),
+    ).toBeVisible();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.goto("/settings/appearance");
+    await name.fill("");
+    await name.press("Tab");
+    await expect(page).toHaveTitle("Appearance settings · JamJar");
+    expect(complaints).toEqual([]);
+  },
+);

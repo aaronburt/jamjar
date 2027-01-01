@@ -2,7 +2,11 @@ package agent
 
 import "github.com/aaronburt/jamjar/internal/store"
 
-const OwnerNameSetting = "owner_name"
+const (
+	OwnerNameSetting   = "owner_name"
+	ServiceNameSetting = "service_name"
+	defaultServiceName = "JamJar"
+)
 
 type Limit = store.Limit
 
