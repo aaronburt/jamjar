@@ -22,6 +22,7 @@ type jobBody struct {
 	Status      string `json:"status"`
 	StatusNote  string `json:"status_note"`
 	Model       string `json:"model"`
+	Thinking    string `json:"thinking"`
 	SafetyCheck bool   `json:"safety_check"`
 	Web         bool   `json:"web"`
 	Commands    bool   `json:"commands"`

@@ -340,28 +340,40 @@ function Models({ state, settings, jobs, onSave, onDone }: ModelsProps) {
             title="New chats"
             user="new chats use"
             current={settings.default_model}
-            onSave={(default_model) => onSave({ default_model })}
+            level={settings.default_model_thinking}
+            onSave={(default_model, default_model_thinking) =>
+              onSave({ default_model, default_model_thinking })
+            }
           />
           <ModelRow
             {...picking}
             title="Safety check"
             user="it uses"
             current={settings.classifier_model}
-            onSave={(classifier_model) => onSave({ classifier_model })}
+            level={settings.classifier_model_thinking}
+            onSave={(classifier_model, classifier_model_thinking) =>
+              onSave({ classifier_model, classifier_model_thinking })
+            }
           />
           <ModelRow
             {...picking}
             title="Chat titles"
             user="they use"
             current={settings.title_model}
-            onSave={(title_model) => onSave({ title_model })}
+            level={settings.title_model_thinking}
+            onSave={(title_model, title_model_thinking) =>
+              onSave({ title_model, title_model_thinking })
+            }
           />
           <ModelRow
             {...picking}
             title="Home page heading"
             user="it uses"
             current={settings.heading_model}
-            onSave={(heading_model) => onSave({ heading_model })}
+            level={settings.heading_model_thinking}
+            onSave={(heading_model, heading_model_thinking) =>
+              onSave({ heading_model, heading_model_thinking })
+            }
           />
         </Rows>
       </Section>

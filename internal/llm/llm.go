@@ -17,6 +17,8 @@ import (
 
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
+
+	"github.com/aaronburt/jamjar/internal/thinking"
 )
 
 const (
@@ -102,6 +104,7 @@ type Tool struct {
 
 type Request struct {
 	Model           string
+	Thinking        string
 	Session         string
 	System          string
 	Messages        []Message
@@ -135,6 +138,7 @@ func (e *Error) Error() string {
 type Client struct {
 	account *account
 	bifrost *bifrost.Bifrost
+	levels  *levels
 }
 
 func SplitModel(id string) (provider, model string, ok bool) {
@@ -164,7 +168,12 @@ func New(ctx context.Context, providers map[string]Provider, logger *slog.Logger
 			return nil, err
 		}
 	}
-	client := &Client{account: &account{providers: maps.Clone(providers)}}
+	list, err := thinking.Load()
+	if err != nil {
+		return nil, err
+	}
+	client := &Client{account: &account{providers: maps.Clone(providers)}, levels: &levels{packed: list}}
+	schemas.SetCapabilityResolver(client.levels.capabilities)
 	started, err := bifrost.Init(ctx, schemas.BifrostConfig{
 		Account: client.account,
 		Logger:  &bifrostLogger{logger: logger},
@@ -212,6 +221,7 @@ func (c *Client) Stream(ctx context.Context, request Request) iter.Seq2[Piece, e
 			return
 		}
 
+		request.Thinking = c.usableLevel(ctx, request.Model, request.Thinking)
 		chatRequest, err := chatRequest(provider, model, request)
 		if err != nil {
 			yield(Piece{}, err)
@@ -371,10 +381,13 @@ func chatRequest(provider, model string, request Request) (*schemas.BifrostChatR
 	}
 
 	chat := &schemas.BifrostChatRequest{Provider: schemas.ModelProvider(provider), Model: model, Input: messages}
-	if request.MaxOutputTokens == 0 && len(request.Tools) == 0 {
+	if request.MaxOutputTokens == 0 && len(request.Tools) == 0 && request.Thinking == "" {
 		return chat, nil
 	}
 	chat.Params = &schemas.ChatParameters{}
+	if request.Thinking != "" {
+		chat.Params.Reasoning = &schemas.ChatReasoning{Effort: &request.Thinking}
+	}
 	if request.MaxOutputTokens > 0 {
 		chat.Params.MaxCompletionTokens = &request.MaxOutputTokens
 	}

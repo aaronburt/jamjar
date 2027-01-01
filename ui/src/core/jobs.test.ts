@@ -22,6 +22,7 @@ function job(id: string, change: Partial<Job> = {}): Job {
     status: "running",
     status_note: "",
     model: "openai/test-model",
+    thinking: "",
     safety_check: true,
     web: true,
     commands: true,
@@ -63,7 +64,9 @@ function jobsAnswering(
 
 const settings: Settings = {
   default_model: "openai/test-model",
+  default_model_thinking: "",
   classifier_model: "openai/checker",
+  classifier_model_thinking: "",
   classifier_strictness: "balanced",
   web_access: true,
   fold_steps: true,
@@ -71,12 +74,14 @@ const settings: Settings = {
   classifier_strict_about: "",
   check_commands: false,
   title_model: "",
+  title_model_thinking: "",
   automatic_summaries: true,
   owner_name: "Sam",
   instructions: "You are JamJar.",
   default_instructions: "You are JamJar.",
   service_name: "",
   heading_model: "",
+  heading_model_thinking: "",
   suggested_heading: true,
   heading_morning: "05:00",
   heading_afternoon: "12:00",
@@ -365,6 +370,19 @@ test("new limits for memory bring the notes up to date", async () => {
   await jobs.saveSettings({ numbers: { note_length: 200 } });
   expect(calls.at(-1)?.slice(0, 2)).toEqual(["GET", "/api/notes"]);
   expect(store.get().memory).toEqual(memory);
+});
+
+test("how a model thinks is read, and an answer that fails is missing", async () => {
+  const answer = { levels: ["low", "high"], default: "high" };
+  const { jobs } = jobsAnswering((_, address) => {
+    if (address === "/api/thinking?model=openrouter%2Forg%2Fthinker") {
+      return answer;
+    }
+    throw new ApiError(502, "failed");
+  });
+
+  expect(await jobs.thinking("openrouter/org/thinker")).toEqual(answer);
+  expect(await jobs.thinking("openai/other")).toBeUndefined();
 });
 
 test("a provider's models are read, and a list that fails is missing", async () => {

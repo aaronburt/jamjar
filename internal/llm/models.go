@@ -55,6 +55,7 @@ func (c *Client) Models(ctx context.Context, provider string) ([]string, error) 
 	if failure != nil {
 		return nil, providerError(ctx, failure)
 	}
+	c.levels.list(provider, listed.Data)
 	var models []string
 	for _, model := range listed.Data {
 		if canWorkOnJobs(model) {

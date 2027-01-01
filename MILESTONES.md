@@ -132,6 +132,18 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] The new settings, with the rarely changed ones folded under More (D239 to D242, D244)
 - [x] The sign-in limits, within safe ranges (D243)
 
+## Thinking levels
+- Goal: The owner picks how hard a model thinks, under every model picker, from the levels that model takes.
+- Depends on: Every default in Settings.
+- Exit check: `go test ./internal/thinking ./internal/llm ./internal/server ./cmd/thinking-list` and `npm run test:browser -- thinking.spec` pass, and the thinking-levels workflow runs once on GitHub.
+- Status: In progress
+- Placed by: user
+
+### Work
+- [x] The packed list of levels with its hash, and the program that renews it (D249, D250)
+- [x] A level for each chat and each model in Settings (D251, D252)
+- [ ] The workflow's first run, possible only once it is on main (D249)
+
 ## M5 Everyday sandbox software
 - Goal: A job can use Python with its data and document libraries, Node, git, and the PDF, image and archive tools, with no internet.
 - Depends on: M1

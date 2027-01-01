@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/aaronburt/jamjar/internal/agent"
+	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
 	"github.com/aaronburt/jamjar/internal/store"
 	"github.com/aaronburt/jamjar/internal/titles"
@@ -29,6 +30,7 @@ type jobJSON struct {
 	Status      string `json:"status"`
 	StatusNote  string `json:"status_note"`
 	Model       string `json:"model"`
+	Thinking    string `json:"thinking"`
 	SafetyCheck bool   `json:"safety_check"`
 	Web         bool   `json:"web"`
 	Commands    bool   `json:"commands"`
@@ -66,6 +68,7 @@ type messageRequest struct {
 
 type jobChangeRequest struct {
 	Model       *string `json:"model"`
+	Thinking    *string `json:"thinking"`
 	SafetyCheck *bool   `json:"safety_check"`
 	Web         *bool   `json:"web"`
 	Commands    *bool   `json:"commands"`
@@ -92,6 +95,7 @@ func toJobJSON(job store.Job) jobJSON {
 		Status:      job.Status,
 		StatusNote:  job.StatusNote,
 		Model:       job.Model,
+		Thinking:    job.Thinking,
 		SafetyCheck: job.SafetyCheck,
 		Web:         job.Web,
 		Commands:    job.Commands,
@@ -229,6 +233,14 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 		}
 		asked.Model = model
 	}
+	usual, _, err := s.store.Setting(r.Context(), llm.ThinkingSetting(defaultModelSetting))
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return
+	}
+	if asked.Thinking, ok = s.thinkingFor(w, r, asked.Model, request.Thinking, usual); !ok {
+		return
+	}
 	job, first, err := s.store.CreateJob(r.Context(), asked, s.now())
 	if errors.Is(err, store.ErrFileMissing) {
 		s.writeFileMissing(w, r)
@@ -259,6 +271,17 @@ func (s *server) putJob(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.changeIsValid(w, r, request) {
 		return
+	}
+	if request.Model != nil || request.Thinking != nil {
+		model := job.Model
+		if request.Model != nil {
+			model = *request.Model
+		}
+		level, ok := s.thinkingFor(w, r, model, request.Thinking, job.Thinking)
+		if !ok {
+			return
+		}
+		request.Thinking = &level
 	}
 	job, found, err := s.store.ChangeJob(r.Context(), job.ID, store.JobChange(request))
 	if err != nil {

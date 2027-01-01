@@ -10,6 +10,7 @@ import (
 
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/providers"
+	"github.com/aaronburt/jamjar/internal/thinking"
 )
 
 const (
@@ -20,6 +21,7 @@ const (
 type ModelLister interface {
 	Providers() []string
 	Models(ctx context.Context, provider string) ([]string, error)
+	Thinking(ctx context.Context, model string) (thinking.Choice, error)
 }
 
 type ProviderKeeper interface {
