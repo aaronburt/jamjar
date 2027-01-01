@@ -20,7 +20,6 @@ import (
 
 const (
 	maxOutputTokens = 8192
-	sessionName     = "jamjar-job-%d"
 
 	standingInstructions = "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do."
 
@@ -194,7 +193,7 @@ func (r *Runner) endRun(ctx context.Context, jobID int64, status, note string, s
 }
 
 func (r *Runner) runGuarded(ctx context.Context, job store.Job) {
-	progress := r.live.Follow(job.ID)
+	progress := r.live.Follow(job)
 	defer progress.End()
 	defer func() {
 		fault := recover()
@@ -327,7 +326,7 @@ func lastMessageID(rows []store.Message) int64 {
 func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Message, progress *live.Run) (string, *llm.End, error) {
 	request := llm.Request{
 		Model:           job.Model,
-		Session:         fmt.Sprintf(sessionName, job.ID),
+		Session:         job.PublicID,
 		System:          standingInstructions,
 		Messages:        conversation,
 		MaxOutputTokens: maxOutputTokens,

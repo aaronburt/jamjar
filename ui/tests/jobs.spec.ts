@@ -1,9 +1,11 @@
 import {
+  chatAddress,
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
   expectPageStaysPut,
   signedInTest,
+  startChat,
   test,
 } from "./core";
 import { gate } from "./stand-in";
@@ -45,7 +47,7 @@ test("the first start asks for a provider, then a model, then a job", async ({
   await box.fill("Say hello");
   await box.press("Enter");
 
-  await expect(page).toHaveURL("/chats/1");
+  await expect(page).toHaveURL(chatAddress);
   await expect(page.getByRole("heading", { name: "Say hello" })).toBeFocused();
   await expect(page).toHaveTitle("Say hello · JamJar");
   await expect(page.getByRole("main")).toContainText(/Done at \d\d:\d\d/);
@@ -158,9 +160,8 @@ signedInTest(
   "the jobs are listed newest first, and each opens",
   async ({ page, standIn }) => {
     standIn.replies.push({ pieces: ["One."] }, { pieces: ["Two."] });
-    for (const message of ["First job", "Second job"]) {
-      await page.request.post("/api/jobs", { data: { message } });
-    }
+    const first = await startChat(page, "First job");
+    await startChat(page, "Second job");
     await page.goto("/chats");
     const list = page.getByRole("main").getByRole("listitem");
     await expect(list).toHaveText([/Second job.*Done/, /First job.*Done/]);
@@ -168,7 +169,7 @@ signedInTest(
 
     await list.nth(1).getByRole("link").click();
 
-    await expect(page).toHaveURL("/chats/1");
+    await expect(page).toHaveURL(first);
     await expect(
       page.getByRole("heading", { name: "First job" }),
     ).toBeFocused();
@@ -180,11 +181,15 @@ signedInTest(
 );
 
 signedInTest("a job that does not exist says so", async ({ page }) => {
-  await page.goto("/chats/99");
+  await startChat(page, "Say hello");
+  await page.goto("/chats/1");
 
   await expect(
     page.getByRole("heading", { name: "There is no such chat" }),
   ).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(
+    "There is no chat at this address.",
+  );
   await expectAccessible(page);
 });
 
@@ -193,7 +198,7 @@ signedInTest(
   async ({ page, standIn }) => {
     const answer = gate();
     standIn.replies.push({ pieces: ["Here it is."], before: answer.closed });
-    await page.request.post("/api/jobs", { data: { message: "Wait for me" } });
+    const chat = await startChat(page, "Wait for me");
     let drop: (() => void) | undefined;
     let refuse = false;
     await page.routeWebSocket("/api/live", (socket) => {
@@ -204,7 +209,7 @@ signedInTest(
       socket.connectToServer();
       drop = () => void socket.close();
     });
-    await page.goto("/chats/1");
+    await page.goto(chat);
     await expect(
       page.getByRole("heading", { name: "Wait for me" }),
     ).toBeVisible();
@@ -227,10 +232,8 @@ signedInTest(
     standIn.replies.push({
       pieces: [`${"A line of a long reply.\n".repeat(200)}The very end.`],
     });
-    await page.request.post("/api/jobs", {
-      data: { message: "W".repeat(80) },
-    });
-    await page.goto("/chats/1");
+    const chat = await startChat(page, "W".repeat(80));
+    await page.goto(chat);
 
     await expect(
       page.getByRole("article").getByText("The very end."),

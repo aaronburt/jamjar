@@ -63,7 +63,7 @@ export function signedInTitle(screen: Screen, state: JobsState): string {
       if (reading === "missing") {
         return "There is no such chat";
       }
-      return job?.title ?? `Chat ${screen.id}`;
+      return job?.title ?? "Chat";
     }
   }
 }
@@ -165,7 +165,7 @@ export function SignedIn({
           return (
             <Plain title={title} titleRef={titleRef}>
               <p className="max-w-prose text-body">
-                Nothing has the number {screen.id}.{" "}
+                There is no chat at this address.{" "}
                 <Link to="/" className={textLink}>
                   Go to Start a chat
                 </Link>

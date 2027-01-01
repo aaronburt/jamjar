@@ -205,6 +205,12 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 
 	status, answer = send(http.MethodPost, "/api/jobs", `{"message":"What is here?"}`)
 	require.Equal(t, http.StatusCreated, status, answer)
+	var started struct {
+		Job struct {
+			ID string `json:"id"`
+		} `json:"job"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(answer), &started))
 
 	var watched []string
 	for len(watched) == 0 || watched[len(watched)-1] != "job done" {
@@ -239,7 +245,7 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 		} `json:"messages"`
 	}
 	require.Eventually(t, func() bool {
-		status, answer = send(http.MethodGet, "/api/jobs/1", "")
+		status, answer = send(http.MethodGet, "/api/jobs/"+started.Job.ID, "")
 		require.Equal(t, http.StatusOK, status, answer)
 		require.NoError(t, json.Unmarshal([]byte(answer), &read))
 		return read.Job.Status == "done"

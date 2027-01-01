@@ -26,7 +26,7 @@ const (
 type liveBody struct {
 	Type    string       `json:"type"`
 	Job     *jobBody     `json:"job"`
-	JobID   int64        `json:"job_id"`
+	JobID   string       `json:"job_id"`
 	Message *messageBody `json:"message"`
 	Check   *checkBody   `json:"check"`
 	Source  string       `json:"source"`
@@ -134,7 +134,7 @@ func TestTheLiveChannelSendsJobsMessagesAndLiveTextInTheApprovedShape(t *testing
 	assert.Equal(t, "Tidy the notes", first.Message.Text)
 	assert.Equal(t, liveBody{Type: "message", JobID: started.ID, Message: first.Message}, first)
 
-	run := h.live.Follow(started.ID)
+	run := h.live.Follow(h.stored(started))
 	run.Begin(live.SourceReply)
 	run.Write("Let me ")
 	run.Write("look.")
@@ -145,7 +145,7 @@ func TestTheLiveChannelSendsJobsMessagesAndLiveTextInTheApprovedShape(t *testing
 	assert.Equal(t, liveBody{Type: "live", JobID: started.ID, Source: "command", Text: "a.txt\n", Start: true}, readLive(t, conn))
 
 	tokens := 7
-	saved := store.Message{ID: 9, JobID: started.ID, Role: store.RoleAgent, Text: "Done.", Content: `{"tool_calls":[]}`, InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: h.now}
+	saved := store.Message{ID: 9, JobID: h.stored(started).ID, JobPublicID: started.ID, Role: store.RoleAgent, Text: "Done.", Content: `{"tool_calls":[]}`, InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: h.now}
 	h.live.MessageSaved(saved)
 	assert.Equal(t, liveBody{Type: "message", JobID: started.ID, Message: &messageBody{
 		ID: 9, Role: "agent", Text: "Done.", InputTokens: &tokens, OutputTokens: &tokens, CreatedAt: "2027-01-01T12:00:00Z",
@@ -156,17 +156,17 @@ func TestAReplyAndAStopAreAnnouncedOnTheLiveChannel(t *testing.T) {
 	h := newHarness(t, publicAddress)
 	cookie := h.signedInWithAModel()
 	started := h.startJob(cookie, "Tidy the notes")
-	require.NoError(t, h.store.SetJobStatus(context.Background(), started.ID, store.StatusWaiting, h.now))
+	require.NoError(t, h.store.SetJobStatus(context.Background(), h.stored(started).ID, store.StatusWaiting, h.now))
 	conn := h.watchLive(cookie)
 
-	response := h.do(http.MethodPost, "/api/jobs/1/messages", withMessage("And the drafts"), cookie)
+	response := h.do(http.MethodPost, "/api/jobs/"+started.ID+"/messages", withMessage("And the drafts"), cookie)
 	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
 	added := decode[jobResponse](t, response)
-	assert.Equal(t, liveBody{Type: "message", JobID: 1, Message: added.Message}, readLive(t, conn))
+	assert.Equal(t, liveBody{Type: "message", JobID: started.ID, Message: added.Message}, readLive(t, conn))
 	assert.Equal(t, liveBody{Type: "job", Job: &added.Job}, readLive(t, conn))
 	assert.Equal(t, "queued", added.Job.Status)
 
-	response = h.do(http.MethodPost, "/api/jobs/1/stop", "", cookie)
+	response = h.do(http.MethodPost, "/api/jobs/"+started.ID+"/stop", "", cookie)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	stopped := decode[jobResponse](t, response).Job
 	assert.Equal(t, liveBody{Type: "job", Job: &stopped}, readLive(t, conn))
@@ -175,14 +175,14 @@ func TestAReplyAndAStopAreAnnouncedOnTheLiveChannel(t *testing.T) {
 func TestAPageThatConnectsMidReplyGetsTheTextSoFar(t *testing.T) {
 	h := newHarness(t, publicAddress)
 	cookie := h.setFirstPassword()
-	run := h.live.Follow(4)
+	run := h.live.Follow(store.Job{ID: 4, PublicID: "four"})
 	run.Begin(live.SourceReply)
 	run.Write("Let me ")
 	run.Write("look.")
 
 	conn := h.watchLive(cookie)
 
-	assert.Equal(t, liveBody{Type: "live", JobID: 4, Source: "reply", Text: "Let me look.", Start: true}, readLive(t, conn))
+	assert.Equal(t, liveBody{Type: "live", JobID: "four", Source: "reply", Text: "Let me look.", Start: true}, readLive(t, conn))
 }
 
 func TestTheLiveChannelClosesWhenItsSessionEnds(t *testing.T) {

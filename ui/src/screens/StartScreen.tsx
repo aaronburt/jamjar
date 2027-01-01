@@ -31,7 +31,7 @@ interface StartScreenProps {
   state: JobsState;
   jobs: Jobs;
   titleRef: Ref<HTMLHeadingElement>;
-  onStarted: (id: number) => void;
+  onStarted: (id: string) => void;
 }
 
 function webAccess(settings: Settings): string {

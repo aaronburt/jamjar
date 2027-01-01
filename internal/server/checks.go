@@ -46,9 +46,12 @@ func toCheckJSON(check store.Check) (checkJSON, error) {
 }
 
 func (s *server) postCheckAnswer(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(r)
+	job, ok := s.jobOrRefusal(w, r)
+	if !ok {
+		return
+	}
 	checkID, err := strconv.ParseInt(r.PathValue("check"), 10, 64)
-	if !ok || err != nil {
+	if err != nil {
 		s.writeJobNotFound(w, r)
 		return
 	}
@@ -62,7 +65,7 @@ func (s *server) postCheckAnswer(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "answer must be allowed or denied.")
 		return
 	}
-	job, check, err := s.store.AnswerCheck(r.Context(), id, checkID, request.Answer, s.now())
+	job, check, err := s.store.AnswerCheck(r.Context(), job.ID, checkID, request.Answer, s.now())
 	if errors.Is(err, store.ErrCheckNotWaiting) {
 		s.writeError(w, r, http.StatusConflict, "check_not_waiting", "This call is no longer waiting for an answer.")
 		return

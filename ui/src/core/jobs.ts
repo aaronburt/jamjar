@@ -5,7 +5,7 @@ export type JobStatus =
   "queued" | "running" | "waiting" | "done" | "failed" | "stopped";
 
 export interface Job {
-  id: number;
+  id: string;
   title: string;
   status: JobStatus;
   status_note: string;
@@ -70,18 +70,18 @@ export interface LiveText {
 
 export type LiveEvent =
   | { type: "job"; job: Job }
-  | { type: "message"; job_id: number; message: Message }
-  | { type: "check"; job_id: number; check: Check }
+  | { type: "message"; job_id: string; message: Message }
+  | { type: "check"; job_id: string; check: Check }
   | {
       type: "live";
-      job_id: number;
+      job_id: string;
       source: LiveText["source"];
       text: string;
       start?: boolean;
     };
 
 export interface OpenJob {
-  id: number;
+  id: string;
   reading: "reading" | "ready" | "missing" | "failed";
   messages: Message[];
   checks: Check[];
@@ -89,13 +89,13 @@ export interface OpenJob {
 
 export interface JobsState {
   jobs: Job[];
-  olderBefore?: number;
+  olderBefore?: string;
   reading: "reading" | "ready" | "failed";
   settings?: Settings;
   providers: Provider[];
   providersSaved: number;
   open?: OpenJob;
-  live: Record<number, LiveText>;
+  live: Record<string, LiveText>;
   connectionLost: boolean;
 }
 
@@ -119,22 +119,22 @@ export type JobProblem =
 
 export type JobOutcome = { ok: true } | { ok: false; problem: JobProblem };
 export type StartOutcome =
-  { ok: true; id: number } | { ok: false; problem: JobProblem };
+  { ok: true; id: string } | { ok: false; problem: JobProblem };
 
 export interface Jobs {
   load(): Promise<void>;
   loadOlder(): Promise<JobOutcome>;
-  open(id: number): Promise<void>;
+  open(id: string): Promise<void>;
   leave(): void;
   hear(event: LiveEvent): void;
   connection(lost: boolean): void;
   start(message: string): Promise<StartOutcome>;
-  reply(id: number, message: string): Promise<JobOutcome>;
-  stop(id: number): Promise<JobOutcome>;
-  markDone(id: number): Promise<JobOutcome>;
+  reply(id: string, message: string): Promise<JobOutcome>;
+  stop(id: string): Promise<JobOutcome>;
+  markDone(id: string): Promise<JobOutcome>;
   answer(
     check: Check,
-    jobID: number,
+    jobID: string,
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
   saveSettings(settings: Partial<Settings>): Promise<JobOutcome>;
@@ -145,8 +145,8 @@ export interface Jobs {
 }
 
 function withJob(jobs: Job[], job: Job): Job[] {
-  return [...jobs.filter((each) => each.id !== job.id), job].toSorted(
-    (a, b) => b.id - a.id,
+  return [...jobs.filter((each) => each.id !== job.id), job].toSorted((a, b) =>
+    a.id < b.id ? 1 : -1,
   );
 }
 
@@ -155,10 +155,8 @@ function merged<Row extends { id: number }>(rows: Row[], more: Row[]): Row[] {
   return [...byID.values()].toSorted((a, b) => a.id - b.id);
 }
 
-function without(live: JobsState["live"], id: number): JobsState["live"] {
-  return Object.fromEntries(
-    Object.entries(live).filter(([key]) => Number(key) !== id),
-  );
+function without(live: JobsState["live"], id: string): JobsState["live"] {
+  return Object.fromEntries(Object.entries(live).filter(([key]) => key !== id));
 }
 
 function problemOf(error: unknown): JobProblem {
@@ -200,9 +198,9 @@ export function createJobs(
   store: Store<JobsState>,
   onSignedOut: () => void,
 ): Jobs {
-  const heardWhileReading = new Map<number, Job>();
+  const heardWhileReading = new Map<string, Job>();
   let readings = 0;
-  let readBackTo = Infinity;
+  let readBackTo: string | undefined;
 
   const change = (part: Partial<JobsState>) =>
     store.set({ ...store.get(), ...part });
@@ -248,7 +246,7 @@ export function createJobs(
     });
   };
 
-  const readPage = async (before?: number) => {
+  const readPage = async (before?: string) => {
     const page = await call<{ jobs: Job[]; more: boolean }>(
       "GET",
       before === undefined ? "/api/jobs" : `/api/jobs?before=${before}`,
@@ -261,14 +259,14 @@ export function createJobs(
     const jobs: Job[] = [];
     let page = await readPage();
     jobs.push(...page.jobs);
-    while (page.next !== undefined && page.next > readBackTo) {
+    while (page.next && page.next > (readBackTo ?? page.next)) {
       page = await readPage(page.next);
       jobs.push(...page.jobs);
     }
     return { jobs, next: page.next };
   };
 
-  const end = (id: number, how: "stop" | "done") =>
+  const end = (id: string, how: "stop" | "done") =>
     attempt(async () => {
       const { job } = await call<{ job: Job }>(
         "POST",
@@ -461,7 +459,7 @@ export function createJobs(
         return answer.models;
       }),
     clear() {
-      readBackTo = Infinity;
+      readBackTo = undefined;
       store.set(emptyJobs);
     },
   };

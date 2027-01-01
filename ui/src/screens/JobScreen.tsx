@@ -148,7 +148,7 @@ export function JobScreen({
                 {statusLine(job.status, job.updated_at, now)}
               </p>
               <p className="text-small wrap-anywhere text-ink-muted tabular-nums">
-                Chat {job.id} · {job.model}
+                {job.model}
               </p>
             </div>
             {job.status === "done" ? null : (

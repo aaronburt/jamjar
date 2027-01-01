@@ -4,6 +4,7 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   signedInTest,
+  startChat,
 } from "./core";
 import type { StandIn } from "./stand-in";
 
@@ -20,10 +21,8 @@ const search = (words: string) => ({
 async function askTwiceRefused(page: Page, standIn: StandIn) {
   standIn.replies.push(search("shoes"), search("hats"));
   standIn.verdicts.push(refuse, refuse);
-  await page.request.post("/api/jobs", {
-    data: { message: "What is the weather?" },
-  });
-  await page.goto("/chats/1");
+  const chat = await startChat(page, "What is the weather?");
+  await page.goto(chat);
   await expect(
     page.getByRole("heading", { name: "Let this chat search the web?" }),
   ).toBeVisible();
@@ -106,10 +105,8 @@ signedInTest(
     standIn.replies.push(search("rain"), { pieces: ["It will rain."] });
     standIn.verdicts.push(allow);
     standIn.webAnswers.push("Rain at noon");
-    await page.request.post("/api/jobs", {
-      data: { message: "What is the weather?" },
-    });
-    await page.goto("/chats/1");
+    const chat = await startChat(page, "What is the weather?");
+    await page.goto(chat);
 
     await expect(page.getByRole("article").last()).toContainText(
       "It will rain.",

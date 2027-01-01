@@ -7,9 +7,9 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/outside"
@@ -22,7 +22,7 @@ const (
 )
 
 type jobJSON struct {
-	ID         int64  `json:"id"`
+	ID         string `json:"id"`
 	Title      string `json:"title"`
 	Status     string `json:"status"`
 	StatusNote string `json:"status_note"`
@@ -65,7 +65,7 @@ type jobListEnvelope struct {
 
 func toJobJSON(job store.Job) jobJSON {
 	return jobJSON{
-		ID:         job.ID,
+		ID:         job.PublicID,
 		Title:      job.Title,
 		Status:     job.Status,
 		StatusNote: job.StatusNote,
@@ -172,16 +172,16 @@ func (s *server) postJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
-	var beforeID int64
+	var before string
 	if raw := r.URL.Query().Get("before"); raw != "" {
-		parsed, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || parsed < 1 {
+		parsed, err := uuid.Parse(raw)
+		if err != nil {
 			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "before must be a job's id.")
 			return
 		}
-		beforeID = parsed
+		before = parsed.String()
 	}
-	jobs, err := s.store.ListJobs(r.Context(), beforeID, jobsPerPage+1)
+	jobs, err := s.store.ListJobs(r.Context(), before, jobsPerPage+1)
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -198,26 +198,16 @@ func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(r)
+	job, ok := s.jobOrRefusal(w, r)
 	if !ok {
-		s.writeJobNotFound(w, r)
 		return
 	}
-	job, found, err := s.store.FindJob(r.Context(), id)
+	messages, err := s.store.JobMessages(r.Context(), job.ID)
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
 	}
-	if !found {
-		s.writeJobNotFound(w, r)
-		return
-	}
-	messages, err := s.store.JobMessages(r.Context(), id)
-	if err != nil {
-		s.writeInternalError(w, r, err)
-		return
-	}
-	checks, err := s.store.JobChecks(r.Context(), id)
+	checks, err := s.store.JobChecks(r.Context(), job.ID)
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -243,16 +233,15 @@ func (s *server) getJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
-	id, ok := jobID(r)
+	job, ok := s.jobOrRefusal(w, r)
 	if !ok {
-		s.writeJobNotFound(w, r)
 		return
 	}
 	text, ok := s.readMessage(w, r)
 	if !ok {
 		return
 	}
-	job, message, found, err := s.store.AddOwnerMessage(r.Context(), id, text, s.now())
+	job, message, found, err := s.store.AddOwnerMessage(r.Context(), job.ID, text, s.now())
 	if err != nil {
 		s.writeInternalError(w, r, err)
 		return
@@ -274,12 +263,11 @@ func (s *server) postJobMessage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) endJob(end func(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := jobID(r)
+		job, ok := s.jobOrRefusal(w, r)
 		if !ok {
-			s.writeJobNotFound(w, r)
 			return
 		}
-		job, outcome, err := end(r.Context(), id, s.now())
+		job, outcome, err := end(r.Context(), job.ID, s.now())
 		if err != nil {
 			s.writeInternalError(w, r, err)
 			return
@@ -315,9 +303,17 @@ func (s *server) writeJobNotFound(w http.ResponseWriter, r *http.Request) {
 	s.writeError(w, r, http.StatusNotFound, "job_not_found", "There is no job with this id.")
 }
 
-func jobID(r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	return id, err == nil && id > 0
+func (s *server) jobOrRefusal(w http.ResponseWriter, r *http.Request) (store.Job, bool) {
+	job, found, err := s.store.FindJobByPublicID(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.writeInternalError(w, r, err)
+		return store.Job{}, false
+	}
+	if !found {
+		s.writeJobNotFound(w, r)
+		return store.Job{}, false
+	}
+	return job, true
 }
 
 func titleFrom(message string) string {

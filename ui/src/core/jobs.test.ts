@@ -13,7 +13,7 @@ import {
 } from "./jobs";
 import { createStore } from "./store";
 
-function job(id: number, change: Partial<Job> = {}): Job {
+function job(id: string, change: Partial<Job> = {}): Job {
   return {
     id,
     title: `Job ${id}`,
@@ -82,12 +82,12 @@ function check(id: number, change: Partial<Check> = {}): Check {
 
 const openJobOne = (...call: unknown[]) =>
   call[1] === "/api/jobs"
-    ? { jobs: [job(1)] }
-    : { job: job(1), messages: [message(1)] };
+    ? { jobs: [job("1")] }
+    : { job: job("1"), messages: [message(1)] };
 
 test("loading reads the newest jobs and the settings", async () => {
   const { jobs, store, calls } = jobsAnswering((_, address) =>
-    address === "/api/jobs" ? { jobs: [job(2), job(1)] } : { settings },
+    address === "/api/jobs" ? { jobs: [job("2"), job("1")] } : { settings },
   );
 
   await jobs.load();
@@ -97,22 +97,22 @@ test("loading reads the newest jobs and the settings", async () => {
     "/api/settings",
     "/api/providers",
   ]);
-  expect(store.get().jobs.map((each) => each.id)).toEqual([2, 1]);
+  expect(store.get().jobs.map((each) => each.id)).toEqual(["2", "1"]);
   expect(store.get().settings).toEqual(settings);
 });
 
 test("opening a job reads it with its messages", async () => {
   const { jobs, store } = jobsAnswering(openJobOne);
 
-  await jobs.open(1);
+  await jobs.open("1");
 
   expect(store.get().open).toEqual({
-    id: 1,
+    id: "1",
     reading: "ready",
     messages: [message(1)],
     checks: [],
   });
-  expect(store.get().jobs).toEqual([job(1)]);
+  expect(store.get().jobs).toEqual([job("1")]);
 });
 
 test("opening a job that does not exist says so", async () => {
@@ -120,10 +120,10 @@ test("opening a job that does not exist says so", async () => {
     throw new ApiError(404, "job_not_found");
   });
 
-  await jobs.open(7);
+  await jobs.open("7");
 
   expect(store.get().open).toEqual({
-    id: 7,
+    id: "7",
     reading: "missing",
     messages: [],
     checks: [],
@@ -132,23 +132,23 @@ test("opening a job that does not exist says so", async () => {
 
 test("a reading that ends after another job was opened is thrown away", async () => {
   const { jobs, store } = jobsAnswering((_, address) => ({
-    job: job(address === "/api/jobs/1" ? 1 : 2),
+    job: job(address === "/api/jobs/1" ? "1" : "2"),
     messages: [message(address === "/api/jobs/1" ? 1 : 2)],
   }));
 
-  const first = jobs.open(1);
-  const second = jobs.open(2);
+  const first = jobs.open("1");
+  const second = jobs.open("2");
   await Promise.all([first, second]);
 
-  expect(store.get().open).toMatchObject({ id: 2, messages: [message(2)] });
+  expect(store.get().open).toMatchObject({ id: "2", messages: [message(2)] });
 });
 
 test("what the live channel said while a job was being read is kept", async () => {
   const { jobs, store } = jobsAnswering(openJobOne);
 
-  const reading = jobs.open(1);
-  jobs.hear({ type: "message", job_id: 1, message: message(2) });
-  jobs.hear({ type: "job", job: job(1, { status: "done" }) });
+  const reading = jobs.open("1");
+  jobs.hear({ type: "message", job_id: "1", message: message(2) });
+  jobs.hear({ type: "job", job: job("1", { status: "done" }) });
   await reading;
 
   expect(store.get().open?.messages.map((each) => each.id)).toEqual([1, 2]);
@@ -158,23 +158,23 @@ test("what the live channel said while a job was being read is kept", async () =
 test("live jobs are added newest first and replaced in place", () => {
   const { jobs, store } = jobsAnswering(() => undefined);
 
-  jobs.hear({ type: "job", job: job(1) });
-  jobs.hear({ type: "job", job: job(3) });
-  jobs.hear({ type: "job", job: job(2) });
-  jobs.hear({ type: "job", job: job(3, { status: "done" }) });
+  jobs.hear({ type: "job", job: job("1") });
+  jobs.hear({ type: "job", job: job("3") });
+  jobs.hear({ type: "job", job: job("2") });
+  jobs.hear({ type: "job", job: job("3", { status: "done" }) });
 
   expect(store.get().jobs.map((each) => [each.id, each.status])).toEqual([
-    [3, "done"],
-    [2, "running"],
-    [1, "running"],
+    ["3", "done"],
+    ["2", "running"],
+    ["1", "running"],
   ]);
 });
 
 test("live text grows, starts over, and ends with the saved message", async () => {
   const { jobs, store } = jobsAnswering(openJobOne);
-  await jobs.open(1);
+  await jobs.open("1");
   const live = (text: string, start?: boolean) =>
-    jobs.hear({ type: "live", job_id: 1, source: "reply", text, start });
+    jobs.hear({ type: "live", job_id: "1", source: "reply", text, start });
 
   live("Let me ", true);
   live("look.");
@@ -184,11 +184,11 @@ test("live text grows, starts over, and ends with the saved message", async () =
   });
   live("Again", true);
   expect(store.get().live[1]).toEqual({ source: "reply", text: "Again" });
-  jobs.hear({ type: "message", job_id: 1, message: message(2) });
+  jobs.hear({ type: "message", job_id: "1", message: message(2) });
   expect(store.get().live[1]).toBeDefined();
   jobs.hear({
     type: "message",
-    job_id: 1,
+    job_id: "1",
     message: message(3, { role: "agent" }),
   });
   expect(store.get().live[1]).toBeUndefined();
@@ -198,13 +198,13 @@ test("a job that stops running loses its live text", () => {
   const { jobs, store } = jobsAnswering(() => undefined);
   jobs.hear({
     type: "live",
-    job_id: 1,
+    job_id: "1",
     source: "reply",
     text: "x",
     start: true,
   });
 
-  jobs.hear({ type: "job", job: job(1, { status: "stopped" }) });
+  jobs.hear({ type: "job", job: job("1", { status: "stopped" }) });
 
   expect(store.get().live[1]).toBeUndefined();
 });
@@ -212,19 +212,19 @@ test("a job that stops running loses its live text", () => {
 test("a saved message of a job that is not open is not kept", () => {
   const { jobs, store } = jobsAnswering(() => undefined);
 
-  jobs.hear({ type: "message", job_id: 5, message: message(9) });
+  jobs.hear({ type: "message", job_id: "5", message: message(9) });
 
   expect(store.get().open).toBeUndefined();
 });
 
-test("starting a job answers with its number", async () => {
-  const { jobs, store, calls } = jobsAnswering(() => ({ job: job(4) }));
+test("starting a job answers with its id", async () => {
+  const { jobs, store, calls } = jobsAnswering(() => ({ job: job("4") }));
 
-  expect(await jobs.start("Sort the photos")).toEqual({ ok: true, id: 4 });
+  expect(await jobs.start("Sort the photos")).toEqual({ ok: true, id: "4" });
   expect(calls).toEqual([
     ["POST", "/api/jobs", { message: "Sort the photos" }],
   ]);
-  expect(store.get().jobs).toEqual([job(4)]);
+  expect(store.get().jobs).toEqual([job("4")]);
 });
 
 test.each([
@@ -252,12 +252,12 @@ test("a refusal because nobody is signed in asks for the password again", async 
 test("replying and stopping call the job's own addresses", async () => {
   const { jobs, calls } = jobsAnswering((_, address) =>
     address === "/api/jobs/1/stop"
-      ? { job: job(1, { status: "stopped" }) }
-      : { job: job(1), message: message(2) },
+      ? { job: job("1", { status: "stopped" }) }
+      : { job: job("1"), message: message(2) },
   );
 
-  await jobs.reply(1, "Go on");
-  await jobs.stop(1);
+  await jobs.reply("1", "Go on");
+  await jobs.stop("1");
 
   expect(calls).toEqual([
     ["POST", "/api/jobs/1/messages", { message: "Go on" }],
@@ -315,7 +315,7 @@ test("a conversation joins an agent's messages and pairs each step with its resu
       message(6),
     ],
     [],
-    job(1, { status: "done" }),
+    job("1", { status: "done" }),
     undefined,
   );
 
@@ -350,7 +350,7 @@ test("a result belongs to the latest step of its name", () => {
       result(4, "a"),
     ],
     [],
-    job(1),
+    job("1"),
     undefined,
   );
 
@@ -367,7 +367,7 @@ test("in a working job the first step without a result is working and shows live
     result(2, "a"),
   ];
 
-  const turns = conversation(messages, [], job(1), {
+  const turns = conversation(messages, [], job("1"), {
     source: "command",
     text: "half",
   });
@@ -384,7 +384,7 @@ test("in a job that is not working a step without a result did not finish", () =
   const turns = conversation(
     [message(1, { role: "agent", steps: [step("a")] })],
     [],
-    job(1, { status: "stopped" }),
+    job("1", { status: "stopped" }),
     undefined,
   );
 
@@ -395,7 +395,7 @@ test("in a job that is not working a step without a result did not finish", () =
 test("a reply being written shows in the agent's turn", () => {
   const live = { source: "reply" as const, text: "Let me" };
 
-  expect(conversation([message(1)], [], job(1), live)).toEqual([
+  expect(conversation([message(1)], [], job("1"), live)).toEqual([
     { key: 1, who: "owner", text: "Message 1" },
     { key: "writing", who: "agent", parts: [], writing: "Let me" },
   ]);
@@ -409,7 +409,7 @@ test("a call that waits for the owner says so, with the steps after it next", ()
     const turns = conversation(
       messages,
       [check(1, { waiting })],
-      job(1, { status }),
+      job("1", { status }),
       undefined,
     );
     const steps = turns[0]?.who === "agent" ? turns[0].parts[0]?.steps : [];
@@ -433,31 +433,31 @@ test("a call that waits for the owner says so, with the steps after it next", ()
 test("only a job that waits for the owner has a waiting call", () => {
   const checks = [check(1, { waiting: false }), check(2)];
 
-  expect(waitingCheck(checks, job(1, { status: "waiting" }))?.id).toBe(2);
-  expect(waitingCheck(checks, job(1, { status: "stopped" }))).toBeUndefined();
+  expect(waitingCheck(checks, job("1", { status: "waiting" }))?.id).toBe(2);
+  expect(waitingCheck(checks, job("1", { status: "stopped" }))).toBeUndefined();
 });
 
 test("a check heard live replaces the one that was read", async () => {
   const { jobs, store } = jobsAnswering(() => ({
-    job: job(1),
+    job: job("1"),
     messages: [message(1)],
     checks: [check(1)],
   }));
-  await jobs.open(1);
+  await jobs.open("1");
 
   const answered = check(1, { waiting: false, answer: "allowed" });
-  jobs.hear({ type: "check", job_id: 1, check: answered });
-  jobs.hear({ type: "check", job_id: 2, check: check(9) });
+  jobs.hear({ type: "check", job_id: "1", check: answered });
+  jobs.hear({ type: "check", job_id: "2", check: check(9) });
 
   expect(store.get().open?.checks).toEqual([answered]);
 });
 
 test("answering a call sends the answer to that call", async () => {
   const { jobs, calls, store } = jobsAnswering(() => ({
-    job: job(1, { status: "queued" }),
+    job: job("1", { status: "queued" }),
   }));
 
-  expect(await jobs.answer(check(3), 1, "denied")).toEqual({ ok: true });
+  expect(await jobs.answer(check(3), "1", "denied")).toEqual({ ok: true });
 
   expect(calls).toEqual([
     ["POST", "/api/jobs/1/checks/3", { answer: "denied" }],
@@ -473,40 +473,40 @@ function pagesOf(all: Job[], size: number) {
     if (address === "/api/providers") {
       return { providers: [] };
     }
-    const before = Number(String(address).split("before=")[1] ?? Infinity);
-    const rest = all.filter((each) => each.id < before);
+    const before = String(address).split("before=")[1];
+    const rest = all.filter((each) => !before || each.id < before);
     return { jobs: rest.slice(0, size), more: rest.length > size };
   };
 }
 
 test("older jobs are added a page at a time until there are none left", async () => {
-  const all = [5, 4, 3, 2, 1].map((id) => job(id));
+  const all = ["5", "4", "3", "2", "1"].map((id) => job(id));
   const { jobs, store } = jobsAnswering(pagesOf(all, 2));
   const shown = () => store.get().jobs.map((each) => each.id);
 
   await jobs.load();
-  expect(shown()).toEqual([5, 4]);
-  expect(store.get().olderBefore).toBe(4);
+  expect(shown()).toEqual(["5", "4"]);
+  expect(store.get().olderBefore).toBe("4");
 
   expect(await jobs.loadOlder()).toEqual({ ok: true });
-  expect(shown()).toEqual([5, 4, 3, 2]);
+  expect(shown()).toEqual(["5", "4", "3", "2"]);
 
   await jobs.loadOlder();
-  expect(shown()).toEqual([5, 4, 3, 2, 1]);
+  expect(shown()).toEqual(["5", "4", "3", "2", "1"]);
   expect(store.get().olderBefore).toBeUndefined();
 });
 
 test("loading again reads every job already shown", async () => {
-  const all = [5, 4, 3, 2, 1].map((id) => job(id));
+  const all = ["5", "4", "3", "2", "1"].map((id) => job(id));
   const { jobs, store } = jobsAnswering(pagesOf(all, 2));
   await jobs.load();
   await jobs.loadOlder();
-  all[3] = job(2, { status: "done" });
+  all[3] = job("2", { status: "done" });
 
   await jobs.load();
 
-  expect(store.get().jobs.find((each) => each.id === 2)?.status).toBe("done");
-  expect(store.get().olderBefore).toBe(2);
+  expect(store.get().jobs.find((each) => each.id === "2")?.status).toBe("done");
+  expect(store.get().olderBefore).toBe("2");
 });
 
 test("older jobs that cannot be read are reported", async () => {
@@ -519,10 +519,10 @@ test("older jobs that cannot be read are reported", async () => {
 
 test("marking a job as done keeps what the server answers", async () => {
   const { jobs, store, calls } = jobsAnswering(() => ({
-    job: job(1, { status: "done" }),
+    job: job("1", { status: "done" }),
   }));
 
-  expect(await jobs.markDone(1)).toEqual({ ok: true });
+  expect(await jobs.markDone("1")).toEqual({ ok: true });
 
   expect(calls[0]?.slice(0, 2)).toEqual(["POST", "/api/jobs/1/done"]);
   expect(store.get().jobs[0]?.status).toBe("done");
@@ -538,7 +538,7 @@ test("a step dropped for the owner's message reads as not run", () => {
       message(2, { role: "tool", step_id: "a", failed: true, skipped: true }),
     ],
     [],
-    job(1),
+    job("1"),
     undefined,
   );
 

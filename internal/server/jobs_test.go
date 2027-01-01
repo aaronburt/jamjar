@@ -17,7 +17,7 @@ import (
 )
 
 type jobBody struct {
-	ID         int64  `json:"id"`
+	ID         string `json:"id"`
 	Title      string `json:"title"`
 	Status     string `json:"status"`
 	StatusNote string `json:"status_note"`
@@ -91,13 +91,22 @@ func (h *harness) startJob(cookie *http.Cookie, text string) jobBody {
 	return decode[jobResponse](h.t, response).Job
 }
 
+func (h *harness) stored(job jobBody) store.Job {
+	h.t.Helper()
+	found, ok, err := h.store.FindJobByPublicID(context.Background(), job.ID)
+	require.NoError(h.t, err)
+	require.True(h.t, ok)
+	return found
+}
+
 func TestStartingAJobAnswersItQueuedWithATitleFromItsFirstLine(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
 
 	job := h.startJob(cookie, "  Sort the photos\nby year, newest first")
 
-	assert.Equal(t, jobBody{ID: 1, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Equal(t, jobBody{ID: job.ID, Title: "Sort the photos", Status: "queued", Model: "openai/test-model", Jam: "raspberry", CreatedAt: "2027-01-01T12:00:00Z", UpdatedAt: "2027-01-01T12:00:00Z"}, job)
+	assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, job.ID)
 }
 
 func TestAJobTitleIsCutAtEightyCharacters(t *testing.T) {
@@ -114,10 +123,10 @@ func TestReadingAJobGivesItsMessagesInOrder(t *testing.T) {
 	cookie := h.signedInWithAModel()
 	job := h.startJob(cookie, "Sort the photos")
 	h.now = h.now.Add(time.Minute)
-	added := h.do(http.MethodPost, "/api/jobs/1/messages", withMessage("Skip the screenshots"), cookie)
+	added := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", withMessage("Skip the screenshots"), cookie)
 	require.Equal(t, http.StatusCreated, added.Code, added.Body.String())
 
-	response := h.do(http.MethodGet, "/api/jobs/1", "", cookie)
+	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	body := decode[jobResponse](t, response)
@@ -141,16 +150,16 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	}
 
 	firstPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs", "", cookie))
-	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before=3", "", cookie))
+	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].ID, "", cookie))
 
 	require.Len(t, firstPage.Jobs, 50)
 	assert.True(t, firstPage.More)
-	assert.Equal(t, int64(52), firstPage.Jobs[0].ID)
-	assert.Equal(t, int64(3), firstPage.Jobs[49].ID)
+	assert.Equal(t, "job 52", firstPage.Jobs[0].Title)
+	assert.Equal(t, "job 3", firstPage.Jobs[49].Title)
 	require.Len(t, secondPage.Jobs, 2)
 	assert.False(t, secondPage.More)
-	assert.Equal(t, int64(2), secondPage.Jobs[0].ID)
-	assert.Equal(t, int64(1), secondPage.Jobs[1].ID)
+	assert.Equal(t, "job 2", secondPage.Jobs[0].Title)
+	assert.Equal(t, "job 1", secondPage.Jobs[1].Title)
 }
 
 func TestListingJobsOnAFreshInstallGivesAnEmptyList(t *testing.T) {
@@ -165,10 +174,10 @@ func TestListingJobsOnAFreshInstallGivesAnEmptyList(t *testing.T) {
 func TestAddingAMessageToAnEndedJobQueuesItAgain(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
-	require.NoError(t, h.store.SetJobStatus(context.Background(), 1, store.StatusDone, h.now))
+	job := h.startJob(cookie, "Sort the photos")
+	require.NoError(t, h.store.SetJobStatus(context.Background(), h.stored(job).ID, store.StatusDone, h.now))
 
-	response := h.do(http.MethodPost, "/api/jobs/1/messages", withMessage("One more thing"), cookie)
+	response := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", withMessage("One more thing"), cookie)
 
 	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
 	assert.Equal(t, "queued", decode[jobResponse](t, response).Job.Status)
@@ -177,10 +186,10 @@ func TestAddingAMessageToAnEndedJobQueuesItAgain(t *testing.T) {
 func TestStoppingAJobSetsItStoppedAndAnEndedJobCannotBeStopped(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
+	job := h.startJob(cookie, "Sort the photos")
 
-	first := h.do(http.MethodPost, "/api/jobs/1/stop", "", cookie)
-	second := h.do(http.MethodPost, "/api/jobs/1/stop", "", cookie)
+	first := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/stop", "", cookie)
+	second := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/stop", "", cookie)
 
 	require.Equal(t, http.StatusOK, first.Code, first.Body.String())
 	assert.Equal(t, "stopped", decode[jobResponse](t, first).Job.Status)
@@ -190,11 +199,11 @@ func TestStoppingAJobSetsItStoppedAndAnEndedJobCannotBeStopped(t *testing.T) {
 func TestAStoppedJobCanBeMarkedDoneOnce(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
-	h.do(http.MethodPost, "/api/jobs/1/stop", "", cookie)
+	job := h.startJob(cookie, "Sort the photos")
+	h.do(http.MethodPost, "/api/jobs/"+job.ID+"/stop", "", cookie)
 
-	first := h.do(http.MethodPost, "/api/jobs/1/done", "", cookie)
-	second := h.do(http.MethodPost, "/api/jobs/1/done", "", cookie)
+	first := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/done", "", cookie)
+	second := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/done", "", cookie)
 
 	require.Equal(t, http.StatusOK, first.Code, first.Body.String())
 	assert.Equal(t, "done", decode[jobResponse](t, first).Job.Status)
@@ -219,9 +228,11 @@ func TestAQuestionIsShownAsAMessageAndADroppedStepAsSkipped(t *testing.T) {
 func TestAnUnknownJobIsNotFound(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
+	h.startJob(cookie, "Sort the photos")
 
 	for _, request := range []struct{ method, path, body string }{
-		{http.MethodGet, "/api/jobs/7", ""},
+		{http.MethodGet, "/api/jobs/019b7a2e-6c00-7000-8000-000000000007", ""},
+		{http.MethodGet, "/api/jobs/1", ""},
 		{http.MethodGet, "/api/jobs/seven", ""},
 		{http.MethodGet, "/api/jobs/0", ""},
 		{http.MethodPost, "/api/jobs/7/messages", withMessage("hello")},
@@ -237,33 +248,31 @@ func TestAnUnknownJobIsNotFound(t *testing.T) {
 func TestAnEmptyMessageOrABadPageMarkIsRefused(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
+	job := h.startJob(cookie, "Sort the photos")
 
 	requireError(t, h.do(http.MethodPost, "/api/jobs", withMessage(" \n\t"), cookie), http.StatusBadRequest, "invalid_request")
-	requireError(t, h.do(http.MethodPost, "/api/jobs/1/messages", withMessage(""), cookie), http.StatusBadRequest, "invalid_request")
+	requireError(t, h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", withMessage(""), cookie), http.StatusBadRequest, "invalid_request")
 	requireError(t, h.do(http.MethodGet, "/api/jobs?before=soon", "", cookie), http.StatusBadRequest, "invalid_request")
 }
 
 func TestEveryJobAddressNeedsASession(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
+	job := h.startJob(cookie, "Sort the photos")
 
 	for _, request := range []struct{ method, path, body string }{
 		{http.MethodPost, "/api/jobs", withMessage("hello")},
 		{http.MethodGet, "/api/jobs", ""},
-		{http.MethodGet, "/api/jobs/1", ""},
-		{http.MethodPost, "/api/jobs/1/messages", withMessage("hello")},
-		{http.MethodPost, "/api/jobs/1/stop", ""},
-		{http.MethodPost, "/api/jobs/1/done", ""},
+		{http.MethodGet, "/api/jobs/" + job.ID, ""},
+		{http.MethodPost, "/api/jobs/" + job.ID + "/messages", withMessage("hello")},
+		{http.MethodPost, "/api/jobs/" + job.ID + "/stop", ""},
+		{http.MethodPost, "/api/jobs/" + job.ID + "/done", ""},
 	} {
 		response := h.do(request.method, request.path, request.body, nil)
 		require.Equal(t, http.StatusUnauthorized, response.Code, request.path)
 		assert.Equal(t, "not_signed_in", readError(t, response).Error.Code, request.path)
 	}
-	job, _, err := h.store.FindJob(context.Background(), 1)
-	require.NoError(t, err)
-	assert.Equal(t, store.StatusQueued, job.Status)
+	assert.Equal(t, store.StatusQueued, h.stored(job).Status)
 }
 
 func TestStartingAJobIsRefusedUntilADefaultModelIsSet(t *testing.T) {
@@ -279,12 +288,12 @@ func TestStartingAJobIsRefusedUntilADefaultModelIsSet(t *testing.T) {
 func TestAJobKeepsTheModelItStartedWithWhenTheDefaultChanges(t *testing.T) {
 	h := newHarness(t, "http://localhost:8080")
 	cookie := h.signedInWithAModel()
-	h.startJob(cookie, "Sort the photos")
+	job := h.startJob(cookie, "Sort the photos")
 
 	h.setDefaultModel(cookie, "anthropic/other-model")
 	second := h.startJob(cookie, "Name the files")
 
-	first := decode[jobResponse](t, h.do(http.MethodGet, "/api/jobs/1", "", cookie)).Job
+	first := decode[jobResponse](t, h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)).Job
 	assert.Equal(t, "openai/test-model", first.Model)
 	assert.Equal(t, "anthropic/other-model", second.Model)
 }
@@ -297,7 +306,7 @@ func TestStartingAJobOrAddingAMessageWakesTheAgentLoop(t *testing.T) {
 
 	assert.Equal(t, 1, h.jobs.woken())
 
-	response := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/messages", job.ID), withMessage("by year"), cookie)
+	response := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", withMessage("by year"), cookie)
 
 	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
 	assert.Equal(t, 2, h.jobs.woken())
@@ -309,12 +318,12 @@ func TestStoppingAJobCancelsItInTheAgentLoop(t *testing.T) {
 	cookie := h.signedInWithAModel()
 	job := h.startJob(cookie, "Sort the photos")
 
-	first := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/stop", job.ID), "", cookie)
-	second := h.do(http.MethodPost, fmt.Sprintf("/api/jobs/%d/stop", job.ID), "", cookie)
+	first := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/stop", "", cookie)
+	second := h.do(http.MethodPost, "/api/jobs/"+job.ID+"/stop", "", cookie)
 
 	require.Equal(t, http.StatusOK, first.Code, first.Body.String())
 	require.Equal(t, http.StatusConflict, second.Code, second.Body.String())
-	assert.Equal(t, []int64{job.ID}, h.jobs.cancelledJobs())
+	assert.Equal(t, []int64{h.stored(job).ID}, h.jobs.cancelledJobs())
 }
 
 func TestAJobAnswersWithItsStatusNoteAndAgentMessagesWithTheirTokenCounts(t *testing.T) {
@@ -325,12 +334,12 @@ func TestAJobAnswersWithItsStatusNoteAndAgentMessagesWithTheirTokenCounts(t *tes
 	_, claimed, err := h.store.ClaimQueuedJob(ctx, h.now)
 	require.NoError(t, err)
 	require.True(t, claimed)
-	_, err = h.store.AddAgentMessage(ctx, job.ID, "Sorted.", `{"text":"Sorted.","tool_calls":[]}`, 120, 7, h.now)
+	_, err = h.store.AddAgentMessage(ctx, h.stored(job).ID, "Sorted.", `{"text":"Sorted.","tool_calls":[]}`, 120, 7, h.now)
 	require.NoError(t, err)
-	_, err = h.store.EndRun(ctx, job.ID, store.StatusWaiting, "Paused after 50 model calls. Reply to continue.", 2, h.now)
+	_, err = h.store.EndRun(ctx, h.stored(job).ID, store.StatusWaiting, "Paused after 50 model calls. Reply to continue.", 2, h.now)
 	require.NoError(t, err)
 
-	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.NotContains(t, strings.SplitN(response.Body.String(), `"role":"agent"`, 2)[0], "input_tokens")
@@ -354,17 +363,17 @@ func TestAnAgentMessageListsItsStepsAndEachResultNamesItsStep(t *testing.T) {
 	_, claimed, err := h.store.ClaimQueuedJob(ctx, h.now)
 	require.NoError(t, err)
 	require.True(t, claimed)
-	_, err = h.store.AddAgentMessage(ctx, job.ID, "Looking.", `{"text":"Looking.","thinking":"secret","tool_calls":[`+
+	_, err = h.store.AddAgentMessage(ctx, h.stored(job).ID, "Looking.", `{"text":"Looking.","thinking":"secret","tool_calls":[`+
 		`{"id":"c1","name":"run_command","arguments":{"command":"ls photos","description":"List the photos"}},`+
 		`{"id":"c2","name":"run_command","arguments":{"command":"rm x"}},`+
 		`{"id":"c3","name":"run_command","arguments":{"command":5}}]}`, 1, 1, h.now)
 	require.NoError(t, err)
-	_, err = h.store.AddToolMessage(ctx, job.ID, "a.jpg", `{"tool_call_id":"c1","name":"run_command","output":"a.jpg","is_error":false}`, h.now)
+	_, err = h.store.AddToolMessage(ctx, h.stored(job).ID, "a.jpg", `{"tool_call_id":"c1","name":"run_command","output":"a.jpg","is_error":false}`, h.now)
 	require.NoError(t, err)
-	_, err = h.store.AddToolMessage(ctx, job.ID, "exit code 1", `{"tool_call_id":"c2","name":"run_command","output":"exit code 1","is_error":true}`, h.now)
+	_, err = h.store.AddToolMessage(ctx, h.stored(job).ID, "exit code 1", `{"tool_call_id":"c2","name":"run_command","output":"exit code 1","is_error":true}`, h.now)
 	require.NoError(t, err)
 
-	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	assert.NotContains(t, response.Body.String(), "secret")
@@ -385,10 +394,10 @@ func TestAJobWhoseStoredMessageCannotBeReadAnswersAnInternalError(t *testing.T) 
 	_, claimed, err := h.store.ClaimQueuedJob(context.Background(), h.now)
 	require.NoError(t, err)
 	require.True(t, claimed)
-	_, err = h.store.AddAgentMessage(context.Background(), job.ID, "Broken.", "not JSON", 1, 1, h.now)
+	_, err = h.store.AddAgentMessage(context.Background(), h.stored(job).ID, "Broken.", "not JSON", 1, 1, h.now)
 	require.NoError(t, err)
 
-	response := h.do(http.MethodGet, fmt.Sprintf("/api/jobs/%d", job.ID), "", cookie)
+	response := h.do(http.MethodGet, "/api/jobs/"+job.ID, "", cookie)
 
 	assert.Equal(t, http.StatusInternalServerError, response.Code)
 }

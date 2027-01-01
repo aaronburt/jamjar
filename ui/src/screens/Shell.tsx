@@ -6,7 +6,7 @@ import { Link } from "../parts/Link";
 
 interface ShellProps {
   jobs: Job[];
-  currentID?: number;
+  currentID?: string;
   at: Screen["name"];
   onOlder?: () => Promise<string | undefined>;
   children: ReactNode;

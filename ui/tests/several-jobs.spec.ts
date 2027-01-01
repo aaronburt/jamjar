@@ -3,6 +3,7 @@ import {
   expectAccessible,
   expectNoSidewaysScroll,
   signedInTest,
+  startChat,
 } from "./core";
 import { gate } from "./stand-in";
 
@@ -27,10 +28,10 @@ signedInTest(
     await limit.fill("1");
     await limit.blur();
     await expect(page.getByText("Saved.")).toBeAttached();
-    await page.request.post("/api/jobs", { data: { message: "First" } });
-    await page.request.post("/api/jobs", { data: { message: "Second" } });
+    await startChat(page, "First");
+    const second = await startChat(page, "Second");
 
-    await page.goto("/chats/2");
+    await page.goto(second);
     const main = page.getByRole("main");
     await expect(main).toContainText(
       "1 chat is working, which is the limit in Settings. This one starts when it finishes.",
@@ -62,8 +63,8 @@ signedInTest(
       { pieces: ["Nothing was deleted."] },
     );
     standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
-    await page.request.post("/api/jobs", { data: { message: "Tidy up" } });
-    await page.goto("/chats/1");
+    const chat = await startChat(page, "Tidy up");
+    await page.goto(chat);
     const steps = page
       .getByRole("list", { name: "Steps" })
       .getByRole("listitem");
@@ -97,8 +98,8 @@ signedInTest(
       },
       { pieces: ["Thank you."] },
     );
-    await page.request.post("/api/jobs", { data: { message: "Sort them" } });
-    await page.goto("/chats/1");
+    const chat = await startChat(page, "Sort them");
+    await page.goto(chat);
     const main = page.getByRole("main");
     await expect(main).toContainText("Waiting for you");
     await expect(page.getByRole("article").last()).toContainText(
@@ -131,8 +132,8 @@ signedInTest(
       standIn.replies.push({ pieces: [], steps: [{ command: "ls" }] });
       standIn.commands.push({ pieces: ["a.jpg\n"] });
     }
-    await page.request.post("/api/jobs", { data: { message: "Loop" } });
-    await page.goto("/chats/1");
+    const chat = await startChat(page, "Loop");
+    await page.goto(chat);
 
     const asking = page.getByRole("region", {
       name: "Keep going with this chat?",

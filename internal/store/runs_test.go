@@ -90,8 +90,8 @@ func TestAgentAndToolMessagesAreStoredWithTheirContentAndTokenCounts(t *testing.
 	tool, err := s.AddToolMessage(ctx, job.ID, "1.2G /var", `{"tool_call_id":"c1","name":"run_command","output":"1.2G /var","is_error":false}`, later)
 	require.NoError(t, err)
 
-	assert.Equal(t, Message{ID: 2, JobID: job.ID, Role: RoleAgent, Text: "I will check.", Content: `{"text":"I will check.","tool_calls":[]}`, InputTokens: count(120), OutputTokens: count(7), CreatedAt: later}, agent)
-	assert.Equal(t, Message{ID: 3, JobID: job.ID, Role: RoleTool, Text: "1.2G /var", Content: `{"tool_call_id":"c1","name":"run_command","output":"1.2G /var","is_error":false}`, CreatedAt: later}, tool)
+	assert.Equal(t, Message{ID: 2, JobID: job.ID, JobPublicID: job.PublicID, Role: RoleAgent, Text: "I will check.", Content: `{"text":"I will check.","tool_calls":[]}`, InputTokens: count(120), OutputTokens: count(7), CreatedAt: later}, agent)
+	assert.Equal(t, Message{ID: 3, JobID: job.ID, JobPublicID: job.PublicID, Role: RoleTool, Text: "1.2G /var", Content: `{"tool_call_id":"c1","name":"run_command","output":"1.2G /var","is_error":false}`, CreatedAt: later}, tool)
 	messages, err := s.JobMessages(ctx, job.ID)
 	require.NoError(t, err)
 	require.Len(t, messages, 3)
