@@ -1181,6 +1181,17 @@ Ask level: Strict
 - Revisit when: The file and the page drift apart often enough to mislead.
 - Check: none.
 
+### D111 How the core serves the page
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: D12 packs the page into the core, and D105 gives each screen its own address. The addresses, caching and security headers were approved as a list, revised once D107 chose React Aria, which writes two small style blocks while the page runs.
+- Decision: The page answers GET at / and at every address outside /api, /assets and /healthz. Built files sit under /assets with a fingerprint in each name and may be kept for a year; the page itself is never kept; a missing file under /assets answers 404. Our own code writes nothing inline. Every answer carries the content rule default-src 'self'; style-src 'self' plus a pass-code; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'. The core puts a fresh random pass-code in the page on every load, and only style blocks carrying it are allowed. Every answer also carries X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, and Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy: same-origin. Files are sent uncompressed and JamJar sends no always-HTTPS header; both belong to the owner's proxy (D28).
+- Options considered: Approve as listed (the plainest way to serve a one-page app, with the tightest content rule the page and React Aria run under). Allow every inline style block (simpler; an injected one would pass too).
+- Consequences: The page is made afresh for each load, so it cannot be a plain stored file. A library that writes inline scripts or styles without the pass-code will not work.
+- Revisit when: The real-browser tests show the rule breaks the page, or a needed library cannot run under it.
+- Check: The server's tests and the page's real-browser tests.
+
 ## Proposed
 
 ## Delegations
