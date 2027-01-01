@@ -609,6 +609,17 @@ Ask level: Strict
 - Revisit when: The owner is locked out by someone else's guessing.
 - Check: none yet; the sign-in tests will cover it.
 
+### D57 Web addresses carry no version; errors carry a code
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Sign-in adds the first JSON addresses (D7), and every later one will copy their form. The page ships inside the server (D12), so the two always match.
+- Decision: JSON addresses sit under /api with no version number, such as POST /api/session. An error answer is {"error": {"code": "...", "message": "..."}}: a fixed short code the page reacts to, and a readable sentence.
+- Options considered: No version, coded errors (wording can change freely; no version promise for outside scripts; adding a version later changes every address once). Version in the address (room for a second version; a promise nobody needs yet). No version, plain message, as Jammy (smallest; rewording can break the page).
+- Consequences: Every handler returns errors in this one form. Outside scripts must follow the page's release.
+- Revisit when: Something other than the built-in page starts calling these addresses.
+- Check: none yet; the sign-in tests will cover it.
+
 ## Proposed
 
 ## Delegations
