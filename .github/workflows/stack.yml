@@ -8,9 +8,10 @@ on:
       - .dockerignore
       - scripts/setup.sh
       - scripts/stack-check.sh
-      - cmd/jamjar-sandboxd/**
-      - internal/sandbox/**
-      - internal/sandboxd/**
+      - cmd/**
+      - internal/**
+      - go.mod
+      - go.sum
       - .github/workflows/stack.yml
 
 permissions:
@@ -26,3 +27,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: scripts/stack-check.sh
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}

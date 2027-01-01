@@ -134,6 +134,53 @@ same "the sandbox cannot reach the core's front side" blocked "$(reach "$core_fr
 same "the sandbox cannot reach the server by its network address" blocked "$(reach 172.29.0.1 "$server_service_port")"
 same "the sandbox cannot reach the server by its own address" blocked "$(reach "$server_address" "$server_service_port")"
 
+cookies=$(mktemp)
+trap 'kill "$server_service"; rm "$cookies"' EXIT
+
+api() {
+  local method=$1 path=$2
+  shift 2
+  curl --silent --show-error --max-time 10 --cookie "$cookies" --cookie-jar "$cookies" \
+    --header 'Content-Type: application/json' --request "$method" "$@" "http://localhost:8080/api$path"
+}
+
+run_real_job() {
+  local model=opencode-go/deepseek-v4.1-flash answer job id status
+  if [[ -z "$(docker compose config --format json | jq --raw-output '.services["jamjar-core"].environment.OPENCODE_API_KEY')" ]]; then
+    same "a real job can run" "a key in OPENCODE_API_KEY" "none: add it as a GitHub Actions secret, or to .env on your own machine"
+    return
+  fi
+  answer=$(jq --null-input --arg password "$(od -An -v -N 32 -t x1 /dev/urandom | tr --delete ' \n')" '{new_password: $password}' |
+    api PUT /password --data @-)
+  same "the first visitor sets the password" null "$(jq --compact-output .error <<<"$answer")"
+  answer=$(api PUT /settings --data "{\"default_model\":\"$model\"}")
+  same "the default model is set" "$model" "$(jq --raw-output '.settings.default_model // .error.message' <<<"$answer")"
+
+  answer=$(api POST /jobs --data '{"message":"Find out the number of the user you run commands as. Save that number, and nothing else, in a file named proof.txt in your own folder. Then tell me the number."}')
+  id=$(jq --raw-output '.job.id // empty' <<<"$answer")
+  if [[ -z "$id" ]]; then
+    same "a real job starts" "a job" "$answer"
+    return
+  fi
+  for _ in $(seq 1 90); do
+    job=$(api GET "/jobs/$id")
+    status=$(jq --raw-output .job.status <<<"$job")
+    if [[ "$status" != queued && "$status" != running ]]; then
+      break
+    fi
+    sleep 2
+  done
+  same "a real job on $model finishes" "done" "$(jq --raw-output '.job | .status + (if .status_note == "" then "" else ": " + .status_note end)' <<<"$job")"
+  same "its agent described a command" true \
+    "$(jq '[.messages[].steps[]? | select(.command != "" and .description != "")] | length > 0' <<<"$job")"
+  same "its command ran in the sandbox as the job's user" $'1\n{"exit_code":0}' \
+    "$(as_job "$id" "grep --count --line-regexp $((100000 + id)) proof.txt")"
+  same "its last reply names that user" true \
+    "$(jq --arg user "$((100000 + id))" '.messages[-1] | .role == "agent" and (.text | gsub("[, ]"; "") | contains($user))' <<<"$job")"
+}
+
+run_real_job
+
 if ((failures > 0)); then
   fail "$failures of the checks above did not hold"
 fi
