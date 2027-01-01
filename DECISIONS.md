@@ -803,7 +803,7 @@ Ask level: Strict
 - Context: D8 says to revisit Bifrost if its size becomes a problem. Built into the real core it makes the program 55 MB, up from 11 MB, and starting it uses about 14 MB of memory; the 18 MB first given for D73 was wrong.
 - Decision: JamJar keeps Bifrost core at this size.
 - Options considered: Keep Bifrost (nothing redone, tool calls from all providers in one shape; 55 MB and 65 extra libraries in the program holding the keys; one module to undo). Own code for the three providers (core near 11 MB by estimate, no outside code near the keys; three formats to maintain; replaces D8 and rewrites the model client).
-- Consequences: The core image is about five times larger than without it. Only internal/llm may import Bifrost, so leaving it later stays one module.
+- Consequences: The core image is about five times larger than without it. Only internal/llm imports Bifrost today, so leaving it later is one module.
 - Revisit when: The library tree causes a security problem, or the core's size or memory use starts to matter on a real server.
 - Check: none
 
