@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"iter"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -28,16 +29,40 @@ const (
 )
 
 var (
-	ErrProviderNotConfigured = errors.New("model provider has no key in the settings file")
+	ErrProviderNotConfigured = errors.New("model provider is not turned on in the settings file")
 	ErrModelName             = errors.New("model must be named provider/model")
 
-	keyVariables = map[string]string{
-		string(schemas.Anthropic): "ANTHROPIC_API_KEY",
-		string(schemas.OpenAI):    "OPENAI_API_KEY",
-		string(schemas.Gemini):    "GEMINI_API_KEY",
-		openCodeGo:                "OPENCODE_API_KEY",
+	hostedProviders = []schemas.ModelProvider{
+		schemas.Anthropic, schemas.OpenAI, schemas.Gemini, schemas.OpencodeGo, schemas.OpenRouter, schemas.DeepSeek,
+		schemas.Mistral, schemas.Groq, schemas.XAI, schemas.Cohere, schemas.Cerebras, schemas.Fireworks,
+		schemas.Perplexity, schemas.Nebius, schemas.Parasail, schemas.HuggingFace, schemas.Baseten, schemas.BytePlus,
+		schemas.MiniMax, schemas.Kimchi, schemas.Sarvam, schemas.Wafer,
 	}
+	addressVariables = map[string]string{
+		string(schemas.Ollama): "OLLAMA_URL",
+		string(schemas.VLLM):   "VLLM_URL",
+		string(schemas.SGL):    "SGLANG_URL",
+	}
+	settingLines = namedSettingLines()
 )
+
+func namedSettingLines() map[string]string {
+	lines := map[string]string{}
+	for _, provider := range hostedProviders {
+		name := string(provider)
+		lines[name] = strings.ToUpper(strings.ReplaceAll(name, "-", "_")) + "_API_KEY"
+	}
+	lines[openCodeGo] = "OPENCODE_API_KEY"
+	for name, line := range addressVariables {
+		lines[name] = line
+	}
+	return lines
+}
+
+func onTheOwnersMachine(name string) bool {
+	_, local := addressVariables[name]
+	return local
+}
 
 type Provider struct {
 	APIKey  string
@@ -101,11 +126,20 @@ type Client struct {
 	bifrost   *bifrost.Bifrost
 }
 
+func SettingLines() map[string]string {
+	return maps.Clone(settingLines)
+}
+
 func ProvidersFromEnv(getenv func(string) string) map[string]Provider {
 	providers := map[string]Provider{}
-	for name, variable := range keyVariables {
-		if key := getenv(variable); key != "" {
-			providers[name] = Provider{APIKey: key}
+	for name, line := range settingLines {
+		value := getenv(line)
+		switch {
+		case value == "":
+		case onTheOwnersMachine(name):
+			providers[name] = Provider{BaseURL: value}
+		default:
+			providers[name] = Provider{APIKey: value}
 		}
 	}
 	return providers
@@ -118,8 +152,14 @@ func SplitModel(id string) (provider, model string, ok bool) {
 
 func New(ctx context.Context, providers map[string]Provider, logger *slog.Logger) (*Client, error) {
 	for name, provider := range providers {
-		if _, known := keyVariables[name]; !known {
+		if _, known := settingLines[name]; !known {
 			return nil, fmt.Errorf("model provider %q is not one JamJar supports", name)
+		}
+		if onTheOwnersMachine(name) {
+			if !strings.HasPrefix(provider.BaseURL, "http://") && !strings.HasPrefix(provider.BaseURL, "https://") {
+				return nil, fmt.Errorf("model provider %q needs an address starting with http:// or https://, got %q", name, provider.BaseURL)
+			}
+			continue
 		}
 		if provider.APIKey == "" {
 			return nil, fmt.Errorf("model provider %q has an empty key", name)
@@ -368,13 +408,23 @@ func (a *account) GetKeysForProvider(_ context.Context, name schemas.ModelProvid
 	if !enabled {
 		return nil, fmt.Errorf("%w: %s", ErrProviderNotConfigured, name)
 	}
-	return []schemas.Key{{
+	key := schemas.Key{
 		ID:     string(name),
 		Name:   string(name),
 		Value:  *schemas.NewSecretVar(provider.APIKey),
 		Models: schemas.WhiteList{"*"},
 		Weight: 1,
-	}}, nil
+	}
+	address := *schemas.NewSecretVar(provider.BaseURL)
+	switch name {
+	case schemas.Ollama:
+		key.OllamaKeyConfig = &schemas.OllamaKeyConfig{URL: address}
+	case schemas.VLLM:
+		key.VLLMKeyConfig = &schemas.VLLMKeyConfig{URL: address}
+	case schemas.SGL:
+		key.SGLKeyConfig = &schemas.SGLKeyConfig{URL: address}
+	}
+	return []schemas.Key{key}, nil
 }
 
 func (a *account) GetConfigForProvider(name schemas.ModelProvider) (*schemas.ProviderConfig, error) {
@@ -384,6 +434,7 @@ func (a *account) GetConfigForProvider(name schemas.ModelProvider) (*schemas.Pro
 	}
 	network := schemas.DefaultNetworkConfig
 	network.BaseURL = provider.BaseURL
+	network.AllowPrivateNetwork = onTheOwnersMachine(string(name))
 	if string(name) == openCodeGo {
 		if network.BaseURL == "" {
 			network.BaseURL = openCodeGoAddress

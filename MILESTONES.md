@@ -25,7 +25,7 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - [ ] Live channel: a WebSocket from the core to the page, behind sign-in, with origin checks (D7, D38, D93, D101). The core side is built; the page side comes with the job screen
 - [x] Sandbox container: Ubuntu image with the helper listening on a private network with no internet, a user and folder per job, locked down (D2, D9, D15, D16, D22, D42, D50, D88, D91)
 - [x] Link: the core connects to the helper, every command carries the shared key, and one command runs as a job's user (D15, D22, D23, D86, D89, D90)
-- [x] Model access through Bifrost with the provider key from the settings file, including OpenCode Go and stored thinking (D8, D24, D71 to D73, D95, D102)
+- [x] Model access through Bifrost with the provider key from the settings file, including OpenCode Go, the approved provider list and stored thinking (D8, D24, D71 to D73, D95, D96, D102, D114, D115)
 - [x] Jobs: the conversation and status tables, and the addresses to start a job and read it (D26)
 - [x] Agent loop in the core, one independent loop per job, with one tool: run a command in the sandbox (D3, D51, D76 to D85, D90)
 - [ ] Job screen in the page: start a job and watch its messages arrive live (D26, D7)

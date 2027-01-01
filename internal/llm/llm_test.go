@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -55,6 +57,8 @@ func newStandIn(t *testing.T) *standIn {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
 			writeEvents(w, openAIReply...)
+		case strings.HasSuffix(r.URL.Path, "/v2/chat"):
+			writeEvents(w, cohereReply...)
 		case strings.HasSuffix(r.URL.Path, "/messages"):
 			writeEvents(w, anthropicReply...)
 		case strings.Contains(r.URL.Path, ":streamGenerateContent"):
@@ -86,6 +90,22 @@ var openAIReply = []string{
 	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
 	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
 	`data: [DONE]`,
+}
+
+var openAIReplyCountingTokensOnItsLastPiece = []string{
+	openAIReply[0],
+	openAIReply[1],
+	`data: {"id":"c1","object":"chat.completion.chunk","created":1,"model":"test-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}`,
+	`data: [DONE]`,
+}
+
+var cohereReply = []string{
+	"event: message-start\n" + `data: {"type":"message-start","id":"m1","delta":{"message":{"role":"assistant","content":[],"tool_plan":"","tool_calls":[],"citations":[]}}}`,
+	"event: content-start\n" + `data: {"type":"content-start","index":0,"delta":{"message":{"content":{"type":"text","text":""}}}}`,
+	"event: content-delta\n" + `data: {"type":"content-delta","index":0,"delta":{"message":{"content":{"text":"Hel"}}}}`,
+	"event: content-delta\n" + `data: {"type":"content-delta","index":0,"delta":{"message":{"content":{"text":"lo"}}}}`,
+	"event: content-end\n" + `data: {"type":"content-end","index":0}`,
+	"event: message-end\n" + `data: {"type":"message-end","delta":{"finish_reason":"COMPLETE","usage":{"billed_units":{"input_tokens":5,"output_tokens":2},"tokens":{"input_tokens":5,"output_tokens":2}}}}`,
 }
 
 var anthropicReply = []string{
@@ -163,7 +183,7 @@ func TestStreamRefusesAProviderWithNoKeyWithoutCallingAnyone(t *testing.T) {
 	provider := newStandIn(t)
 	client := newClient(t, map[string]Provider{"openai": {APIKey: "key-for-openai", BaseURL: provider.server.URL}})
 
-	for _, model := range []string{"anthropic/test-model", "mistral/test-model"} {
+	for _, model := range []string{"anthropic/test-model", "made-up/test-model"} {
 		_, _, err := collect(t, client, context.Background(), model)
 		assert.ErrorIs(t, err, ErrProviderNotConfigured, model)
 	}
@@ -231,11 +251,124 @@ func TestProvidersListsTheEnabledOnesInOrder(t *testing.T) {
 func TestNewRefusesAProviderJamJarDoesNotSupportOrOneWithoutAKey(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	_, unknown := New(context.Background(), map[string]Provider{"mistral": {APIKey: "a"}}, logger)
+	for _, name := range []string{"github-copilot", "replicate", "runware", "opencode-zen", "azure", "bedrock", "vertex", "made-up"} {
+		_, err := New(context.Background(), map[string]Provider{name: {APIKey: "a"}}, logger)
+		require.ErrorContains(t, err, name, name)
+	}
 	_, keyless := New(context.Background(), map[string]Provider{"openai": {}}, logger)
+	require.ErrorContains(t, keyless, "openai")
+}
 
-	require.Error(t, unknown)
-	require.Error(t, keyless)
+func TestNewRefusesAnAddressThatIsNotAWebAddress(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	for _, address := range []string{"", "localhost:11434", "ftp://192.168.1.5", "host.docker.internal"} {
+		for _, name := range []string{"ollama", "vllm", "sgl"} {
+			_, err := New(context.Background(), map[string]Provider{name: {BaseURL: address}}, logger)
+			require.ErrorContains(t, err, name, address)
+			require.ErrorContains(t, err, "http://", address)
+		}
+	}
+}
+
+var approvedSettingLines = map[string]string{
+	"anthropic":   "ANTHROPIC_API_KEY",
+	"openai":      "OPENAI_API_KEY",
+	"gemini":      "GEMINI_API_KEY",
+	"opencode-go": "OPENCODE_API_KEY",
+	"openrouter":  "OPENROUTER_API_KEY",
+	"deepseek":    "DEEPSEEK_API_KEY",
+	"mistral":     "MISTRAL_API_KEY",
+	"groq":        "GROQ_API_KEY",
+	"xai":         "XAI_API_KEY",
+	"cohere":      "COHERE_API_KEY",
+	"cerebras":    "CEREBRAS_API_KEY",
+	"fireworks":   "FIREWORKS_API_KEY",
+	"perplexity":  "PERPLEXITY_API_KEY",
+	"nebius":      "NEBIUS_API_KEY",
+	"parasail":    "PARASAIL_API_KEY",
+	"huggingface": "HUGGINGFACE_API_KEY",
+	"baseten":     "BASETEN_API_KEY",
+	"byteplus":    "BYTEPLUS_API_KEY",
+	"minimax":     "MINIMAX_API_KEY",
+	"kimchi":      "KIMCHI_API_KEY",
+	"sarvam":      "SARVAM_API_KEY",
+	"wafer":       "WAFER_API_KEY",
+	"ollama":      "OLLAMA_URL",
+	"vllm":        "VLLM_URL",
+	"sgl":         "SGLANG_URL",
+}
+
+var onTheOwnersMachines = []string{"ollama", "vllm", "sgl"}
+
+func TestEveryApprovedProviderIsTurnedOnByItsOwnSettingsLine(t *testing.T) {
+	assert.Equal(t, approvedSettingLines, SettingLines())
+
+	for name, line := range approvedSettingLines {
+		providers := ProvidersFromEnv(func(asked string) string {
+			if asked == line {
+				return "http://value-of-" + name
+			}
+			return ""
+		})
+
+		expected := Provider{APIKey: "http://value-of-" + name}
+		if slices.Contains(onTheOwnersMachines, name) {
+			expected = Provider{BaseURL: "http://value-of-" + name}
+		}
+		assert.Equal(t, map[string]Provider{name: expected}, providers, line)
+	}
+}
+
+func TestEveryApprovedProviderCanHoldAChatThroughJamJar(t *testing.T) {
+	for name := range approvedSettingLines {
+		t.Run(name, func(t *testing.T) {
+			provider := newStandIn(t)
+			if name == "perplexity" || name == "cerebras" {
+				provider.reply = func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/event-stream")
+					writeEvents(w, openAIReplyCountingTokensOnItsLastPiece...)
+				}
+			}
+			settings := Provider{APIKey: "key-for-" + name, BaseURL: provider.server.URL}
+			if slices.Contains(onTheOwnersMachines, name) {
+				settings = Provider{BaseURL: provider.server.URL}
+			}
+			client := newClient(t, map[string]Provider{name: settings})
+
+			text, end, err := finish(t, client, toolRequest(name+"/test-org/test-model"))
+
+			require.NoError(t, err)
+			assert.Equal(t, "Hello", text)
+			require.NotNil(t, end)
+			assert.Equal(t, 5, end.InputTokens)
+			assert.Equal(t, 2, end.OutputTokens)
+			requests := provider.requests()
+			require.Len(t, requests, 1)
+			for _, sent := range []string{"Work carefully.", "What is here?", "whoami", "jamjar-result", "Run a shell command."} {
+				assert.Contains(t, requests[0].body, sent)
+			}
+			if slices.Contains(onTheOwnersMachines, name) {
+				assert.Empty(t, requests[0].key)
+			} else {
+				assert.Contains(t, requests[0].key, "key-for-"+name)
+			}
+		})
+	}
+}
+
+func TestOnlyProvidersOnTheOwnersMachinesMayCallPrivateAddresses(t *testing.T) {
+	providers := map[string]Provider{}
+	for name := range approvedSettingLines {
+		providers[name] = Provider{APIKey: "a", BaseURL: "http://192.168.1.5:8000"}
+	}
+	all := &account{providers: providers}
+
+	for name := range approvedSettingLines {
+		config, err := all.GetConfigForProvider(schemas.ModelProvider(name))
+		require.NoError(t, err, name)
+		assert.Equal(t, slices.Contains(onTheOwnersMachines, name), config.NetworkConfig.AllowPrivateNetwork, name)
+	}
 }
 
 func TestProvidersFromEnvTurnsOnOnlyProvidersWithAKey(t *testing.T) {
