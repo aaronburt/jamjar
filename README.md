@@ -41,7 +41,9 @@ Jobs run on one default model, named as provider/model, such as `opencode-go/dee
 
 When a model thinks before it answers, its thinking is stored with the reply and sent back on the job's later calls. The addresses below do not return it.
 
-Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Jobs that were running when JamJar stopped carry on when it starts again.
+Up to three jobs run at once and the rest wait their turn. A run pauses after 50 model calls until you reply to the job. Both numbers are in Settings: 1 to 10 jobs, and 10 to 500 model calls. Jobs that were running when JamJar stopped carry on when it starts again.
+
+A message to a working job lets the running step finish, drops the steps planned after it, and is read before anything else. When the agent cannot go on without you, it asks with its `ask_owner` tool and the job waits for your reply. Any job that is not queued can be marked as done, which stops it first if it is working, and a new message continues it.
 
 ## Live updates
 
@@ -49,7 +51,7 @@ A signed-in page follows every job over one WebSocket at `/api/live`. It carries
 
 ## Sandbox
 
-The agent has one tool, `run_command`. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its job's own user, in the job's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
 
 All jobs share the sandbox's 2 GB of memory, two processors and 512 processes. Job folders have no size limit of their own.
 

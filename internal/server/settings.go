@@ -1,9 +1,12 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 
+	"github.com/aaronburt/jamjar/internal/agent"
 	"github.com/aaronburt/jamjar/internal/llm"
 	"github.com/aaronburt/jamjar/internal/outside"
 )
@@ -18,6 +21,8 @@ type settingsJSON struct {
 	ClassifierModel      string `json:"classifier_model"`
 	ClassifierStrictness string `json:"classifier_strictness"`
 	WebAccess            bool   `json:"web_access"`
+	JobsAtOnce           int    `json:"jobs_at_once"`
+	PauseAfter           int    `json:"pause_after"`
 }
 
 type settingsEnvelope struct {
@@ -40,11 +45,22 @@ func (s *server) writeSettings(w http.ResponseWriter, r *http.Request) {
 			stored[key] = value
 		}
 	}
+	numbers := map[string]int{}
+	for _, limit := range []agent.Limit{agent.JobsAtOnce, agent.PauseAfter} {
+		number, err := s.store.NumberSetting(r.Context(), limit.Setting, limit.Start)
+		if err != nil {
+			s.writeInternalError(w, r, err)
+			return
+		}
+		numbers[limit.Setting] = number
+	}
 	s.writeJSON(w, r, http.StatusOK, settingsEnvelope{Settings: settingsJSON{
 		DefaultModel:         stored[defaultModelSetting],
 		ClassifierModel:      stored[outside.ModelSetting],
 		ClassifierStrictness: stored[outside.StrictnessSetting],
 		WebAccess:            stored[outside.SwitchSetting] != outside.SwitchOff,
+		JobsAtOnce:           numbers[agent.JobsAtOnce.Setting],
+		PauseAfter:           numbers[agent.PauseAfter.Setting],
 	}})
 }
 
@@ -54,6 +70,8 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		ClassifierModel      *string `json:"classifier_model"`
 		ClassifierStrictness *string `json:"classifier_strictness"`
 		WebAccess            *bool   `json:"web_access"`
+		JobsAtOnce           *int    `json:"jobs_at_once"`
+		PauseAfter           *int    `json:"pause_after"`
 	}
 	if !s.readJSON(w, r, &request) {
 		return
@@ -90,6 +108,20 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			changes[outside.SwitchSetting] = switchOn
 		}
 	}
+	for _, asked := range []struct {
+		limit  agent.Limit
+		number *int
+	}{{agent.JobsAtOnce, request.JobsAtOnce}, {agent.PauseAfter, request.PauseAfter}} {
+		if asked.number == nil {
+			continue
+		}
+		if *asked.number < asked.limit.Least || *asked.number > asked.limit.Most {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request",
+				fmt.Sprintf("%s must be from %d to %d.", asked.limit.Setting, asked.limit.Least, asked.limit.Most))
+			return
+		}
+		changes[asked.limit.Setting] = strconv.Itoa(*asked.number)
+	}
 	if len(changes) == 0 {
 		s.writeError(w, r, http.StatusBadRequest, "invalid_request", "No setting was given.")
 		return
@@ -99,6 +131,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			s.writeInternalError(w, r, err)
 			return
 		}
+	}
+	if request.JobsAtOnce != nil {
+		s.jobs.Wake()
 	}
 	s.writeSettings(w, r)
 }

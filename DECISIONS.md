@@ -1630,6 +1630,17 @@ Ask level: Strict
 - Revisit when: Wrong keys regularly go unnoticed.
 - Check: internal/providers, internal/server and ui/tests/providers.spec.ts.
 
+### D153 Details that came up while building keys in the page and several jobs
+- Date: 2027-01-01
+- Decided by: user
+- Area: interfaces
+- Context: Building D143 to D152 raised small choices those records did not cover.
+- Decision: A model server's address with a user name or password in it is refused, because addresses are shown. Removing a provider stops its next model call; the saved model stays chosen, with a note that it can't be used. When more jobs work than a lowered limit allows, a queued job says both numbers. A queued job has Stop but no Mark as done. Steps planned after a question are not run. A job paused after its model calls shows the drawn block "Keep going with this job?". The addresses are PUT and DELETE /api/providers/{provider} and POST /api/jobs/{id}/done.
+- Options considered: Approve as built (each follows the drawings or an earlier answer). Change some.
+- Consequences: A model server that needs a password in its address can't be used.
+- Revisit when: An owner's model server needs a password.
+- Check: internal/providers, internal/agent, internal/server, ui/tests/providers.spec.ts and ui/tests/several-jobs.spec.ts.
+
 ## Proposed
 
 ## Delegations

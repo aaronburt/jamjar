@@ -140,3 +140,78 @@ export function PasswordField({
     </div>
   );
 }
+
+interface NumberFieldProps {
+  label: string;
+  value: number;
+  least: number;
+  most: number;
+  unit?: string;
+  hint: string;
+  onSave: (value: number) => Promise<string | undefined>;
+}
+
+export function NumberField({
+  label,
+  value,
+  least,
+  most,
+  unit,
+  hint,
+  onSave,
+}: NumberFieldProps) {
+  const id = useId();
+  const [text, setText] = useState(String(value));
+  const [error, setError] = useState<string>();
+
+  const leave = async () => {
+    const typed = text.trim();
+    const number = Number(typed);
+    if (!/^\d+$/.test(typed) || number < least || number > most) {
+      setError(`Type a whole number from ${least} to ${most}.`);
+      return;
+    }
+    setText(String(number));
+    setError(number === value ? undefined : await onSave(number));
+  };
+
+  const described = [
+    unit ? `${id}-unit` : "",
+    `${id}-hint`,
+    error ? `${id}-error` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div className="flex w-full max-w-field flex-col gap-2">
+      <label htmlFor={id} className="block text-ui font-semibold text-ink">
+        {label}
+      </label>
+      <div className="flex items-center gap-3">
+        <div className="w-number flex-none">
+          <input
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={text}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={described}
+            className={`${inputLook} tabular-nums`}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={() => void leave()}
+          />
+        </div>
+        {unit ? (
+          <span id={`${id}-unit`} className="text-ui text-ink-muted">
+            {unit}
+          </span>
+        ) : null}
+      </div>
+      <p id={`${id}-hint`} className="text-small text-ink-muted">
+        {hint}
+      </p>
+      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+    </div>
+  );
+}

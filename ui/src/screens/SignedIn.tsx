@@ -8,7 +8,7 @@ import { Link, textLink } from "../parts/Link";
 import { JobScreen } from "./JobScreen";
 import { Page, Shell, startLink } from "./Shell";
 import { SettingsScreen } from "./SettingsScreen";
-import { StartScreen } from "./StartScreen";
+import { problemWords, StartScreen } from "./StartScreen";
 
 interface SignedInProps {
   router: Router;
@@ -77,6 +77,14 @@ export function SignedIn({
     return () => jobs.leave();
   }, [jobs, openID]);
 
+  const onOlder =
+    state.olderBefore === undefined
+      ? undefined
+      : async () => {
+          const outcome = await jobs.loadOlder();
+          return outcome.ok ? undefined : problemWords(outcome.problem);
+        };
+
   const body = () => {
     switch (screen.name) {
       case "start":
@@ -94,7 +102,7 @@ export function SignedIn({
             <Link to="/" className={startLink}>
               Start a job
             </Link>
-            <JobList jobs={state.jobs} />
+            <JobList jobs={state.jobs} onOlder={onOlder} />
           </Plain>
         );
       case "settings":
@@ -189,7 +197,12 @@ export function SignedIn({
   };
 
   return (
-    <Shell jobs={state.jobs} currentID={openID} at={screen.name}>
+    <Shell
+      jobs={state.jobs}
+      currentID={openID}
+      at={screen.name}
+      onOlder={onOlder}
+    >
       {body()}
     </Shell>
   );

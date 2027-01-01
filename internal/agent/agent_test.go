@@ -220,7 +220,7 @@ func TestAPlainReplyIsStoredAndEndsTheJobAsDone(t *testing.T) {
 }
 
 func TestTheStandingInstructionsAreTheApprovedWords(t *testing.T) {
-	assert.Equal(t, "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, or you need something from the owner, answer in plain text without calling a tool. Say plainly what you did and anything you could not do.", standingInstructions)
+	assert.Equal(t, "You are JamJar, an agent that carries out jobs for its owner on the owner's own server. Use the tools you are given to do the work, step by step, and check each result before relying on it. When the job is finished, answer in plain text without calling a tool. When you cannot go on without something from the owner, call ask_owner with your question. Say plainly what you did and anything you could not do.", standingInstructions)
 }
 
 func TestToolsAskedForRunInOrderAndTheirResultsGoBackToTheModel(t *testing.T) {
@@ -445,7 +445,7 @@ func TestAToolCallLeftUnfinishedBeforeTheOwnersReplyIsReportedToTheModelAsUnfini
 	w.start()
 
 	w.waitForStatus(job.ID, store.StatusDone)
-	assert.Len(t, w.messages(job.ID), 4)
+	assert.Len(t, w.messages(job.ID), 5)
 	requests := w.model.seen()
 	require.Len(t, requests, 1)
 	assert.Equal(t, []llm.Message{
@@ -520,7 +520,7 @@ func TestStoppingAJobCancelsItsModelCallAtOnce(t *testing.T) {
 
 	_, outcome, err := w.store.StopJob(context.Background(), job.ID, noon)
 	require.NoError(t, err)
-	require.Equal(t, store.Stopped, outcome)
+	require.Equal(t, store.Ended, outcome)
 	w.runner.Cancel(job.ID)
 
 	select {

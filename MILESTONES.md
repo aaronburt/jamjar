@@ -63,13 +63,13 @@ A milestone can start once every milestone it depends on is done. Milestones in 
 - Goal: Three jobs work at once while a fourth queues, and the owner redirects a working job, marks it done and finds it again in a list.
 - Depends on: M1
 - Exit check: `scripts/stack-check.sh` passes: of four jobs started together three run and one queues until a slot frees, a message sent to a working job changes its next step, and a job marked done shows as done in the list.
-- Status: Not started
+- Status: Done
 - Placed by: user
 
 ### Work
-- [ ] Limit on jobs running at once, starting at three, with a queue, changeable in the page (D51, D47)
-- [ ] Steering: the owner adds to a working job, and the owner or the agent sets its status (D26)
-- [ ] Job list in the page, and a live stream that resumes after a reconnect (D26, D7)
+- [x] Limit on jobs running at once, starting at three, with a queue, changeable in the page (D51, D47, D145)
+- [x] Steering: the owner adds to a working job, and the owner or the agent sets its status (D26, D143, D144, D146)
+- [x] Job list in the page, and a live stream that resumes after a reconnect (D26, D7, D145)
 
 ### Tracks
 - Tracks: one track. All three pieces change the agent loop and the job screen.

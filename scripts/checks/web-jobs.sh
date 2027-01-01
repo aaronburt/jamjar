@@ -1,7 +1,3 @@
-start_job() {
-  api POST /jobs --data "$(jq --null-input --arg message "$1" '{message: $message}')" | jq --raw-output '.job.id // .error.message'
-}
-
 verdicts='[.checks[]? | .verdict + (if .waiting then " and waiting" else "" end)] | join(", ")'
 
 run_web_jobs() {

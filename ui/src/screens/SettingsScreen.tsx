@@ -1,6 +1,7 @@
 import { useState, type Ref } from "react";
 import type { Jobs, Provider, Settings } from "../core/jobs";
 import { Banner } from "../parts/Banner";
+import { NumberField } from "../parts/Field";
 import { RadioGroup } from "../parts/RadioGroup";
 import { Section } from "../parts/Section";
 import { Switch } from "../parts/Switch";
@@ -57,7 +58,7 @@ export function SettingsScreen({
     setSaved(outcome.ok ? "Saved." : "");
   };
 
-  const saveModel = async (change: Partial<Settings>) => {
+  const saveInPlace = async (change: Partial<Settings>) => {
     setSaved("");
     const outcome = await jobs.saveSettings(change);
     setSaved(outcome.ok ? "Saved." : "");
@@ -99,7 +100,24 @@ export function SettingsScreen({
           user="jobs use"
           current={settings.default_model}
           hint="Every new job uses it. A job already started keeps the model it began with."
-          onSave={(default_model) => saveModel({ default_model })}
+          onSave={(default_model) => saveInPlace({ default_model })}
+        />
+        <NumberField
+          label="Jobs working at once"
+          value={settings.jobs_at_once}
+          least={1}
+          most={10}
+          hint="More than this wait in the queue."
+          onSave={(jobs_at_once) => saveInPlace({ jobs_at_once })}
+        />
+        <NumberField
+          label="Pause a job after"
+          value={settings.pause_after}
+          least={10}
+          most={500}
+          unit="model calls"
+          hint="The job waits for your reply, then carries on with a fresh count."
+          onSave={(pause_after) => saveInPlace({ pause_after })}
         />
       </Section>
       <Section title="Outside access">
@@ -109,7 +127,7 @@ export function SettingsScreen({
           user="it uses"
           current={settings.classifier_model}
           hint="It looks at every web call before it goes out. A small, fast model does well."
-          onSave={(classifier_model) => saveModel({ classifier_model })}
+          onSave={(classifier_model) => saveInPlace({ classifier_model })}
         />
         <RadioGroup
           label="How strict the safety check is"

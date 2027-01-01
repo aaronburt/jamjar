@@ -1,0 +1,166 @@
+import {
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  signedInTest,
+} from "./core";
+import { gate } from "./stand-in";
+
+signedInTest(
+  "a job past the limit says it is queued, and starts when the limit is raised",
+  async ({ page, standIn }) => {
+    const never = gate();
+    standIn.replies.push(
+      { pieces: ["Busy."], beforeEnd: never.closed },
+      { pieces: ["My turn."] },
+    );
+    await page.goto("/settings");
+    const limit = page.getByLabel("Jobs working at once");
+    await expect(limit).toHaveValue("3");
+    await expectAccessible(page);
+    await limit.fill("11");
+    await limit.blur();
+    await expect(limit).toHaveAccessibleDescription(
+      /Type a whole number from 1 to 10\./,
+    );
+    await expectAccessible(page);
+    await limit.fill("1");
+    await limit.blur();
+    await expect(page.getByText("Saved.")).toBeAttached();
+    await page.request.post("/api/jobs", { data: { message: "First" } });
+    await page.request.post("/api/jobs", { data: { message: "Second" } });
+
+    await page.goto("/jobs/2");
+    const main = page.getByRole("main");
+    await expect(main).toContainText(
+      "1 job is working, which is the limit in Settings. This one starts when it finishes.",
+    );
+    await expect(
+      page.getByRole("button", { name: "Mark as done" }),
+    ).toBeHidden();
+    await expectAccessible(page);
+
+    await page.request.put("/api/settings", { data: { jobs_at_once: 2 } });
+
+    await expect(main).toContainText("My turn.");
+    never.open();
+  },
+);
+
+signedInTest(
+  "a message to a working job drops the steps that were still to come",
+  async ({ page, standIn }) => {
+    const running = gate();
+    standIn.replies.push(
+      {
+        pieces: ["Two steps."],
+        steps: [
+          { command: "ls", description: "List the photos" },
+          { command: "rm *", description: "Delete the photos" },
+        ],
+      },
+      { pieces: ["Nothing was deleted."] },
+    );
+    standIn.commands.push({ pieces: ["a.jpg\n"], beforeEnd: running.closed });
+    await page.request.post("/api/jobs", { data: { message: "Tidy up" } });
+    await page.goto("/jobs/1");
+    const steps = page
+      .getByRole("list", { name: "Steps" })
+      .getByRole("listitem");
+    await expect(steps.nth(0)).toContainText("Working: List the photos");
+
+    const box = page.getByLabel("Add to this job");
+    await box.fill("Keep them all");
+    await box.press("Enter");
+    await expect(page.getByRole("main")).toContainText("Keep them all");
+    running.open();
+
+    await expect(steps.nth(0)).toContainText("Done: List the photos");
+    await expect(steps.nth(1)).toContainText("Not run: Delete the photos");
+    await expect(page.getByRole("main")).toContainText("Nothing was deleted.");
+    await expectAccessible(page);
+  },
+);
+
+signedInTest(
+  "a question waits for the owner, and the job can then be marked done",
+  async ({ page, standIn }) => {
+    standIn.replies.push(
+      {
+        pieces: ["I found two folders."],
+        webCalls: [
+          {
+            tool: "ask_owner",
+            arguments: { question: "Which one holds the photos?" },
+          },
+        ],
+      },
+      { pieces: ["Thank you."] },
+    );
+    await page.request.post("/api/jobs", { data: { message: "Sort them" } });
+    await page.goto("/jobs/1");
+    const main = page.getByRole("main");
+    await expect(main).toContainText("Waiting for you");
+    await expect(page.getByRole("article").last()).toContainText(
+      "Which one holds the photos?",
+    );
+    await expect(page.getByRole("list", { name: "Steps" })).toBeHidden();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.getByRole("button", { name: "Mark as done" }).click();
+
+    await expect(main).toContainText(/Done at/);
+    await expect(
+      page.getByRole("region", { name: "Conversation" }),
+    ).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "Mark as done" }),
+    ).toBeHidden();
+    await page.getByLabel("Add to this job").fill("The second");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(main).toContainText("Thank you.");
+  },
+);
+
+signedInTest(
+  "a job paused after its model calls asks whether to keep going",
+  async ({ page, standIn }) => {
+    await page.request.put("/api/settings", { data: { pause_after: 10 } });
+    for (let call = 0; call < 10; call++) {
+      standIn.replies.push({ pieces: [], steps: [{ command: "ls" }] });
+      standIn.commands.push({ pieces: ["a.jpg\n"] });
+    }
+    await page.request.post("/api/jobs", { data: { message: "Loop" } });
+    await page.goto("/jobs/1");
+
+    const asking = page.getByRole("region", {
+      name: "Keep going with this job?",
+    });
+    await expect(asking).toContainText(
+      "Paused after 10 model calls. Reply to continue.",
+    );
+    await expect(page.getByLabel("Reply to this job")).toBeVisible();
+    await expectAccessible(page);
+  },
+);
+
+signedInTest("older jobs are loaded on request", async ({ page }) => {
+  for (let number = 1; number <= 51; number++) {
+    await page.request.post("/api/jobs", {
+      data: { message: `Job ${number}` },
+    });
+  }
+  await page.goto("/jobs");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("listitem")).toHaveCount(50);
+  await expectAccessible(page);
+
+  await main.getByRole("button", { name: "Show older jobs" }).click();
+
+  await expect(main.getByRole("listitem")).toHaveCount(51);
+  await expect(main.getByRole("link", { name: "Job 1 Failed" })).toBeFocused();
+  await expect(
+    main.getByRole("button", { name: "Show older jobs" }),
+  ).toBeHidden();
+});

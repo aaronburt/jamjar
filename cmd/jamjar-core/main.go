@@ -118,7 +118,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Model:   models,
 		Outside: gate,
 		Live:    pages,
-		Tools:   []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey))},
+		Tools:   []agent.Tool{agent.CommandTool(sandbox.NewClient(settings.sandboxAddress, settings.sandboxKey)), agent.AskOwnerTool()},
 		Logger:  logger,
 		Now:     time.Now,
 	})

@@ -21,6 +21,16 @@ const marks: Record<ShownStep["state"], { word: string; icon: ReactNode }> = {
       <XIcon weight="bold" className="size-5 text-danger" aria-hidden="true" />
     ),
   },
+  skipped: {
+    word: "Not run:",
+    icon: (
+      <MinusIcon
+        weight="bold"
+        className="size-5 text-ink-muted"
+        aria-hidden="true"
+      />
+    ),
+  },
   working: { word: "Working:", icon: <Spinner /> },
   waiting: {
     word: "Waiting for you:",
@@ -71,7 +81,9 @@ function StepLine({ step }: { step: ShownStep }) {
     <li className="flex gap-3">
       <span className="mt-1 flex-none">{icon}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className="wrap-anywhere">
+        <span
+          className={`wrap-anywhere ${step.state === "skipped" ? "text-ink-muted" : ""}`}
+        >
           <strong className={spoken ? "sr-only" : "font-bold"}>{word}</strong>{" "}
           {name}
         </span>

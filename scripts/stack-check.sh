@@ -149,6 +149,10 @@ api() {
     --header 'Content-Type: application/json' --request "$method" "$@" "http://localhost:8080/api$path"
 }
 
+start_job() {
+  api POST /jobs --data "$(jq --null-input --arg message "$1" '{message: $message}')" | jq --raw-output '.job.id // .error.message'
+}
+
 wait_for_job() {
   local status
   for _ in $(seq 1 90); do
@@ -222,6 +226,7 @@ run_real_job() {
 
 run_real_job
 
+source scripts/checks/several-jobs.sh
 source scripts/checks/web.sh
 source scripts/checks/web-jobs.sh
 

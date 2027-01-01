@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 )
 
@@ -28,4 +29,16 @@ func (s *Store) SetSetting(ctx context.Context, key, value string, at time.Time)
 		return fmt.Errorf("store setting %s: %w", key, err)
 	}
 	return nil
+}
+
+func (s *Store) NumberSetting(ctx context.Context, key string, unset int) (int, error) {
+	value, set, err := s.Setting(ctx, key)
+	if err != nil || !set {
+		return unset, err
+	}
+	number, err := strconv.Atoi(value)
+	if err != nil {
+		return unset, fmt.Errorf("read setting %s: %w", key, err)
+	}
+	return number, nil
 }

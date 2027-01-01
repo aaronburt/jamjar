@@ -190,10 +190,10 @@ func TestAddOwnerMessageReportsAMissingJobAndStoresNothing(t *testing.T) {
 
 func TestStopJobStopsOnlyAJobThatHasNotEnded(t *testing.T) {
 	later := noon.Add(time.Hour)
-	for before, wanted := range map[string]StopOutcome{
-		StatusQueued:  Stopped,
-		StatusRunning: Stopped,
-		StatusWaiting: Stopped,
+	for before, wanted := range map[string]EndOutcome{
+		StatusQueued:  Ended,
+		StatusRunning: Ended,
+		StatusWaiting: Ended,
 		StatusDone:    AlreadyEnded,
 		StatusFailed:  AlreadyEnded,
 		StatusStopped: AlreadyEnded,
@@ -207,7 +207,7 @@ func TestStopJobStopsOnlyAJobThatHasNotEnded(t *testing.T) {
 
 		require.NoError(t, err, before)
 		assert.Equal(t, wanted, outcome, before)
-		if wanted == Stopped {
+		if wanted == Ended {
 			assert.Equal(t, StatusStopped, updated.Status, before)
 			assert.Equal(t, later, updated.UpdatedAt, before)
 		}
@@ -217,6 +217,32 @@ func TestStopJobStopsOnlyAJobThatHasNotEnded(t *testing.T) {
 			assert.Equal(t, before, found.Status, before)
 		}
 	}
+}
+
+func TestMarkJobDoneEndsAnyJobThatIsNotDone(t *testing.T) {
+	later := noon.Add(time.Hour)
+	for before, wanted := range map[string]EndOutcome{
+		StatusQueued:  Ended,
+		StatusRunning: Ended,
+		StatusWaiting: Ended,
+		StatusFailed:  Ended,
+		StatusStopped: Ended,
+		StatusDone:    AlreadyEnded,
+	} {
+		s, _ := openTemp(t)
+		job := newJob(t, s, "one")
+		require.NoError(t, s.SetJobStatus(t.Context(), job.ID, before, noon))
+
+		updated, outcome, err := s.MarkJobDone(t.Context(), job.ID, later)
+
+		require.NoError(t, err, before)
+		assert.Equal(t, wanted, outcome, before)
+		assert.Equal(t, StatusDone, updated.Status, before)
+	}
+	s, _ := openTemp(t)
+	_, outcome, err := s.MarkJobDone(t.Context(), 9, later)
+	require.NoError(t, err)
+	assert.Equal(t, JobMissing, outcome)
 }
 
 func TestStopJobReportsAMissingJob(t *testing.T) {

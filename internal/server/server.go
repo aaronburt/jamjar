@@ -34,10 +34,12 @@ type Store interface {
 	ListJobs(ctx context.Context, beforeID int64, limit int) ([]store.Job, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddOwnerMessage(ctx context.Context, jobID int64, text string, at time.Time) (store.Job, store.Message, bool, error)
-	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.StopOutcome, error)
+	StopJob(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
+	MarkJobDone(ctx context.Context, jobID int64, at time.Time) (store.Job, store.EndOutcome, error)
 	JobChecks(ctx context.Context, jobID int64) ([]store.Check, error)
 	AnswerCheck(ctx context.Context, jobID, checkID int64, answer string, at time.Time) (store.Job, store.Check, error)
 	Setting(ctx context.Context, key string) (value string, set bool, err error)
+	NumberSetting(ctx context.Context, key string, unset int) (int, error)
 	SetSetting(ctx context.Context, key, value string, at time.Time) error
 }
 
@@ -134,7 +136,8 @@ func New(config Config) (http.Handler, error) {
 	mux.HandleFunc("GET /api/jobs", s.requireSession(s.getJobs))
 	mux.HandleFunc("GET /api/jobs/{id}", s.requireSession(s.getJob))
 	mux.HandleFunc("POST /api/jobs/{id}/messages", s.requireSession(s.postJobMessage))
-	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.postJobStop))
+	mux.HandleFunc("POST /api/jobs/{id}/stop", s.requireSession(s.endJob(s.store.StopJob)))
+	mux.HandleFunc("POST /api/jobs/{id}/done", s.requireSession(s.endJob(s.store.MarkJobDone)))
 	mux.HandleFunc("POST /api/jobs/{id}/checks/{check}", s.requireSession(s.postCheckAnswer))
 	mux.HandleFunc("GET /api/live", s.getLive)
 	mux.HandleFunc("GET /api/providers", s.requireSession(s.getProviders))
