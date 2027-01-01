@@ -1,5 +1,6 @@
 import { CheckIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
+import { fileLimits } from "../core/added-files";
 import {
   conversation,
   waitingCheck,
@@ -122,7 +123,7 @@ export function JobScreen({
     job.status === "queued" && state.settings
       ? queueLine(
           state.jobs.filter((each) => each.status === "running").length,
-          state.settings.jobs_at_once,
+          state.settings.numbers.jobs_at_once.value,
         )
       : undefined;
   const asked = asking ? requestWords(asking).question : pausedQuestion;
@@ -367,7 +368,11 @@ export function JobScreen({
                 : undefined
             }
             uploads={jobs}
-            takesFiles={job.commands}
+            takes={
+              job.commands && state.settings
+                ? fileLimits(state.settings)
+                : undefined
+            }
             onSend={async (message, files) => {
               const outcome = await jobs.reply(job.id, message, files);
               return outcome.ok ? undefined : problemWords(outcome.problem);

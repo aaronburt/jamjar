@@ -198,6 +198,8 @@ signedInTest(
     const zone = page.getByRole("combobox", { name: "Time zone" });
     await expect(zone).not.toHaveValue("");
 
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.click();
     const night = page.getByLabel("Night starts at");
     await expect(night).toHaveValue("22:00");
     await night.fill("23:30");
@@ -219,9 +221,12 @@ signedInTest(
     await expectNoSidewaysScroll(page);
 
     await page.reload();
+    await more.click();
     await expect(night).toHaveValue("23:30");
     await expect(chats).toHaveValue("5");
     await expect(zone).toHaveValue("Pacific/Auckland");
+    await page.getByRole("button", { name: "Back to 22:00" }).click();
+    await expect(night).toHaveValue("22:00");
   },
 );
 

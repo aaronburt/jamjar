@@ -5,13 +5,13 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/aaronburt/jamjar/internal/sandbox"
 )
@@ -24,11 +24,10 @@ const (
 var errNotAJob = errors.New("job_id must be a job's id")
 
 type Config struct {
-	Key            string
-	JobsFolder     string
-	CommandTimeout time.Duration
-	MaxOutput      int
-	Logger         *slog.Logger
+	Key        string
+	JobsFolder string
+	MaxOutput  int
+	Logger     *slog.Logger
 }
 
 type helper struct {
@@ -115,6 +114,9 @@ func readCommand(body io.Reader) (sandbox.Command, error) {
 	}
 	if strings.TrimSpace(command.Command) == "" {
 		return sandbox.Command{}, errors.New("command must not be empty")
+	}
+	if command.Seconds < 1 || command.Seconds > sandbox.MaxSeconds {
+		return sandbox.Command{}, fmt.Errorf("seconds must be from 1 to %d", sandbox.MaxSeconds)
 	}
 	return command, nil
 }

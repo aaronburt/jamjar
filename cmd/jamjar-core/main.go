@@ -138,7 +138,7 @@ func run(ctx context.Context, logger *slog.Logger, listener net.Listener, settin
 		Outside: gate,
 		Files:   files,
 		Live:    pages,
-		Tools:   []agent.Tool{agent.CommandTool(machine), agent.AskOwnerTool(), agent.SuggestNoteTool(database, pages, time.Now)},
+		Tools:   []agent.Tool{agent.CommandTool(machine, database), agent.AskOwnerTool(), agent.SuggestNoteTool(database, pages, time.Now)},
 		Logger:  logger,
 		Now:     time.Now,
 	})

@@ -24,9 +24,10 @@ import (
 const testKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type world struct {
-	t      *testing.T
-	jobs   string
-	server *httptest.Server
+	t       *testing.T
+	jobs    string
+	server  *httptest.Server
+	seconds int
 }
 
 func newWorld(t *testing.T, change func(*Config)) *world {
@@ -36,16 +37,15 @@ func newWorld(t *testing.T, change func(*Config)) *world {
 	t.Cleanup(func() { _ = os.RemoveAll(jobs) })
 	require.NoError(t, os.Chmod(jobs, 0o711))
 	config := Config{
-		Key:            testKey,
-		JobsFolder:     jobs,
-		CommandTimeout: 20 * time.Second,
-		MaxOutput:      1 << 20,
-		Logger:         slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Key:        testKey,
+		JobsFolder: jobs,
+		MaxOutput:  1 << 20,
+		Logger:     slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	}
 	if change != nil {
 		change(&config)
 	}
-	w := &world{t: t, jobs: jobs, server: httptest.NewServer(New(config))}
+	w := &world{t: t, seconds: 20, jobs: jobs, server: httptest.NewServer(New(config))}
 	t.Cleanup(w.server.Close)
 	return w
 }
@@ -72,13 +72,17 @@ func (w *world) post(ctx context.Context, key, body string) *http.Response {
 }
 
 func body(jobID int64, command string) string {
-	encoded, _ := json.Marshal(sandbox.Command{JobID: jobID, Command: command})
+	return bodyFor(jobID, command, 20)
+}
+
+func bodyFor(jobID int64, command string, seconds int) string {
+	encoded, _ := json.Marshal(sandbox.Command{JobID: jobID, Command: command, Seconds: seconds})
 	return string(encoded)
 }
 
 func (w *world) run(jobID int64, command string) (output string, closing sandbox.Line) {
 	w.t.Helper()
-	response := w.post(context.Background(), testKey, body(jobID, command))
+	response := w.post(context.Background(), testKey, bodyFor(jobID, command, w.seconds))
 	require.Equal(w.t, http.StatusOK, response.StatusCode)
 	lines := bufio.NewScanner(response.Body)
 	lines.Buffer(nil, 4<<20)
@@ -131,6 +135,8 @@ func TestARequestThatNamesNoJobOrNoCommandIsRefused(t *testing.T) {
 		``,
 		`{"job_id":1}`,
 		`{"command":"echo hello"}`,
+		bodyFor(1, "echo hello", 0),
+		bodyFor(1, "echo hello", sandbox.MaxSeconds+1),
 		body(0, "echo hello"),
 		body(-1, "echo hello"),
 		body(1<<32, "echo hello"),
@@ -213,7 +219,8 @@ func TestACommandCannotSeeTheKey(t *testing.T) {
 }
 
 func TestACommandOverItsTimeIsStoppedAndSaysSo(t *testing.T) {
-	w := newRootWorld(t, func(config *Config) { config.CommandTimeout = 300 * time.Millisecond })
+	w := newRootWorld(t, nil)
+	w.seconds = 1
 	began := time.Now()
 
 	output, closing := w.run(7, `echo started; sleep 300`)
@@ -290,7 +297,8 @@ func TestCharactersSplitAcrossWritesArriveWhole(t *testing.T) {
 }
 
 func TestAJobCannotTakeEveryProcessSlot(t *testing.T) {
-	w := newRootWorld(t, func(config *Config) { config.CommandTimeout = time.Second })
+	w := newRootWorld(t, nil)
+	w.seconds = 1
 
 	limit, _ := w.run(7, `ulimit -u; ulimit -u 500 2>/dev/null || echo refused`)
 	started, closing := w.run(7, `for i in $(seq 1 400); do sleep 300 & echo; done 2>/dev/null`)

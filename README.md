@@ -20,7 +20,7 @@ The health address answers `ok` once the database is open and its numbered SQL f
 
 Until a password is set, whoever reaches JamJar first sets it, so open <http://localhost:8080> and set yours straight after the first start. The page then asks for a model provider and a model.
 
-A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end.
+A signed-in device stays signed in for 24 hours. Ten wrong passwords in five minutes pause password sign-in for everyone until the five minutes end. These limits, and the shortest password, can be changed in Settings, under Sign-in.
 
 A passkey signs you in with your fingerprint, face or a security key. Add one in Settings, under Sign-in, where you can also change your password and end another device's session. An open page on that device can take up to 30 seconds to notice. A passkey signs in by itself, so JamJar asks for your password before it adds one. The password keeps working beside it.
 
@@ -55,6 +55,8 @@ Keys are stored in the database, encrypted with AES-256-GCM under a key derived 
 
 Only OpenCode Go is checked against the real service. The others rest on Bifrost and on tests against a stand-in server. A model that cannot use tools fails its chat with the provider's own message.
 
+Most of JamJar's starting values and limits can be changed in Settings. The ones you rarely need are folded under More at the end of each section, and an arrow beside a changed value puts the starting one back. The limits that keep JamJar safe, such as the sandbox having no internet, can't be changed.
+
 You can give JamJar a name of its own in Settings, under Appearance. The page's title and the agent then use it.
 
 JamJar also asks for your name before your first chat. It shows beside Settings, where you can change it by pressing it, and it is sent to a chat's model with every call.
@@ -87,11 +89,11 @@ A signed-in page follows every chat over one WebSocket at `/api/live`. It carrie
 
 ## Sandbox
 
-The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its chat's own user, in the chat's own folder, for at most 120 seconds, and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
+The agent's commands go through its `run_command` tool. Each command runs in the sandbox container as its chat's own user, in the chat's own folder, for at most 120 seconds (changed in Settings, under Chats), and everything it started is stopped when it ends. The sandbox has no internet and can reach neither the core nor your server.
 
 All chats share the sandbox's 2 GB of memory, two processors and 512 processes. Chat folders have no size limit of their own.
 
-Files you add with the paperclip go into a folder named `uploads` inside the chat's folder, where its commands can read and change them. A file can be up to 100 MB, and a message can have 20. JamJar holds a file until you send the message, and deletes one that was never sent after a day. PDFs can be added, but the sandbox has no tools to read them yet.
+Files you add with the paperclip go into a folder named `uploads` inside the chat's folder, where its commands can read and change them. A file can be up to 100 MB, and a message can have 20; both can be changed in Settings, under Chats. JamJar holds a file until you send the message, and deletes one that was never sent after a day. PDFs can be added, but the sandbox has no tools to read them yet.
 
 ## Web access
 

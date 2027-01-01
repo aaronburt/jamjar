@@ -55,7 +55,9 @@ signedInTest(
     await expectCannotEnd(page, isMobile);
     await expectAccessible(page);
 
-    await page.request.put("/api/settings", { data: { jobs_at_once: 2 } });
+    await page.request.put("/api/settings", {
+      data: { numbers: { jobs_at_once: 2 } },
+    });
 
     await expect(main).toContainText("My turn.");
     never.open();
@@ -145,7 +147,9 @@ signedInTest(
 signedInTest(
   "a job paused after its model calls asks whether to keep going",
   async ({ page, standIn }) => {
-    await page.request.put("/api/settings", { data: { pause_after: 10 } });
+    await page.request.put("/api/settings", {
+      data: { numbers: { pause_after: 10 } },
+    });
     for (let call = 0; call < 10; call++) {
       standIn.replies.push({ pieces: [], steps: [{ command: "ls" }] });
       standIn.commands.push({ pieces: ["a.jpg\n"] });

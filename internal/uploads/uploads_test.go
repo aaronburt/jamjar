@@ -115,9 +115,12 @@ func TestAFileTheSandboxRefusesStaysWaiting(t *testing.T) {
 
 func TestAFileOverTheLimitIsNotKept(t *testing.T) {
 	w := newWorld(t)
-	_, err := w.keeper.Add(context.Background(), "big.bin", io.LimitReader(endless{}, sandbox.MaxFileSize+1))
+	require.NoError(t, w.store.SetSetting(t.Context(), LargestFile.Setting, "2", noon))
+	_, err := w.keeper.Add(context.Background(), "small.bin", io.LimitReader(endless{}, 2*Megabyte))
+	require.NoError(t, err)
+	_, err = w.keeper.Add(context.Background(), "big.bin", io.LimitReader(endless{}, 2*Megabyte+1))
 	require.ErrorIs(t, err, ErrTooLarge)
-	assert.Empty(t, w.onDisk(t))
+	assert.Len(t, w.onDisk(t), 1)
 }
 
 type endless struct{}
@@ -160,6 +163,20 @@ func TestFilesNeverSentAreCleanedUpADayLater(t *testing.T) {
 	require.NoError(t, w.keeper.Sweep(context.Background()))
 
 	assert.Equal(t, []string{sent.ID}, w.onDisk(t))
+}
+
+func TestTheOwnerChoosesHowLongUnsentFilesAreKept(t *testing.T) {
+	w := newWorld(t)
+	w.now = time.Now()
+	w.add(t, "unsent.pdf")
+	require.NoError(t, w.store.SetSetting(t.Context(), KeepUnsent.Setting, "48", noon))
+
+	w.now = w.now.Add(47 * time.Hour)
+	require.NoError(t, w.keeper.Sweep(t.Context()))
+	assert.Len(t, w.onDisk(t), 1)
+	w.now = w.now.Add(2 * time.Hour)
+	require.NoError(t, w.keeper.Sweep(t.Context()))
+	assert.Empty(t, w.onDisk(t))
 }
 
 func TestNamesAreMadeSafe(t *testing.T) {

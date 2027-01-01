@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { fileLimits } from "../core/added-files";
 import type {
   ChatChoices,
   JobProblem,
@@ -35,7 +36,7 @@ export function problemWords(problem: JobProblem): string {
     case "check_not_waiting":
       return "This call is no longer waiting for an answer.";
     case "file_too_large":
-      return "A file can be up to 100 MB.";
+      return "One of these files is too large. Take it out, then send.";
     case "file_not_found":
       return "JamJar no longer holds one of these files. Take them out and add them again.";
     case "commands_off":
@@ -53,7 +54,12 @@ export function problemWords(problem: JobProblem): string {
   }
 }
 
-const question = "text-center font-display text-title-md wide:text-title-lg";
+export function startingQuestion(name: string): string {
+  return `What should ${name} do?`;
+}
+
+const question =
+  "text-center wrap-anywhere font-display text-title-md wide:text-title-lg";
 
 function Middle({
   controls,
@@ -123,10 +129,10 @@ export function StartScreen({
   }
   if (settings && model) {
     const chat = {
-      web: choices.web ?? true,
-      commands: choices.commands ?? true,
-      memory: choices.memory ?? true,
-      safety_check: choices.safety_check ?? true,
+      web: choices.web ?? settings.new_chat_web,
+      commands: choices.commands ?? settings.new_chat_commands,
+      memory: choices.memory ?? settings.new_chat_memory,
+      safety_check: choices.safety_check ?? settings.new_chat_safety_check,
     };
     const missing = chat.web
       ? webMissing(settings, chat.safety_check)
@@ -166,7 +172,7 @@ export function StartScreen({
               prompt="Say what you want done"
               action="Start this chat"
               uploads={jobs}
-              takesFiles={chat.commands}
+              takes={chat.commands ? fileLimits(settings) : undefined}
               onSend={async (message, files) => {
                 const outcome = await jobs.start(message, files, choices);
                 if (!outcome.ok) {
@@ -181,7 +187,7 @@ export function StartScreen({
         }
       >
         <h1 ref={titleRef} tabIndex={-1} className={question}>
-          {state.heading || `What should ${name} do?`}
+          {state.heading || settings.home_question || startingQuestion(name)}
         </h1>
         <div className="flex gap-2 wide:hidden">{permissions}</div>
         {notice ? <div className="wide:hidden">{notice}</div> : null}

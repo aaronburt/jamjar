@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { passkeyWords, type PasskeyProblem } from "../core/passkeys";
 import {
   maxPasswordLength,
-  minPasswordLength,
   passwordLengthProblem,
+  startingPasswordLength,
   waitInWords,
   type Refusal,
   type Session,
@@ -22,9 +22,9 @@ interface PasswordScreenProps {
 
 type Problem = Refusal | { problem: "empty" };
 
-export function tooShort(password: string): string {
+export function tooShort(password: string, shortest: number): string {
   const length = [...password].length;
-  return `That password has ${length} ${length === 1 ? "character" : "characters"}. It needs at least ${minPasswordLength}.`;
+  return `That password has ${length} ${length === 1 ? "character" : "characters"}. It needs at least ${shortest}.`;
 }
 
 export function tooLong(password: string): string {
@@ -39,7 +39,7 @@ function fieldError(problem: Problem | undefined, password: string) {
     case "wrong_password":
       return "That is not the password. Check it and try again.";
     case "password_too_short":
-      return tooShort(password);
+      return tooShort(password, startingPasswordLength);
     case "password_too_long":
       return tooLong(password);
   }
@@ -129,7 +129,9 @@ export function PasswordScreen({
       refuse({ problem: "empty" });
       return;
     }
-    const length = passwordSet ? undefined : passwordLengthProblem(password);
+    const length = passwordSet
+      ? undefined
+      : passwordLengthProblem(password, startingPasswordLength);
     if (length) {
       refuse({ ok: false, problem: length.problem });
       return;
@@ -164,8 +166,8 @@ export function PasswordScreen({
             </>
           }
         >
-          There were 10 wrong passwords in 5 minutes, so JamJar is refusing
-          every password until the time is up.
+          There were too many wrong passwords, so JamJar is refusing every
+          password until the time is up.
         </Banner>
       ) : null}
       {problem?.problem === "failed" ? (
@@ -224,7 +226,7 @@ export function PasswordScreen({
           hint={
             passwordSet
               ? undefined
-              : `At least ${minPasswordLength} characters. Any characters count, so a few words in a row works well.`
+              : `At least ${startingPasswordLength} characters. Any characters count, so a few words in a row works well.`
           }
           error={paused ? undefined : fieldError(problem, rejected)}
           unavailable={paused}

@@ -1,65 +1,37 @@
-import { useState } from "react";
-import type { Settings } from "../core/jobs";
-import { Banner } from "../parts/Banner";
-import { Button } from "../parts/Button";
-import { FieldError, TextArea } from "../parts/Field";
-
-const longestInstructions = 4000;
+import type { Settings, SettingsChange } from "../core/jobs";
+import { Fold } from "../parts/Fold";
+import { InstructionsBox } from "../parts/InstructionsBox";
 
 interface InstructionsSectionProps {
   settings: Settings;
-  onSave: (change: Partial<Settings>) => Promise<string | undefined>;
+  onSave: (change: SettingsChange) => Promise<string | undefined>;
 }
 
 export function InstructionsSection({
   settings,
   onSave,
 }: InstructionsSectionProps) {
-  const { instructions: saved, default_instructions: first } = settings;
-  const [text, setText] = useState(saved);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const empty = text.trim() === "";
-
-  const save = async () => {
-    setBusy(true);
-    setProblem(await onSave({ instructions: text }));
-    setBusy(false);
-  };
-
   return (
     <>
-      <TextArea
+      <InstructionsBox
         label="For every chat"
-        value={text}
-        most={longestInstructions}
-        onChange={setText}
+        saved={settings.instructions}
+        start={settings.default_instructions}
+        most={4000}
+        action="Save instructions"
+        onSave={(instructions) => onSave({ instructions })}
       />
-      {empty ? (
-        <FieldError>
-          Write at least a few words, or go back to the default.
-        </FieldError>
-      ) : null}
-      {problem ? (
-        <Banner headline="JamJar could not save your instructions.">
-          {problem}
-        </Banner>
-      ) : null}
-      <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          busy={busy}
-          unavailable={empty || text.trim() === saved}
-          onPress={() => void save()}
-        >
-          Save instructions
-        </Button>
-        {text.trim() === first ? null : (
-          <Button type="button" kind="quiet" onPress={() => setText(first)}>
-            Back to default
-          </Button>
-        )}
-      </div>
+      <Fold name="More">
+        <InstructionsBox
+          label="For chat titles"
+          saved={settings.title_instructions}
+          start={settings.default_title_instructions}
+          most={1000}
+          action="Save title instructions"
+          secondary
+          onSave={(title_instructions) => onSave({ title_instructions })}
+        />
+      </Fold>
     </>
   );
 }

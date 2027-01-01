@@ -88,13 +88,13 @@ send() {
 }
 
 as_job() {
-  send "$key" "$(jq --null-input --compact-output --argjson job "$1" --arg command "$2" '{job_id: $job, command: $command}')" |
+  send "$key" "$(jq --null-input --compact-output --argjson job "$1" --arg command "$2" '{job_id: $job, command: $command, seconds: 120}')" |
     sed '1,/^$/d' |
     jq --slurp --raw-output '(map(.output // "") | join("")) + (.[-1] | del(.output) | tojson)'
 }
 
 same "a command without the key is refused" "HTTP/1.0 401 Unauthorized" \
-  "$(send wrong '{"job_id":1,"command":"id"}' | head --lines 1)"
+  "$(send wrong '{"job_id":1,"command":"id","seconds":120}' | head --lines 1)"
 same "a command runs as its job's user in its own folder" $'100001\n/jobs/1\n{"exit_code":0}' \
   "$(as_job 1 'id -u; pwd; echo private > note')"
 same "a job's files are kept between commands" $'private\n{"exit_code":0}' "$(as_job 1 'cat note')"

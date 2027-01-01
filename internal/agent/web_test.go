@@ -195,6 +195,20 @@ func TestTwoRefusalsInARowMakeTheJobWaitEvenWithACommandBetween(t *testing.T) {
 	assert.True(t, checks[1].Pending)
 }
 
+func TestTheOwnerChoosesHowManyRefusalsItTakesToBeAsked(t *testing.T) {
+	for asked, number := range []string{"1", "2", "3"} {
+		gate := &fakeGate{verdicts: []outside.Verdict{refused, refused, refused, refused}}
+		w := newWebWorld(t, gate, turn(search("c1", "shoes"), search("c2", "boots")), turn(search("c3", "hats")), turn(search("c4", "scarves")))
+		w.set(AskAfter, number)
+		w.start()
+
+		job := w.newJob("What is the weather?")
+		w.waitForStatus(job.ID, store.StatusWaiting)
+
+		assert.Len(t, w.model.seen(), asked+1)
+	}
+}
+
 func TestRefusalsInOneReplyCountAsOne(t *testing.T) {
 	gate := &fakeGate{verdicts: []outside.Verdict{refused, refused}}
 	w := newWebWorld(t, gate, turn(search("c1", "shoes"), search("c2", "hats")))

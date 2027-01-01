@@ -82,10 +82,21 @@ const settings: Settings = {
   heading_afternoon: "12:00",
   heading_evening: "17:00",
   heading_night: "22:00",
-  heading_chats: 10,
   time_zone: "Europe/London",
-  jobs_at_once: 3,
-  pause_after: 50,
+  starting_times: {
+    heading_morning: "05:00",
+    heading_afternoon: "12:00",
+    heading_evening: "17:00",
+    heading_night: "22:00",
+  },
+  title_instructions: "Name the chat.",
+  default_title_instructions: "Name the chat.",
+  home_question: "",
+  new_chat_web: true,
+  new_chat_safety_check: true,
+  new_chat_commands: true,
+  new_chat_memory: true,
+  numbers: {} as Settings["numbers"],
 };
 
 function check(id: number, change: Partial<Check> = {}): Check {
@@ -341,6 +352,19 @@ test("a changed setting is sent alone and kept", async () => {
     ["PUT", "/api/settings", { default_model: "openai/other" }],
   ]);
   expect(store.get().settings?.default_model).toBe("openai/other");
+});
+
+test("new limits for memory bring the notes up to date", async () => {
+  const memory = { notes: [], waiting: [], used: 0, most: 4096, longest: 200 };
+  const { jobs, calls, store } = jobsAnswering((_, address) =>
+    address === "/api/notes" ? memory : { settings },
+  );
+
+  await jobs.saveSettings({ numbers: { retries: 0 } });
+  expect(calls).toHaveLength(1);
+  await jobs.saveSettings({ numbers: { note_length: 200 } });
+  expect(calls.at(-1)?.slice(0, 2)).toEqual(["GET", "/api/notes"]);
+  expect(store.get().memory).toEqual(memory);
 });
 
 test("a provider's models are read, and a list that fails is missing", async () => {

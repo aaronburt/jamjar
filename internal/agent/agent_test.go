@@ -103,6 +103,11 @@ func newWorld(t *testing.T, answer func(ctx context.Context, call int, request l
 	return w
 }
 
+func (w *world) set(limit Limit, number string) {
+	w.t.Helper()
+	require.NoError(w.t, w.store.SetSetting(context.Background(), limit.Setting, number, noon))
+}
+
 func (w *world) start() {
 	w.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -215,6 +220,7 @@ func TestAPlainReplyIsStoredAndEndsTheJobAsDone(t *testing.T) {
 	assert.Equal(t, testModel, requests[0].Model)
 	assert.Equal(t, StandingInstructions, requests[0].System)
 	assert.Equal(t, 8192, requests[0].MaxOutputTokens)
+	assert.Equal(t, 5*time.Minute, requests[0].Patience)
 	assert.Empty(t, requests[0].Tools)
 	assert.Equal(t, []llm.Message{{Role: llm.RoleUser, Text: "Say hello"}}, requests[0].Messages)
 }
@@ -372,6 +378,44 @@ func TestAReplyCutOffAtTheLengthLimitFailsTheJobAndSaysSo(t *testing.T) {
 	failed := w.waitForStatus(job.ID, store.StatusFailed)
 	assert.Equal(t, "The model's reply was cut off at 8,192 tokens.", failed.StatusNote)
 	assert.Len(t, w.messages(job.ID), 1)
+}
+
+func TestTheLimitsOnAReplyFollowTheSettings(t *testing.T) {
+	w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+		if call <= 5 {
+			return reply{err: &llm.Error{Message: "the provider is down", Retryable: true}}
+		}
+		return reply{text: "This reply never fin", cutOff: true}
+	})
+	w.set(Retries, "5")
+	w.set(ReplyLength, "20000")
+	w.set(store.ReplyWait, "90")
+	w.start()
+
+	failed := w.waitForStatus(w.newJob("Write a lot").ID, store.StatusFailed)
+
+	assert.Equal(t, "The model's reply was cut off at 20,000 tokens.", failed.StatusNote)
+	assert.Equal(t, []time.Duration{2 * time.Second, 8 * time.Second, 30 * time.Second, 30 * time.Second, 30 * time.Second}, w.waited())
+	assert.Equal(t, 20000, w.model.seen()[0].MaxOutputTokens)
+	assert.Equal(t, 90*time.Second, w.model.seen()[0].Patience)
+}
+
+func TestAStepsOutputIsCutWhereTheOwnerChose(t *testing.T) {
+	w := newWorld(t, func(_ context.Context, call int, _ llm.Request) reply {
+		if call == 1 {
+			return reply{calls: []llm.ToolCall{command("c1", "ls")}}
+		}
+		return reply{text: "Done."}
+	}, commandTool(func(context.Context, int64, json.RawMessage) (Result, error) {
+		return Result{Output: strings.Repeat("a", 6000)}, nil
+	}))
+	w.set(StepOutput, "4000")
+	w.start()
+
+	job := w.newJob("List")
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Contains(t, w.messages(job.ID)[2].Text, "\n[2,000 characters left out]\n")
 }
 
 func TestARunPausesAfterFiftyModelCallsAndAReplyStartsAFreshRun(t *testing.T) {

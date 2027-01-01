@@ -8,13 +8,17 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/aaronburt/jamjar/internal/web"
+	"github.com/aaronburt/jamjar/internal/weblimits"
 )
+
+var limits = weblimits.Limits{Results: 10, Seconds: 30, Characters: 24000}
 
 func callTool(t *testing.T, config web.Config, name string, arguments map[string]any) (string, bool) {
 	t.Helper()
@@ -25,7 +29,7 @@ func callTool(t *testing.T, config web.Config, name string, arguments map[string
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: tools.URL}, nil)
 	require.NoError(t, err)
 	defer func() { _ = session.Close() }()
-	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: arguments})
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Meta: limits.Meta(), Name: name, Arguments: arguments})
 	require.NoError(t, err)
 	require.Len(t, result.Content, 1)
 	return result.Content[0].(*mcp.TextContent).Text, result.IsError
@@ -76,7 +80,8 @@ func TestSearchSaysWhatWentWrong(t *testing.T) {
 }
 
 func TestPageTextIsCutButKeepsItsLinks(t *testing.T) {
-	read := func(_ context.Context, address string) (web.Page, error) {
+	read := func(_ context.Context, address string, wait time.Duration) (web.Page, error) {
+		assert.Equal(t, 30*time.Second, wait)
 		return web.Page{
 			Title: "Long", Address: address, Status: http.StatusNotFound,
 			Text:  strings.Repeat("é", 40000),
@@ -92,8 +97,15 @@ func TestPageTextIsCutButKeepsItsLinks(t *testing.T) {
 }
 
 func TestAPageThatCannotBeReadIsAFailedResult(t *testing.T) {
-	read := func(context.Context, string) (web.Page, error) { return web.Page{}, errors.New("the page is shut") }
+	read := func(context.Context, string, time.Duration) (web.Page, error) {
+		return web.Page{}, errors.New("the page is shut")
+	}
 	text, failed := callTool(t, web.Config{Read: read}, "read_page", map[string]any{"address": "https://example.com/"})
 	assert.True(t, failed)
 	assert.Equal(t, "the page is shut", text)
+}
+
+func TestACallWithoutItsLimitsIsRefused(t *testing.T) {
+	_, err := weblimits.From(nil)
+	assert.EqualError(t, err, "the call came without its limits")
 }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/stretchr/testify/assert"
@@ -141,7 +142,7 @@ func allThree(baseURL string) map[string]Provider {
 
 func collect(t *testing.T, client *Client, ctx context.Context, model string) (text string, end *End, err error) {
 	t.Helper()
-	request := Request{Model: model, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
+	request := Request{Model: model, Patience: time.Minute, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
 	for piece, pieceErr := range client.Stream(ctx, request) {
 		if pieceErr != nil {
 			return text, end, pieceErr
@@ -228,7 +229,7 @@ func TestStreamStopsWhenTheCallerCancels(t *testing.T) {
 
 	var text string
 	var streamErr error
-	for piece, err := range client.Stream(ctx, Request{Model: "openai/test-model", Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}) {
+	for piece, err := range client.Stream(ctx, Request{Model: "openai/test-model", Patience: time.Minute, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}) {
 		if err != nil {
 			streamErr = err
 			break
@@ -443,6 +444,7 @@ func replyWithTools(w http.ResponseWriter, r *http.Request) {
 
 func toolRequest(model string) Request {
 	return Request{
+		Patience:        time.Minute,
 		Model:           model,
 		System:          "Work carefully.",
 		MaxOutputTokens: 8192,
@@ -567,7 +569,7 @@ func TestStreamCallsOpenCodeGoWithTheSessionAndJamJarsName(t *testing.T) {
 		"openai":      {APIKey: "key-for-openai", BaseURL: provider.server.URL},
 	})
 	ask := func(model string) {
-		request := Request{Model: model, Session: "jamjar-job-7", Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
+		request := Request{Model: model, Patience: time.Minute, Session: "jamjar-job-7", Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}
 		text, end, err := finish(t, client, request)
 		require.NoError(t, err, model)
 		assert.Equal(t, "Hello", text, model)
@@ -685,4 +687,44 @@ func TestOnlyADeepSeekModelIsToldThatThinkingIsMissing(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, wanted, chat.Input[0].ChatAssistantMessage != nil, model)
 	}
+}
+
+func TestAModelThatGoesQuietIsGivenUpOn(t *testing.T) {
+	for name, before := range map[string][]string{"before its reply": nil, "halfway": openAIReply[:2]} {
+		t.Run(name, func(t *testing.T) {
+			provider := newStandIn(t)
+			provider.reply = func(w http.ResponseWriter, r *http.Request) {
+				if before != nil {
+					w.Header().Set("Content-Type", "text/event-stream")
+					writeEvents(w, before...)
+				}
+				<-r.Context().Done()
+			}
+			client := newClient(t, allThree(provider.server.URL))
+
+			var failure error
+			for _, err := range client.Stream(t.Context(), Request{Model: "openai/test-model", Patience: time.Second, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}) {
+				failure = err
+			}
+
+			assert.Equal(t, &Error{Message: "the model said nothing for 1 seconds", Retryable: true}, failure)
+		})
+	}
+}
+
+func TestALongReplyIsNotCutOffWhileItIsStillBeingWritten(t *testing.T) {
+	provider := newStandIn(t)
+	provider.reply = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, event := range openAIReply {
+			writeEvents(w, event)
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	client := newClient(t, allThree(provider.server.URL))
+
+	answer, err := Text(client.Stream(t.Context(), Request{Model: "openai/test-model", Patience: time.Second, Messages: []Message{{Role: RoleUser, Text: "Say hello"}}}))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Hello", answer)
 }

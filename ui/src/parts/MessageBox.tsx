@@ -6,7 +6,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createAddedFiles, type Uploads } from "../core/added-files";
+import {
+  createAddedFiles,
+  type FileLimits,
+  type Uploads,
+} from "../core/added-files";
 import { ChosenFiles } from "./ChosenFiles";
 import { FieldError } from "./Field";
 import { IconButton } from "./IconButton";
@@ -17,7 +21,7 @@ interface MessageBoxProps {
   prompt?: string;
   stopping?: boolean;
   uploads: Uploads;
-  takesFiles: boolean;
+  takes: FileLimits | undefined;
   onStop?: () => void;
   onSend: (message: string, files: string[]) => Promise<string | undefined>;
 }
@@ -28,7 +32,7 @@ export function MessageBox({
   prompt,
   stopping = false,
   uploads,
-  takesFiles,
+  takes,
   onStop,
   onSend,
 }: MessageBoxProps) {
@@ -50,9 +54,7 @@ export function MessageBox({
     }
     if (empty) {
       setError(
-        takesFiles
-          ? "Type a message or add a file first."
-          : "Type a message first.",
+        takes ? "Type a message or add a file first." : "Type a message first.",
       );
       box.current?.focus();
       return;
@@ -71,7 +73,7 @@ export function MessageBox({
     box.current?.focus();
   };
 
-  const clip = takesFiles ? (
+  const clip = takes ? (
     <IconButton
       type="button"
       quiet
@@ -115,7 +117,9 @@ export function MessageBox({
           multiple
           hidden
           onChange={(event) => {
-            added.add([...(event.target.files ?? [])]);
+            if (takes) {
+              added.add([...(event.target.files ?? [])], takes);
+            }
             event.target.value = "";
             box.current?.focus();
           }}

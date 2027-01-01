@@ -31,6 +31,10 @@ func (s *Store) SetSetting(ctx context.Context, key, value string, at time.Time)
 	return nil
 }
 
+type Settings interface {
+	Setting(ctx context.Context, key string) (value string, set bool, err error)
+}
+
 type Limit struct {
 	Setting string
 	Start   int
@@ -38,18 +42,25 @@ type Limit struct {
 	Most    int
 }
 
-func (s *Store) Limit(ctx context.Context, limit Limit) (int, error) {
-	return s.NumberSetting(ctx, limit.Setting, limit.Start)
-}
+var ReplyWait = Limit{Setting: "reply_wait_seconds", Start: 300, Least: 30, Most: 1800}
 
-func (s *Store) NumberSetting(ctx context.Context, key string, unset int) (int, error) {
-	value, set, err := s.Setting(ctx, key)
+func (l Limit) In(ctx context.Context, settings Settings) (int, error) {
+	value, set, err := settings.Setting(ctx, l.Setting)
 	if err != nil || !set {
-		return unset, err
+		return l.Start, err
 	}
 	number, err := strconv.Atoi(value)
 	if err != nil {
-		return unset, fmt.Errorf("read setting %s: %w", key, err)
+		return l.Start, fmt.Errorf("read setting %s: %w", l.Setting, err)
 	}
 	return number, nil
+}
+
+func (l Limit) Seconds(ctx context.Context, settings Settings) (time.Duration, error) {
+	seconds, err := l.In(ctx, settings)
+	return time.Duration(seconds) * time.Second, err
+}
+
+func (s *Store) Limit(ctx context.Context, limit Limit) (int, error) {
+	return limit.In(ctx, s)
 }

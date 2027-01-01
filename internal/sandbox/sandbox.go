@@ -17,11 +17,11 @@ import (
 )
 
 const (
-	KeyVariable    = "JAMJAR_SANDBOX_KEY"
-	Port           = "8081"
-	CommandTimeout = 120 * time.Second
-	MaxOutput      = 1 << 20
-	MaxFileSize    = 100_000_000
+	KeyVariable = "JAMJAR_SANDBOX_KEY"
+	Port        = "8081"
+	MaxSeconds  = 3600
+	MaxOutput   = 1 << 20
+	MaxFileSize = 1_000_000_000
 
 	keyLength         = 64
 	connectTimeout    = 5 * time.Second
@@ -32,6 +32,7 @@ const (
 type Command struct {
 	JobID   int64  `json:"job_id"`
 	Command string `json:"command"`
+	Seconds int    `json:"seconds"`
 }
 
 type File struct {

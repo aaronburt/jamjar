@@ -1,26 +1,30 @@
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  LockSimpleIcon,
-} from "@phosphor-icons/react";
-import { useEffect, useId, useState } from "react";
-import type { Instruction, Jobs, OwnRules, Settings } from "../core/jobs";
+import { LockSimpleIcon } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import type {
+  Instruction,
+  Jobs,
+  OwnRules,
+  Settings,
+  SettingsChange,
+} from "../core/jobs";
 import { Banner } from "../parts/Banner";
 import { Button } from "../parts/Button";
 import { FieldError, TextArea } from "../parts/Field";
+import { Fold } from "../parts/Fold";
 import { Link, textLink } from "../parts/Link";
 import { ListRow } from "../parts/ListRow";
+import { NumberRow } from "../parts/NumberRow";
 import { Rows } from "../parts/Rows";
 import { Section } from "../parts/Section";
 import { Segmented } from "../parts/Segmented";
 import { Switch } from "../parts/Switch";
 
-type Save = (change: Partial<Settings>) => Promise<string | undefined>;
+type Save = (change: SettingsChange) => Promise<string | undefined>;
 
 interface SafetySectionProps {
   settings: Settings;
   jobs: Jobs;
-  onSave: (change: Partial<Settings>) => void;
+  onSave: (change: SettingsChange) => void;
   onSaveInPlace: Save;
 }
 
@@ -116,6 +120,13 @@ export function SafetySection({
             onChange={(check_commands) => onSave({ check_commands })}
           />
         </li>
+        <NumberRow
+          settings={settings}
+          setting="ask_after_refusals"
+          label="Ask me after"
+          unit="refusals"
+          onSave={onSaveInPlace}
+        />
       </Rows>
       <Section title="Your own instructions">
         <div className="flex flex-col gap-4">
@@ -152,15 +163,17 @@ export function SafetySection({
               your request doesn’t need.
             </span>
           </p>
-          <FullInstructions
+          <Fold
+            name="Full instructions"
             key={[
               settings.classifier_strictness,
               commands,
               settings.classifier_relaxed_about,
               settings.classifier_strict_about,
             ].join("\n")}
-            jobs={jobs}
-          />
+          >
+            {(open) => (open ? <FullInstructions jobs={jobs} /> : null)}
+          </Fold>
         </div>
       </Section>
       {problem ? (
@@ -188,14 +201,9 @@ export function SafetySection({
 }
 
 function FullInstructions({ jobs }: { jobs: Jobs }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
   const [read, setRead] = useState<Instruction[] | "failed">();
 
   useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
     let left = false;
     void jobs.instructions().then((instructions) => {
       if (!left) {
@@ -205,41 +213,27 @@ function FullInstructions({ jobs }: { jobs: Jobs }) {
     return () => {
       left = true;
     };
-  }, [jobs, open]);
+  }, [jobs]);
 
-  const Caret = open ? CaretDownIcon : CaretRightIcon;
-  return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        className="inline-flex min-h-control cursor-pointer items-center gap-2 self-start rounded-sm text-ui font-semibold"
-        onClick={() => setOpen(!open)}
-      >
-        <Caret weight="bold" className="size-4" aria-hidden="true" />
-        Full instructions
-      </button>
-      <div id={id} hidden={!open}>
-        {read === "failed" ? (
-          <FieldError>
-            JamJar could not read them. Close this and open it again.
-          </FieldError>
-        ) : read === undefined ? (
-          <output className="text-small text-ink-muted">Reading them.</output>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-md bg-surface p-4 text-small">
-            {read.map(({ text, own }) => (
-              <p
-                key={text}
-                className={`border-l-4 pl-3 wrap-anywhere whitespace-pre-wrap ${own ? "border-ink font-semibold" : "border-transparent"}`}
-              >
-                {text}
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
+  if (read === "failed") {
+    return (
+      <FieldError>
+        JamJar could not read them. Close this and open it again.
+      </FieldError>
+    );
+  }
+  return read === undefined ? (
+    <output className="text-small text-ink-muted">Reading them.</output>
+  ) : (
+    <div className="flex flex-col gap-3 rounded-md bg-surface p-4 text-small">
+      {read.map(({ text, own }) => (
+        <p
+          key={text}
+          className={`border-l-4 pl-3 wrap-anywhere whitespace-pre-wrap ${own ? "border-ink font-semibold" : "border-transparent"}`}
+        >
+          {text}
+        </p>
+      ))}
     </div>
   );
 }

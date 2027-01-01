@@ -75,13 +75,46 @@ export interface Check {
   created_at: string;
 }
 
+export type NumberName =
+  | "jobs_at_once"
+  | "pause_after"
+  | "title_minutes"
+  | "command_seconds"
+  | "step_output"
+  | "search_results"
+  | "largest_file_mb"
+  | "files_per_message"
+  | "keep_unsent_hours"
+  | "web_results"
+  | "page_seconds"
+  | "page_text"
+  | "reply_length"
+  | "reply_wait_seconds"
+  | "retries"
+  | "ask_after_refusals"
+  | "note_length"
+  | "memory_size"
+  | "session_hours"
+  | "wrong_passwords"
+  | "password_wait_minutes"
+  | "shortest_password"
+  | "heading_chats";
+
+export type HeadingTime =
+  "heading_morning" | "heading_afternoon" | "heading_evening" | "heading_night";
+
+export interface NumberSetting {
+  value: number;
+  start: number;
+  least: number;
+  most: number;
+}
+
 export interface Settings {
   default_model: string;
   classifier_model: string;
   classifier_strictness: "lenient" | "balanced" | "strict";
   web_access: boolean;
-  jobs_at_once: number;
-  pause_after: number;
   fold_steps: boolean;
   classifier_relaxed_about: string;
   classifier_strict_about: string;
@@ -91,6 +124,8 @@ export interface Settings {
   owner_name: string;
   instructions: string;
   default_instructions: string;
+  title_instructions: string;
+  default_title_instructions: string;
   service_name: string;
   heading_model: string;
   suggested_heading: boolean;
@@ -98,9 +133,21 @@ export interface Settings {
   heading_afternoon: string;
   heading_evening: string;
   heading_night: string;
-  heading_chats: number;
   time_zone: string;
+  starting_times: Record<HeadingTime, string>;
+  home_question: string;
+  new_chat_web: boolean;
+  new_chat_safety_check: boolean;
+  new_chat_commands: boolean;
+  new_chat_memory: boolean;
+  numbers: Record<NumberName, NumberSetting>;
 }
+
+export type SettingsChange = Partial<
+  Omit<Settings, "numbers" | "starting_times">
+> & {
+  numbers?: Partial<Record<NumberName, number>>;
+};
 
 export interface Provider {
   id: string;
@@ -241,7 +288,7 @@ export interface Jobs {
     jobID: string,
     answer: "allowed" | "denied",
   ): Promise<JobOutcome>;
-  saveSettings(settings: Partial<Settings>): Promise<JobOutcome>;
+  saveSettings(change: SettingsChange): Promise<JobOutcome>;
   saveProvider(id: string, value: string): Promise<JobOutcome>;
   removeProvider(id: string): Promise<JobOutcome>;
   models(provider: string): Promise<string[] | undefined>;
@@ -611,14 +658,17 @@ export function createJobs(
           answer,
         }),
       ),
-    saveSettings: (settings) =>
+    saveSettings: (asked) =>
       attempt(async () => {
         const answer = await call<{ settings: Settings }>(
           "PUT",
           "/api/settings",
-          settings,
+          asked,
         );
         change({ settings: answer.settings });
+        if (asked.numbers?.note_length || asked.numbers?.memory_size) {
+          await keepMemory("GET", "/api/notes");
+        }
       }),
     saveProvider: (id, value) => changeProvider("PUT", id, { value }),
     removeProvider: (id) => changeProvider("DELETE", id),

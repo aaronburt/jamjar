@@ -1,6 +1,10 @@
-import { WarningCircleIcon } from "@phosphor-icons/react";
-import { useId, useState, type ReactNode, type Ref } from "react";
+import {
+  ArrowCounterClockwiseIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 
 interface FieldErrorProps {
   id?: string;
@@ -191,66 +195,21 @@ export function TextArea({
   );
 }
 
-interface NameFieldProps {
+interface FieldRowProps {
+  id: string;
   label: string;
-  value: string;
-  example: string;
-  most: number;
-  onSave: (value: string) => Promise<string | undefined>;
+  error?: string;
+  children: ReactNode;
 }
 
-export function NameField({
-  label,
-  value,
-  example,
-  most,
-  onSave,
-}: NameFieldProps) {
-  const id = useId();
-  const [text, setText] = useState(value);
-  const [error, setError] = useState<string>();
-
-  const leave = async () => {
-    const name = text.trim();
-    const length = [...name].length;
-    if (length > most) {
-      setError(
-        `That name has ${length} characters. It can have at most ${most}.`,
-      );
-      return;
-    }
-    setText(name);
-    setError(name === value ? undefined : await onSave(name));
-  };
-
+function FieldRow({ id, label, error, children }: FieldRowProps) {
   return (
     <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
-      <label
-        htmlFor={id}
-        className="min-w-0 flex-1 text-ui font-semibold text-ink"
-      >
+      <label htmlFor={id} className="flex-auto text-ui font-semibold text-ink">
         {label}
       </label>
-      <div className="w-full max-w-name">
-        <input
-          id={id}
-          type="text"
-          autoCapitalize="words"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={example}
-          value={text}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className={`${inputLook} px-5 placeholder:text-ink-muted`}
-          onChange={(event) => setText(event.target.value)}
-          onBlur={() => void leave()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              void leave();
-            }
-          }}
-        />
+      <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+        {children}
       </div>
       {error ? (
         <div className="w-full">
@@ -261,51 +220,159 @@ export function NameField({
   );
 }
 
+interface BackButtonProps {
+  to: string;
+  onPress: () => void;
+}
+
+function BackButton({ to, onPress }: BackButtonProps) {
+  return (
+    <IconButton
+      type="button"
+      quiet
+      name={`Back to ${to}`}
+      icon={ArrowCounterClockwiseIcon}
+      onPress={onPress}
+    />
+  );
+}
+
+interface NameFieldProps {
+  label: string;
+  value: string;
+  example: string;
+  most: number;
+  capitals: "words" | "sentences";
+  onSave: (value: string) => Promise<string | undefined>;
+}
+
+export function NameField({
+  label,
+  value,
+  example,
+  most,
+  capitals,
+  onSave,
+}: NameFieldProps) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(value);
+  const [error, setError] = useState<string>();
+
+  const keep = async (name: string) => {
+    setText(name);
+    setError(name === value ? undefined : await onSave(name));
+  };
+
+  const leave = () => {
+    const name = text.trim();
+    const length = [...name].length;
+    if (length > most) {
+      setError(`That has ${length} characters. It can have at most ${most}.`);
+      return;
+    }
+    void keep(name);
+  };
+
+  return (
+    <FieldRow id={id} label={label} error={error}>
+      {value === "" ? null : (
+        <BackButton
+          to={example}
+          onPress={() => {
+            void keep("");
+            input.current?.focus();
+          }}
+        />
+      )}
+      <div className="w-name min-w-0">
+        <input
+          ref={input}
+          id={id}
+          type="text"
+          autoCapitalize={capitals}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={example}
+          value={text}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`${inputLook} px-5 placeholder:text-ink-muted`}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={leave}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              leave();
+            }
+          }}
+        />
+      </div>
+    </FieldRow>
+  );
+}
+
 interface NumberFieldProps {
   label: string;
   value: number;
+  start: number;
   least: number;
   most: number;
   unit?: string;
   onSave: (value: number) => Promise<string | undefined>;
 }
 
+function grouped(number: number): string {
+  return number.toLocaleString("en-GB");
+}
+
 export function NumberField({
   label,
   value,
+  start,
   least,
   most,
   unit,
   onSave,
 }: NumberFieldProps) {
   const id = useId();
-  const [text, setText] = useState(String(value));
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(grouped(value));
   const [error, setError] = useState<string>();
 
-  const leave = async () => {
-    const typed = text.trim();
+  const keep = async (number: number) => {
+    setText(grouped(number));
+    setError(number === value ? undefined : await onSave(number));
+  };
+
+  const leave = () => {
+    const typed = text.replaceAll(/[\s,]/g, "");
     const number = Number(typed);
     if (!/^\d+$/.test(typed) || number < least || number > most) {
-      setError(`Type a whole number from ${least} to ${most}.`);
+      setError(
+        `Type a whole number from ${grouped(least)} to ${grouped(most)}.`,
+      );
       return;
     }
-    setText(String(number));
-    setError(number === value ? undefined : await onSave(number));
+    void keep(number);
   };
 
   const described = [unit ? `${id}-unit` : "", error ? `${id}-error` : ""]
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
-      <label
-        htmlFor={id}
-        className="min-w-0 flex-1 text-ui font-semibold text-ink"
-      >
-        {label}
-      </label>
-      <div className="w-16 flex-none">
+    <FieldRow id={id} label={label} error={error}>
+      {value === start ? null : (
+        <BackButton
+          to={[grouped(start), unit].filter(Boolean).join(" ")}
+          onPress={() => {
+            void keep(start);
+            input.current?.focus();
+          }}
+        />
+      )}
+      <div className={most < 10_000 ? "w-16 flex-none" : "w-number flex-none"}>
         <input
+          ref={input}
           id={id}
           type="text"
           inputMode="numeric"
@@ -315,52 +382,61 @@ export function NumberField({
           aria-describedby={described || undefined}
           className={`${inputLook} px-2 text-center tabular-nums`}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => void leave()}
+          onBlur={leave}
         />
       </div>
       {unit ? (
-        <span id={`${id}-unit`} className="text-small text-ink-muted">
+        <span
+          id={`${id}-unit`}
+          className="text-small whitespace-nowrap text-ink-muted"
+        >
           {unit}
         </span>
       ) : null}
-      {error ? (
-        <div className="w-full">
-          <FieldError id={`${id}-error`}>{error}</FieldError>
-        </div>
-      ) : null}
-    </div>
+    </FieldRow>
   );
 }
 
 interface TimeFieldProps {
   label: string;
   value: string;
+  start: string;
   onSave: (value: string) => Promise<string | undefined>;
 }
 
-export function TimeField({ label, value, onSave }: TimeFieldProps) {
+export function TimeField({ label, value, start, onSave }: TimeFieldProps) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [time, setTime] = useState(value);
   const [error, setError] = useState<string>();
 
-  const leave = async () => {
+  const keep = async (chosen: string) => {
+    setTime(chosen);
+    setError(chosen === value ? undefined : await onSave(chosen));
+  };
+
+  const leave = () => {
     if (time === "") {
       setError("Type a time.");
       return;
     }
-    setError(time === value ? undefined : await onSave(time));
+    void keep(time);
   };
 
   return (
-    <div className="flex min-h-control-lg flex-wrap items-center gap-x-3 gap-y-1 py-1">
-      <label
-        htmlFor={id}
-        className="min-w-0 flex-1 text-ui font-semibold text-ink"
-      >
-        {label}
-      </label>
+    <FieldRow id={id} label={label} error={error}>
+      {value === start ? null : (
+        <BackButton
+          to={start}
+          onPress={() => {
+            void keep(start);
+            input.current?.focus();
+          }}
+        />
+      )}
       <div className="flex-none">
         <input
+          ref={input}
           id={id}
           type="time"
           value={time}
@@ -368,14 +444,9 @@ export function TimeField({ label, value, onSave }: TimeFieldProps) {
           aria-describedby={error ? `${id}-error` : undefined}
           className={`${inputLook} px-4 tabular-nums`}
           onChange={(event) => setTime(event.target.value)}
-          onBlur={() => void leave()}
+          onBlur={leave}
         />
       </div>
-      {error ? (
-        <div className="w-full">
-          <FieldError id={`${id}-error`}>{error}</FieldError>
-        </div>
-      ) : null}
-    </div>
+    </FieldRow>
   );
 }

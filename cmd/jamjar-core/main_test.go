@@ -154,7 +154,7 @@ func TestAJobStartedOverHTTPRunsACommandInTheSandboxAndEndsAsDone(t *testing.T) 
 	defer provider.Close()
 	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		command, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Authorization") != sandbox.Authorization(sandboxKey) || string(command) != `{"job_id":1,"command":"ls"}` {
+		if r.Header.Get("Authorization") != sandbox.Authorization(sandboxKey) || string(command) != `{"job_id":1,"command":"ls","seconds":120}` {
 			http.Error(w, "unexpected command: "+string(command), http.StatusBadRequest)
 			return
 		}

@@ -20,8 +20,6 @@ import (
 )
 
 const (
-	PageTimeout = 30 * time.Second
-
 	readTimeout      = 10 * time.Second
 	settledEvent     = "networkAlmostIdle"
 	everyAddress     = "<-loopback>"
@@ -66,12 +64,11 @@ type Page struct {
 type Browser struct {
 	address string
 	guard   string
-	timeout time.Duration
 	turn    chan struct{}
 }
 
-func NewBrowser(address, guard string, timeout time.Duration) *Browser {
-	return &Browser{address: address, guard: guard, timeout: timeout, turn: make(chan struct{}, 1)}
+func NewBrowser(address, guard string) *Browser {
+	return &Browser{address: address, guard: guard, turn: make(chan struct{}, 1)}
 }
 
 func checkAddress(address string) error {
@@ -82,7 +79,7 @@ func checkAddress(address string) error {
 	return nil
 }
 
-func (b *Browser) Read(ctx context.Context, address string) (Page, error) {
+func (b *Browser) Read(ctx context.Context, address string, wait time.Duration) (Page, error) {
 	if err := checkAddress(address); err != nil {
 		return Page{}, err
 	}
@@ -93,7 +90,7 @@ func (b *Browser) Read(ctx context.Context, address string) (Page, error) {
 		return Page{}, ctx.Err()
 	}
 
-	ctx, stop := context.WithTimeout(ctx, b.timeout+readTimeout)
+	ctx, stop := context.WithTimeout(ctx, wait+readTimeout)
 	defer stop()
 	allocator, leave := remote.NewAllocator(ctx, b.address)
 	defer leave()
@@ -107,7 +104,7 @@ func (b *Browser) Read(ctx context.Context, address string) (Page, error) {
 	if err := prepare(tab, visit); err != nil {
 		return Page{}, fmt.Errorf("open the browser: %w", err)
 	}
-	if err := visit.open(tab, address, b.timeout); err != nil {
+	if err := visit.open(tab, address, wait); err != nil {
 		return Page{}, err
 	}
 	read, err := chromedp.Run(tab, chromedp.Evaluate[Page](readPageFunction))

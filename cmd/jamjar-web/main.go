@@ -38,7 +38,7 @@ func run(logger *slog.Logger) error {
 	tools := web.NewTools(web.Config{
 		Version: version,
 		Search:  web.NewSearcher(searchAddress).Search,
-		Read:    web.NewBrowser(browserAddress, "http://"+guardAddress, web.PageTimeout).Read,
+		Read:    web.NewBrowser(browserAddress, "http://"+guardAddress).Read,
 		Logger:  logger,
 	})
 	failed := make(chan error, 2)
