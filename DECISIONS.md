@@ -224,6 +224,17 @@ Ask level: Strict
 - Revisit when: The helper's dependencies need auditing apart from the core's.
 - Check: none
 
+### D22 The sandbox helper listens and the core connects to it
+- Date: 2027-01-01
+- Decided by: user
+- Area: security and privacy
+- Context: On the private network (D15) one side must listen, and untrusted job programs inside the sandbox can reach whatever is listening. In Jammy the core is always the caller.
+- Decision: The sandbox helper listens on the private network and the core opens every connection. The core listens for nothing on that network.
+- Options considered: Helper listens (core exposes nothing; job programs can reach the helper's port; moderate to undo). Core listens (helper needs no port; hostile code can reach a core port; moderate to undo).
+- Consequences: A probe from the sandbox finds no core port. The helper must prove each command really comes from the core; how is still to be decided.
+- Revisit when: The helper cannot be made to verify the core reliably.
+- Check: none
+
 ## Proposed
 
 ## Delegations
