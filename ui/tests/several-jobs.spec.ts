@@ -167,11 +167,15 @@ signedInTest(
 async function countDone(page: Page): Promise<number> {
   const read = async (address: string) => {
     const answer = await page.request.get(address);
-    return ((await answer.json()) as { jobs: { id: string; status: string }[] })
-      .jobs;
+    return (
+      (await answer.json()) as {
+        jobs: { id: string; status: string; updated_at: string }[];
+      }
+    ).jobs;
   };
   const newest = await read("/api/jobs");
-  const older = await read(`/api/jobs?before=${newest.at(-1)?.id}`);
+  const last = newest.at(-1);
+  const older = await read(`/api/jobs?before=${last?.updated_at},${last?.id}`);
   return [...newest, ...older].filter(({ status }) => status === "done").length;
 }
 
@@ -191,13 +195,20 @@ signedInTest(
     const main = page.getByRole("main");
     await expect(main.getByRole("listitem")).toHaveCount(50);
     await expectAccessible(page);
+    const before = Math.floor(Date.now() / 1000);
+    await expect
+      .poll(() => Math.floor(Date.now() / 1000))
+      .toBeGreaterThan(before);
     late.open();
-    await expect(main.getByRole("link", { name: /^Job 1 Done/ })).toBeVisible();
+    await expect(main.getByRole("listitem").first()).toContainText("Job 1Done");
+    await expect(main.getByRole("listitem")).toHaveCount(51);
 
     await main.getByRole("button", { name: "Show older chats" }).click();
 
     await expect(main.getByRole("listitem")).toHaveCount(52);
-    await expect(main.getByRole("link", { name: /^Job 2 Done/ })).toBeFocused();
+    await expect(
+      main.getByRole("listitem").last().getByRole("link"),
+    ).toBeFocused();
     await expect(
       main.getByRole("button", { name: "Show older chats" }),
     ).toBeHidden();

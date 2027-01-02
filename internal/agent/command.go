@@ -18,13 +18,14 @@ const (
 	commandsOffResult    = "Commands are switched off for this chat."
 	missingCommandResult = "This tool needs the argument command, holding the command to run as text."
 	noOutput             = "(no output)"
+	furtherSites         = " When a command needs another website, call " + outside.SiteTool + " first."
 	outputCutLine        = "[output past 1 MB left out]"
 	commandDescription   = "Run a shell command in this job's own folder inside the sandbox, a Linux machine with %s. Returns what the command printed and its exit code."
 )
 
 var internetWords = map[string]string{
 	internet.Offline: "no internet",
-	internet.Limited: "no internet apart from PyPI and npm, so that pip and npm can install packages. When a command needs another website, call " + outside.SiteTool + " first. Programs go online through the proxy named in HTTPS_PROXY",
+	internet.Limited: "no internet apart from PyPI and npm, so that pip and npm can install packages.%s Programs go online through the proxy named in HTTPS_PROXY",
 	internet.Full:    "access to public websites. Programs go online through the proxy named in HTTPS_PROXY",
 }
 
@@ -36,14 +37,22 @@ type Passes interface {
 	Pass(ctx context.Context, jobID int64, lasts time.Duration) (string, error)
 }
 
-func commandWords(level string) string {
-	return fmt.Sprintf(commandDescription, cmp.Or(internetWords[level], internetWords[internet.Offline]))
+func commandWords(level string, opensSites bool) string {
+	words := cmp.Or(internetWords[level], internetWords[internet.Offline])
+	if level == internet.Limited {
+		further := ""
+		if opensSites {
+			further = furtherSites
+		}
+		words = fmt.Sprintf(words, further)
+	}
+	return fmt.Sprintf(commandDescription, words)
 }
 
 func CommandTool(runner CommandRunner, settings store.Settings, passes Passes) Tool {
 	return Tool{
 		Name:        outside.CommandTool,
-		Description: commandWords(internet.Offline),
+		Description: commandWords(internet.Offline, false),
 		Describe:    commandWords,
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"},"description":{"type":"string","description":"What this command is for, in plain words and under 80 characters, such as \"List the photos by year\". The owner sees it as this step's line."}},"required":["command","description"]}`),
 		Run: func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error) {

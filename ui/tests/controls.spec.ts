@@ -338,6 +338,7 @@ signedInTest(
     await expect(rows("Need you").locator("svg")).toHaveCount(2);
     await expect(rows("Other chats")).toHaveText([/^Works on/, /^Finishes/]);
     await expect(rows("Other chats").locator("svg")).toHaveCount(0);
+    await expect(rows("Other chats")).not.toContainText([/\d:\d\d/]);
     await expectAccessible(page);
 
     if (isMobile) {

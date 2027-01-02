@@ -694,7 +694,9 @@ function pagesOf(all: Job[], size: number) {
       return { providers: [] };
     }
     const before = String(address).split("before=")[1];
-    const rest = all.filter((each) => !before || each.id < before);
+    const rest = all.filter(
+      (each) => !before || `${each.updated_at},${each.id}` < before,
+    );
     return { jobs: rest.slice(0, size), more: rest.length > size };
   };
 }
@@ -706,7 +708,7 @@ test("older jobs are added a page at a time until there are none left", async ()
 
   await jobs.load();
   expect(shown()).toEqual(["5", "4"]);
-  expect(store.get().olderBefore).toBe("4");
+  expect(store.get().olderBefore).toBe("2027-01-01T12:00:00Z,4");
 
   expect(await jobs.loadOlder()).toEqual({ ok: true });
   expect(shown()).toEqual(["5", "4", "3", "2"]);
@@ -726,7 +728,34 @@ test("loading again reads every job already shown", async () => {
   await jobs.load();
 
   expect(store.get().jobs.find((each) => each.id === "2")?.status).toBe("done");
-  expect(store.get().olderBefore).toBe("2");
+  expect(store.get().olderBefore).toBe("2027-01-01T12:00:00Z,2");
+});
+
+test("a job with something new moves to the top", async () => {
+  const all = ["3", "2", "1"].map((id) => job(id));
+  const { jobs, store } = jobsAnswering(pagesOf(all, 5));
+  await jobs.load();
+  jobs.hear({
+    type: "job",
+    job: job("1", { updated_at: "2027-01-01T12:05:00Z" }),
+  });
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["1", "3", "2"]);
+});
+
+test("a job that moves up while the list is read is not taken for deleted", async () => {
+  const moved = job("1", { updated_at: "2027-01-01T12:05:00Z" });
+  let hears = false;
+  const { jobs, store } = jobsAnswering((_, address) => {
+    if (hears && address === "/api/jobs") {
+      jobs.hear({ type: "job", job: moved });
+      return { jobs: [job("3"), job("2")], more: false };
+    }
+    return pagesOf([job("3"), job("2"), job("1")], 5)(_, address);
+  });
+  await jobs.load();
+  hears = true;
+  await jobs.load();
+  expect(store.get().jobs.map(({ id }) => id)).toEqual(["1", "3", "2"]);
 });
 
 test("older jobs that cannot be read are reported", async () => {
@@ -969,7 +998,7 @@ test("a chat that needs the owner is kept however old it is", async () => {
   );
   await jobs.load();
   expect(store.get().jobs.map(({ id }) => id)).toEqual(["9", "1"]);
-  expect(store.get().olderBefore).toBe("9");
+  expect(store.get().olderBefore).toBe("2027-01-01T12:00:00Z,9");
 });
 
 const remembered = (used: number) => ({

@@ -1,7 +1,7 @@
 import { CaretLeftIcon, PlusIcon, type Icon } from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 import { needingOwner, needsOwner, type Job } from "../core/jobs";
-import { statusLine, statusWord, timeBeside } from "../core/words";
+import { statusLine, statusWord } from "../core/words";
 import { Button } from "./Button";
 import { FieldError } from "./Field";
 import { Lid } from "./Lid";
@@ -68,11 +68,7 @@ function Rows({ name, jobs, currentID }: RowsProps) {
               <span className="sr-only">{statusWord(job.status)}</span>
               {needsOwner(job) ? (
                 <Lid status={job.status} size="small" />
-              ) : (
-                <span className="flex-none text-ink-muted tabular-nums">
-                  {timeBeside(job.status, job.updated_at, now)}
-                </span>
-              )}
+              ) : null}
             </Link>
           </li>
         );
@@ -106,7 +102,7 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   if (jobs.length === 0) {
     return (
       <p className="px-3 text-small text-ink-muted">
-        No chats yet. Chats you start are listed here, newest first.
+        No chats yet. Chats you start are listed here.
       </p>
     );
   }

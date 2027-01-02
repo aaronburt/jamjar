@@ -446,6 +446,10 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 		MaxOutputTokens: longest,
 		Patience:        patience,
 	}
+	sites, err := r.opensSites(ctx, job)
+	if err != nil {
+		return "", nil, err
+	}
 	for _, tool := range r.tools {
 		switch tool.Name {
 		case outside.CommandTool:
@@ -453,7 +457,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 				continue
 			}
 		case outside.SiteTool:
-			if !opensSites(job) {
+			if !sites {
 				continue
 			}
 		case SuggestNote:
@@ -462,7 +466,7 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 			}
 		}
 		if tool.Describe != nil {
-			tool.Description = tool.Describe(job.Internet)
+			tool.Description = tool.Describe(job.Internet, sites)
 		}
 		request.Tools = append(request.Tools, llm.Tool{Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters})
 	}
@@ -490,13 +494,9 @@ func (r *Runner) ask(ctx context.Context, job store.Job, conversation []llm.Mess
 }
 
 func (r *Runner) instructions(ctx context.Context, job store.Job) (string, error) {
-	webOn := job.Web
-	if webOn && r.gate != nil {
-		open, err := r.gate.Open(ctx, false)
-		if err != nil {
-			return "", err
-		}
-		webOn = open
+	webOn, err := r.webOn(ctx, job)
+	if err != nil {
+		return "", err
 	}
 	instructions, starting, err := Instructions(ctx, r.store)
 	if err != nil {

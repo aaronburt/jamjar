@@ -1,16 +1,7 @@
 import { ArrowUpIcon, PaperclipIcon, StopIcon } from "@phosphor-icons/react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import {
-  createAddedFiles,
-  type FileLimits,
-  type Uploads,
-} from "../core/added-files";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
+import type { FileLimits } from "../core/added-files";
+import type { Drafts } from "../core/drafts";
 import { ChosenFiles } from "./ChosenFiles";
 import { FieldError } from "./Field";
 import { IconButton } from "./IconButton";
@@ -20,7 +11,8 @@ interface MessageBoxProps {
   action: string;
   prompt?: string;
   stopping?: boolean;
-  uploads: Uploads;
+  drafts: Drafts;
+  chat: string;
   takes: FileLimits | undefined;
   onStop?: () => void;
   onSend: (message: string, files: string[]) => Promise<string | undefined>;
@@ -31,7 +23,8 @@ export function MessageBox({
   action,
   prompt,
   stopping = false,
-  uploads,
+  drafts,
+  chat,
   takes,
   onStop,
   onSend,
@@ -39,12 +32,14 @@ export function MessageBox({
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [added] = useState(() => createAddedFiles(uploads));
+  const [draft] = useState(() => drafts.open(chat, takes));
+  const { text, sending: busy } = useSyncExternalStore(
+    draft.subscribe,
+    draft.get,
+  );
+  const added = draft.files;
   const files = useSyncExternalStore(added.subscribe, added.get);
-  useEffect(() => added.leave, [added]);
-  const [text, setText] = useState("");
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
   const empty = text.trim() === "" && files.length === 0;
   const stops = onStop !== undefined && empty && !busy;
 
@@ -59,17 +54,7 @@ export function MessageBox({
       box.current?.focus();
       return;
     }
-    setBusy(true);
-    await added.settled();
-    const refused = added.refused()
-      ? "Take out the files that could not be added, then send."
-      : await onSend(text, added.held());
-    setBusy(false);
-    setError(refused);
-    if (refused === undefined) {
-      setText("");
-      added.forget();
-    }
+    setError(await draft.send(onSend));
     box.current?.focus();
   };
 
@@ -135,7 +120,7 @@ export function MessageBox({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className="field-sizing-content min-h-control min-w-0 flex-1 resize-none rounded-lg bg-transparent px-3 py-2 text-body text-ink placeholder:text-ink-muted"
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => draft.write(event.target.value)}
           onKeyDown={(event) => {
             if (
               event.key === "Enter" &&

@@ -25,7 +25,7 @@ type Result struct {
 type Tool struct {
 	Name        string
 	Description string
-	Describe    func(internetLevel string) string
+	Describe    func(internetLevel string, opensSites bool) string
 	Parameters  json.RawMessage
 	Run         func(ctx context.Context, jobID int64, arguments json.RawMessage, output func(text string)) (Result, error)
 }

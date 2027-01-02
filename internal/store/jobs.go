@@ -153,18 +153,23 @@ func (s *Store) FindJobByPublicID(ctx context.Context, publicID string) (Job, bo
 	return job, found, nil
 }
 
-func (s *Store) ListJobs(ctx context.Context, before string, limit int) ([]Job, error) {
-	query := "SELECT " + jobColumns + " FROM jobs ORDER BY public_id DESC LIMIT ?"
+type PageMark struct {
+	UpdatedAt time.Time
+	PublicID  string
+}
+
+func (s *Store) ListJobs(ctx context.Context, before *PageMark, limit int) ([]Job, error) {
+	query := "SELECT " + jobColumns + " FROM jobs ORDER BY updated_at DESC, public_id DESC LIMIT ?"
 	args := []any{limit}
-	if before != "" {
-		query = "SELECT " + jobColumns + " FROM jobs WHERE public_id < ? ORDER BY public_id DESC LIMIT ?"
-		args = []any{before, limit}
+	if before != nil {
+		query = "SELECT " + jobColumns + " FROM jobs WHERE (updated_at, public_id) < (?, ?) ORDER BY updated_at DESC, public_id DESC LIMIT ?"
+		args = []any{formatTime(before.UpdatedAt), before.PublicID, limit}
 	}
 	return s.readJobs(ctx, query, args...)
 }
 
 func (s *Store) ListJobsNeedingTheOwner(ctx context.Context) ([]Job, error) {
-	return s.readJobs(ctx, "SELECT "+jobColumns+" FROM jobs WHERE status IN (?, ?) ORDER BY public_id DESC", StatusWaiting, StatusFailed)
+	return s.readJobs(ctx, "SELECT "+jobColumns+" FROM jobs WHERE status IN (?, ?) ORDER BY updated_at DESC, public_id DESC", StatusWaiting, StatusFailed)
 }
 
 func (s *Store) readJobs(ctx context.Context, query string, args ...any) ([]Job, error) {

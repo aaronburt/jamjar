@@ -12,37 +12,50 @@ interface Chosen {
 export type ChosenFile = Chosen &
   (
     | { state: "adding"; sent: number }
-    | { state: "held"; id: string }
+    | { state: "held"; id: string; since: number }
     | { state: "refused"; why: string }
   );
 
 export interface AddedFiles {
   get(): ChosenFile[];
   subscribe(listener: () => void): () => void;
+  restore(files: HeldFile[], limits: FileLimits | undefined): void;
   add(files: File[], limits: FileLimits): void;
   remove(key: number): void;
   settled(): Promise<void>;
   held(): string[];
   refused(): boolean;
   forget(): void;
-  leave(): void;
+}
+
+export interface HeldFile {
+  id: string;
+  name: string;
+  size: number;
+  since: number;
 }
 
 export interface FileLimits {
   megabytes: number;
   files: number;
+  hours: number;
 }
 
 const megabyte = 1_000_000;
+const hour = 3_600_000;
 
 export function fileLimits({ numbers }: Settings): FileLimits {
   return {
     megabytes: numbers.largest_file_mb.value,
     files: numbers.files_per_message.value,
+    hours: numbers.keep_unsent_hours.value,
   };
 }
 
-export function createAddedFiles(uploads: Uploads): AddedFiles {
+export function createAddedFiles(
+  uploads: Uploads,
+  now: () => number,
+): AddedFiles {
   const store = createStore<ChosenFile[]>([]);
   const stops = new Map<number, AbortController>();
   let nextKey = 0;
@@ -83,7 +96,7 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
     change(
       chosen,
       outcome.ok
-        ? { state: "held", id: outcome.file.id }
+        ? { state: "held", id: outcome.file.id, since: now() }
         : {
             state: "refused",
             why:
@@ -121,17 +134,25 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
         : sending.then(() => send(chosen, file, stop, tooLarge));
   };
 
-  const stopAll = () => {
-    for (const stop of stops.values()) {
-      stop.abort();
-    }
-    stops.clear();
-    store.set([]);
-  };
-
   return {
     get: store.get,
     subscribe: store.subscribe,
+    restore(files, limits) {
+      const hours = limits?.hours;
+      store.set(
+        files.map(({ id, name, size, since }) => ({
+          key: nextKey++,
+          name,
+          size,
+          ...(hours !== undefined && now() - since >= hours * hour
+            ? {
+                state: "refused",
+                why: `Only kept for ${hours} ${hours === 1 ? "hour" : "hours"}. Add it again.`,
+              }
+            : { state: "held", id, since }),
+        })),
+      );
+    },
     add: (files, limits) => files.forEach((file) => add(file, limits)),
     remove(key) {
       const taken = store.get().find((each) => each.key === key);
@@ -146,7 +167,12 @@ export function createAddedFiles(uploads: Uploads): AddedFiles {
     held: () =>
       store.get().flatMap((each) => (each.state === "held" ? [each.id] : [])),
     refused: () => store.get().some((each) => each.state === "refused"),
-    forget: () => store.set([]),
-    leave: stopAll,
+    forget() {
+      for (const stop of stops.values()) {
+        stop.abort();
+      }
+      stops.clear();
+      store.set([]);
+    },
   };
 }

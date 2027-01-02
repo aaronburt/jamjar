@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { fileLimits } from "../core/added-files";
+import { homeDraft, type Drafts } from "../core/drafts";
 import type {
   ChatChoices,
   JobProblem,
@@ -94,6 +95,7 @@ function Middle({
 interface StartScreenProps {
   state: JobsState;
   jobs: Jobs;
+  drafts: Drafts;
   titleRef: Ref<HTMLHeadingElement>;
   choices: ChatChoices;
   onChoose: Change;
@@ -112,6 +114,7 @@ function webMissing(settings: Settings, checked: boolean): string | undefined {
 export function StartScreen({
   state,
   jobs,
+  drafts,
   titleRef,
   choices,
   onChoose,
@@ -178,7 +181,8 @@ export function StartScreen({
               label="Say what you want done"
               prompt="Say what you want done"
               action="Start this chat"
-              uploads={jobs}
+              drafts={drafts}
+              chat={homeDraft}
               takes={chat.commands ? fileLimits(settings) : undefined}
               onSend={async (message, files) => {
                 const outcome = await jobs.start(message, files, choices);

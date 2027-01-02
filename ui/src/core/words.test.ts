@@ -12,7 +12,6 @@ import {
   shortDay,
   sinceWords,
   statusLine,
-  timeBeside,
   verdictLine,
 } from "./words";
 
@@ -189,19 +188,6 @@ test.each([
   }));
   expect(foldedWords(took, steps)).toBe(words);
 });
-
-test.each([
-  ["running", at(2027, 0, 1, 13, 56), "4 min"],
-  ["running", at(2027, 0, 1, 14, 0), undefined],
-  ["waiting", at(2027, 0, 1, 10, 12), undefined],
-  ["done", at(2027, 0, 1, 10, 12), "10:12"],
-  ["failed", at(2026, 11, 30, 10, 12), "30 Dec"],
-] as const)(
-  "the time beside a %s chat of %s is %s",
-  (status, moment, words) => {
-    expect(timeBeside(status, moment, now)).toBe(words);
-  },
-);
 
 test("the words looked for are marked wherever they are", () => {
   expect(markedPieces("Two Dryers (new)", "dryer (new")).toEqual([

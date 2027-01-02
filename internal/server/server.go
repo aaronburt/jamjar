@@ -38,7 +38,7 @@ type Store interface {
 	DeletePasskey(ctx context.Context, id string) (found bool, err error)
 	CreateJob(ctx context.Context, asked store.NewJob, at time.Time) (store.Job, store.Message, error)
 	FindJobByPublicID(ctx context.Context, publicID string) (store.Job, bool, error)
-	ListJobs(ctx context.Context, before string, limit int) ([]store.Job, error)
+	ListJobs(ctx context.Context, before *store.PageMark, limit int) ([]store.Job, error)
 	ListJobsNeedingTheOwner(ctx context.Context) ([]store.Job, error)
 	JobMessages(ctx context.Context, jobID int64) ([]store.Message, error)
 	AddOwnerMessage(ctx context.Context, jobID int64, asked store.NewMessage, at time.Time) (store.Job, store.Message, bool, error)

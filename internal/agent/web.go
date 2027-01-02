@@ -32,6 +32,13 @@ func askingNoteFor(tool string) string {
 	}
 }
 
+func (r *Runner) webOn(ctx context.Context, job store.Job) (bool, error) {
+	if !job.Web || r.gate == nil {
+		return job.Web, nil
+	}
+	return r.gate.Open(ctx, false)
+}
+
 func (r *Runner) webTools(ctx context.Context, job store.Job) ([]outside.Tool, error) {
 	if r.gate == nil || !job.Web {
 		return nil, nil
@@ -123,9 +130,15 @@ func (r *Runner) runAnswered(ctx context.Context, check store.Check, output func
 	if err != nil {
 		return Result{}, err
 	}
+	webOn, err := r.webOn(ctx, job)
+	if err != nil {
+		return Result{}, err
+	}
 	switch {
 	case check.Server == outside.ServerSandbox && !job.Commands:
 		return Result{Output: commandsOffResult, Failed: true}, nil
+	case check.Tool == outside.SiteTool && !webOn:
+		return Result{Output: webOffResult, Failed: true}, nil
 	case check.Server == outside.ServerSandbox:
 		return r.runCheckedCommand(ctx, check, output)
 	case !job.Web:

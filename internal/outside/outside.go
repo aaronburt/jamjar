@@ -25,8 +25,8 @@ const (
 	SearchTool  = "web_search"
 	ReadTool    = "read_page"
 
-	SwitchSetting = "web_access"
-	SwitchOff     = "off"
+	SwitchSetting = store.WebAccessSetting
+	SwitchOff     = store.SwitchOff
 
 	ReasonArgument = "reason"
 
