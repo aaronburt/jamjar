@@ -204,6 +204,7 @@ D60 says passkeys are built in the piece that adds the page. The owner confirmed
 - [x] The filter in its own container (D266)
 - [x] Asking for a site, checked by the safety check (D263, D269)
 - [x] Commands always checked on Full (D265)
+- [x] No further sites while the web is off (D280)
 - [ ] A try with a real model (D269)
 
 ## The Server section

@@ -71,6 +71,14 @@ signedInTest(
 
     await openPermissions(page, isMobile);
     await expect(page.getByText("Opened: github.com")).toBeVisible();
+    const web = page.getByRole("switch", { name: "Web" });
+    await web.press("Space");
+    await expect(
+      page.getByText("Commands can only reach pip and npm while Web is off."),
+    ).toBeVisible();
+    await expect(page.getByText("Opened: github.com")).toBeHidden();
+    await web.press("Space");
+    await expect(page.getByText("Opened: github.com")).toBeVisible();
     await expectAccessible(page, { searching: true });
     await expectNoSidewaysScroll(page);
     await level(page, "Full").press("Space");

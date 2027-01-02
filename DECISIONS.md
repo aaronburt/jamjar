@@ -2992,6 +2992,17 @@ Ask level: Strict
 - Revisit when: Models often write charts that can't be drawn.
 - Check: ui/src/core/chart.test.ts, ui/src/parts/Reply.test.ts, ui/src/theme/contrast.test.ts and ui/tests/charts.spec.ts
 
+### D280 With the web off, a chat can't open sites for its commands
+- Date: 2027-01-01
+- Decided by: user; the small details by claude, told to the owner
+- Area: security and privacy
+- Context: The container check showed a real model, in a chat with the web off, asking to open a website for its commands instead. Web (D185) and the internet level (D262) were separate switches. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt3YPs5ogZBE5KQxSnPsBZtp6.
+- Decision: While the web is off, in the chat or for every chat in Settings, a chat on Limited isn't given open_site, and a call to it is refused. pip, npm and the Full level still go online.
+- Options considered: Stop site requests too (closes this route; git can't copy from GitHub in such a chat). Keep them separate (nothing to build; a chat with the web off can still reach sites).
+- Consequences: Changes D263. Claude's calls, not on the card: sites opened before the web went off are closed while it is off and open again when it is back on; the shield then says "Commands can only reach pip and npm while Web is off."; and the safety check's switch is hidden when nothing is left for it to check.
+- Revisit when: A chat needs one site for its commands but no search or browser.
+- Check: internal/agent/site_test.go, internal/store/internet_test.go and ui/tests/internet.spec.ts
+
 ## Proposed
 
 ## Asked for

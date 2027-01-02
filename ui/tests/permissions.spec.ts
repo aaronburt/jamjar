@@ -69,6 +69,10 @@ signedInTest(
     await expect(page.getByRole("switch", { name: "Web" })).not.toBeChecked();
     await expect(
       page.getByRole("switch", { name: "Safety check" }),
+    ).toBeHidden();
+    await page.getByText("Full", { exact: true }).click();
+    await expect(
+      page.getByRole("switch", { name: "Safety check" }),
     ).toBeVisible();
     await page.getByText("Offline", { exact: true }).click();
     await expect(

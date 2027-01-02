@@ -100,7 +100,7 @@ The agent's commands go through its `run_command` tool. Each command runs in the
 It comes with Python and its everyday data and document libraries, Node, git, curl, and tools for PDFs, images and archives. What commands can reach on the internet is set per chat, behind the shield at the top:
 
 - **Offline**: nothing.
-- **Limited**: PyPI and npm, so that pip and npm can install packages. When a command needs another website, the agent asks to open it with its `open_site` tool, and the safety check decides. The shield lists the sites a chat has opened, and changing the level closes them. New chats start here, which you can change in Settings, under Chats.
+- **Limited**: PyPI and npm, so that pip and npm can install packages. When a command needs another website, the agent asks to open it with its `open_site` tool, and the safety check decides. The shield lists the sites a chat has opened, and changing the level closes them. While Web is off for the chat, or for every chat in Settings, no site can be opened and the opened ones are closed until it is on again. New chats start here, which you can change in Settings, under Chats.
 - **Full**: any public website. Each command is judged by the safety check first, even while "Check commands too" is off.
 
 The sandbox has no connection of its own. Programs go online through `jamjar-filter`, a small container that holds each chat to its level. On every level it refuses your home network, JamJar's own containers and JamJar's own page, and any port other than 80 and 443. A program that ignores the usual proxy settings stays offline. With the safety check off in a chat, its commands run unchecked and you answer each request for a website yourself.

@@ -60,14 +60,24 @@ func siteIn(arguments json.RawMessage) string {
 	return site
 }
 
-func opensSites(job store.Job) bool {
-	return job.Commands && job.Internet == internet.Limited
+func (r *Runner) opensSites(ctx context.Context, job store.Job) (bool, error) {
+	if !job.Commands || job.Internet != internet.Limited {
+		return false, nil
+	}
+	return r.webOn(ctx, job)
 }
 
 func (r *Runner) openSite(ctx context.Context, message store.Message, job store.Job, tool Tool, call toolCall) (result Result, asking bool, err error) {
 	refused := func(words string) (Result, bool, error) { return Result{Output: words, Failed: true}, false, nil }
-	if !opensSites(job) {
+	if !job.Commands || job.Internet != internet.Limited {
 		return refused(sitesClosedResult)
+	}
+	webOn, err := r.webOn(ctx, job)
+	if err != nil {
+		return Result{}, false, err
+	}
+	if !webOn {
+		return refused(webOffResult)
 	}
 	if call.invalid {
 		return refused(badArgumentsResult)

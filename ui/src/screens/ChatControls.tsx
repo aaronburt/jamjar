@@ -88,11 +88,17 @@ export const internetLevels: { value: InternetLevel; label: string }[] = [
   { value: "full", label: "Full" },
 ];
 
-function internetHint({ internet, safety_check }: Permissions): string {
+function internetHint(
+  { internet, safety_check }: Permissions,
+  web: boolean,
+): string {
   switch (internet) {
     case "offline":
       return "Commands can’t go online.";
     case "limited":
+      if (!web) {
+        return "Commands can only reach pip and npm while Web is off.";
+      }
       return safety_check
         ? "Commands can only reach pip and npm. The safety check can open other sites."
         : "Commands can only reach pip and npm. You allow or deny other sites.";
@@ -121,7 +127,7 @@ export function PermissionSwitches({
   const web = chat.web && settings.web_access;
   const checks =
     web ||
-    (chat.commands && (settings.check_commands || chat.internet !== "offline"));
+    (chat.commands && (settings.check_commands || chat.internet === "full"));
   const roams = web && chat.safety_check && !chat.commands;
   const asks = web && !chat.safety_check;
   return (
@@ -163,8 +169,8 @@ export function PermissionSwitches({
             value={chat.internet}
             onChange={(chosen) => void onChange({ internet: chosen })}
           />
-          <p className="text-small text-ink-muted">{internetHint(chat)}</p>
-          {chat.opened_sites.length > 0 ? (
+          <p className="text-small text-ink-muted">{internetHint(chat, web)}</p>
+          {web && chat.opened_sites.length > 0 ? (
             <p className="text-small wrap-anywhere text-ink-muted">
               Opened: {chat.opened_sites.join(", ")}
             </p>

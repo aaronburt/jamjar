@@ -30,7 +30,7 @@ func newSiteWorld(t *testing.T, gate *fakeGate, turns ...[]llm.ToolCall) *world 
 }
 
 func onLevel(level string) store.NewJob {
-	return store.NewJob{SafetyCheck: true, Commands: true, Memory: true, Internet: level}
+	return store.NewJob{SafetyCheck: true, Web: true, Commands: true, Memory: true, Internet: level}
 }
 
 func TestTheSafetyCheckOpensASiteThatFits(t *testing.T) {
@@ -132,4 +132,42 @@ func TestCommandsAreAlwaysCheckedOnFull(t *testing.T) {
 		w.waitForStatus(job.ID, store.StatusDone)
 		assert.Len(t, gate.asked(), checked, level)
 	}
+}
+
+func TestWithTheWebOffNoSiteCanBeOpened(t *testing.T) {
+	for name, kind := range map[string]struct{ web, offEverywhere bool }{
+		"in the chat": {false, false},
+		"everywhere":  {true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gate := &fakeGate{off: kind.offEverywhere}
+			w := newSiteWorld(t, gate, turn(siteCall("c1", "github.com")))
+			asked := onLevel(internet.Limited)
+			asked.Web = kind.web
+			job := w.limitedJob(asked)
+			w.waitForStatus(job.ID, store.StatusDone)
+
+			request := w.model.seen()[0]
+			assert.Equal(t, []string{outside.CommandTool}, toolNames(request))
+			assert.Contains(t, request.Tools[0].Description, "pip and npm can install packages. Programs go online")
+			assert.NotContains(t, request.Tools[0].Description, outside.SiteTool)
+			assert.Equal(t, []string{webOffResult}, w.results(job.ID))
+			assert.Empty(t, gate.asked())
+		})
+	}
+}
+
+func TestASiteTheOwnerAllowsStaysClosedOnceTheWebIsOff(t *testing.T) {
+	off := false
+	w := newSiteWorld(t, &fakeGate{verdicts: []outside.Verdict{unclear}}, turn(siteCall("c1", "github.com")))
+	job := w.limitedJob(onLevel(internet.Limited))
+	w.waitForStatus(job.ID, store.StatusWaiting)
+	w.change(job.ID, store.JobChange{Web: &off})
+	w.answer(job, store.AnswerAllowed)
+	w.waitForStatus(job.ID, store.StatusDone)
+
+	assert.Equal(t, []string{webOffResult}, w.results(job.ID))
+	found, _, err := w.store.FindJob(t.Context(), job.ID)
+	require.NoError(t, err)
+	assert.Empty(t, found.OpenedSites)
 }
