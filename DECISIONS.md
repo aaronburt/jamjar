@@ -3036,16 +3036,16 @@ Ask level: Strict
 - Revisit when: A part is found that does not fit at 200%.
 - Check: ui/tests/large-text.spec.ts
 
-### D284 The chat list shows no times
+### D284 The chat list shows no times and puts the latest activity first
 - Date: 2027-01-02
 - Decided by: user
 - Area: interfaces
-- Context: The owner commented on a time in the drawn chat list: "Remove the time from this. Instead just sort it by time order", message cmsg_01F22mS2wV35v5vJWLbhpnt3GEwraotmMdFQy65KBg6aY5.
-- Decision: A row in the chat list shows its title, and a lid when D200 asks for one, but no time. Hovering a row still tells its state and time. The results of a search keep theirs.
-- Options considered: None; the owner asked for it as written.
-- Consequences: Changes D200: a working chat and a done one now look the same in the list, except on hover and to screen readers. Chats stay in the order they were started (D158) until the owner answers which time they should be sorted by, asked on card cmsg_01F22mS2wV35v5vJWLbhpnt384j4UCYw2a6sQ6FGzYDmP8.
+- Context: The owner commented on a time in the drawn chat list: "Remove the time from this. Instead just sort it by time order", message cmsg_01F22mS2wV35v5vJWLbhpnt3GEwraotmMdFQy65KBg6aY5. Which time was answered on card cmsg_01F22mS2wV35v5vJWLbhpnt384j4UCYw2a6sQ6FGzYDmP8.
+- Decision: A row in the chat list shows its title, and a lid when D200 asks for one, but no time. Hovering a row still tells its state and time. The results of a search keep theirs. Chats are sorted by their latest activity, above and below the line of D200.
+- Options considered: Latest activity (the chats in use stay at the top; they change places). When it was started (nothing moves; an old chat with a new reply stays far down).
+- Consequences: Changes D200: a working chat and a done one now look the same in the list, except on hover and to screen readers. Changes D158: the list is no longer ordered by the chats' IDs. Each step of a working chat counts as activity, so two working chats can swap places. The API's `before` is now a chat's `updated_at` and ID with a comma between them.
 - Revisit when: The owner can't tell which chats are working.
-- Check: ui/tests/controls.spec.ts
+- Check: internal/store/jobs_test.go, ui/src/core/jobs.test.ts, ui/tests/controls.spec.ts and ui/tests/several-jobs.spec.ts
 
 ## Proposed
 

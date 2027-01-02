@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -120,9 +121,10 @@ func TestJobsFromBeforeRandomIDsGetOneThatSortsByWhenTheyWereCreated(t *testing.
 
 	s := &Store{db: db}
 	newest := newJob(t, s, "four")
-	listed, err := s.ListJobs(ctx, "", 10)
+	listed, err := s.ListJobs(ctx, nil, 10)
 	require.NoError(t, err)
 	require.Len(t, listed, 4)
+	slices.SortFunc(listed, func(a, b Job) int { return strings.Compare(b.PublicID, a.PublicID) })
 	assert.Equal(t, newest, listed[0])
 	for place, title := range []string{"three", "two", "one"} {
 		job := listed[place+1]
@@ -149,7 +151,7 @@ func TestEachNewJobTakesTheJamColourAfterTheNewestJobs(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"raspberry", "apricot", "greengage", "blackcurrant", "blueberry", "raspberry", "apricot"}, jams)
-	listed, err := s.ListJobs(ctx, "", 3)
+	listed, err := s.ListJobs(ctx, nil, 3)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"apricot", "raspberry", "blueberry"}, []string{listed[0].Jam, listed[1].Jam, listed[2].Jam})
 }
@@ -230,13 +232,32 @@ func TestListJobsIsNewestFirstInPages(t *testing.T) {
 		newJob(t, s, title)
 	}
 
-	firstPage, err := s.ListJobs(ctx, "", 2)
+	firstPage, err := s.ListJobs(ctx, nil, 2)
 	require.NoError(t, err)
-	secondPage, err := s.ListJobs(ctx, firstPage[1].PublicID, 2)
+	secondPage, err := s.ListJobs(ctx, &PageMark{UpdatedAt: firstPage[1].UpdatedAt, PublicID: firstPage[1].PublicID}, 2)
 	require.NoError(t, err)
 
 	assert.Equal(t, []int64{5, 4}, []int64{firstPage[0].ID, firstPage[1].ID})
 	assert.Equal(t, []int64{3, 2}, []int64{secondPage[0].ID, secondPage[1].ID})
+}
+
+func TestListJobsPutsTheLatestActivityFirst(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	for _, title := range []string{"one", "two", "three"} {
+		newJob(t, s, title)
+	}
+	_, _, _, err := s.AddOwnerMessage(ctx, 1, NewMessage{Text: "go on"}, noon.Add(time.Hour))
+	require.NoError(t, err)
+
+	firstPage, err := s.ListJobs(ctx, nil, 2)
+	require.NoError(t, err)
+	secondPage, err := s.ListJobs(ctx, &PageMark{UpdatedAt: firstPage[1].UpdatedAt, PublicID: firstPage[1].PublicID}, 2)
+	require.NoError(t, err)
+
+	assert.Equal(t, []int64{1, 3}, []int64{firstPage[0].ID, firstPage[1].ID})
+	require.Len(t, secondPage, 1)
+	assert.Equal(t, int64(2), secondPage[0].ID)
 }
 
 func TestListJobsNeedingTheOwnerLeavesOutTheRest(t *testing.T) {

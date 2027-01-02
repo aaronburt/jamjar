@@ -102,7 +102,7 @@ export function JobList({ jobs, currentID, onOlder }: JobListProps) {
   if (jobs.length === 0) {
     return (
       <p className="px-3 text-small text-ink-muted">
-        No chats yet. Chats you start are listed here, newest first.
+        No chats yet. Chats you start are listed here.
       </p>
     );
   }

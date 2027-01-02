@@ -342,9 +342,11 @@ export interface Jobs {
   clear(): void;
 }
 
+const placeOf = ({ updated_at, id }: Job) => `${updated_at},${id}`;
+
 function withJob(jobs: Job[], job: Job): Job[] {
   return [...jobs.filter((each) => each.id !== job.id), job].toSorted((a, b) =>
-    a.id < b.id ? 1 : -1,
+    placeOf(a) < placeOf(b) ? 1 : -1,
   );
 }
 
@@ -495,7 +497,8 @@ export function createJobs(
       "GET",
       before === undefined ? "/api/jobs" : `/api/jobs?before=${before}`,
     );
-    const last = page.jobs.at(-1)?.id;
+    const oldest = page.jobs.at(-1);
+    const last = oldest && placeOf(oldest);
     return {
       jobs: [...page.jobs, ...(page.needs_you ?? [])],
       next: page.more ? last : undefined,
@@ -609,7 +612,7 @@ export function createJobs(
     load: () =>
       reading(async () => {
         const heardBefore = headingsHeard;
-        const known = store.get().jobs.map((job) => job.id);
+        const known = store.get().jobs;
         try {
           const [list, settings, { providers }] = await Promise.all([
             readBack(),
@@ -622,9 +625,14 @@ export function createJobs(
           ]);
           const { jobs: read, next: oldest = "" } = list;
           dropJobs(
-            known.filter(
-              (id) => id > oldest && !read.some((job) => job.id === id),
-            ),
+            known
+              .filter(
+                (job) =>
+                  placeOf(job) > oldest &&
+                  !heardWhileReading.has(job.id) &&
+                  !read.some(({ id }) => id === job.id),
+              )
+              .map(({ id }) => id),
           );
           keepRead(read);
           change({

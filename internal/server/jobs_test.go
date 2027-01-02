@@ -168,7 +168,7 @@ func TestListingJobsIsNewestFirstFiftyAtATime(t *testing.T) {
 	}
 
 	firstPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs", "", cookie))
-	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].ID, "", cookie))
+	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].UpdatedAt+","+firstPage.Jobs[49].ID, "", cookie))
 
 	require.Len(t, firstPage.Jobs, 50)
 	assert.True(t, firstPage.More)
@@ -191,7 +191,7 @@ func TestTheFirstPageAlsoListsEveryJobThatNeedsTheOwner(t *testing.T) {
 	require.NoError(t, h.store.SetJobStatus(ctx, 1, store.StatusFailed, h.now))
 
 	firstPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs", "", cookie))
-	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].ID, "", cookie))
+	secondPage := decode[jobListResponse](t, h.do(http.MethodGet, "/api/jobs?before="+firstPage.Jobs[49].UpdatedAt+","+firstPage.Jobs[49].ID, "", cookie))
 
 	require.Len(t, firstPage.Jobs, 50)
 	assert.Equal(t, "job 2", firstPage.Jobs[49].Title)
@@ -291,7 +291,9 @@ func TestAnEmptyMessageOrABadPageMarkIsRefused(t *testing.T) {
 
 	requireError(t, h.do(http.MethodPost, "/api/jobs", withMessage(" \n\t"), cookie), http.StatusBadRequest, "invalid_request")
 	requireError(t, h.do(http.MethodPost, "/api/jobs/"+job.ID+"/messages", withMessage(""), cookie), http.StatusBadRequest, "invalid_request")
-	requireError(t, h.do(http.MethodGet, "/api/jobs?before=soon", "", cookie), http.StatusBadRequest, "invalid_request")
+	for _, mark := range []string{"soon", job.ID, job.UpdatedAt, "soon," + job.ID, job.UpdatedAt + ",soon"} {
+		requireError(t, h.do(http.MethodGet, "/api/jobs?before="+mark, "", cookie), http.StatusBadRequest, "invalid_request")
+	}
 }
 
 func TestEveryJobAddressNeedsASession(t *testing.T) {

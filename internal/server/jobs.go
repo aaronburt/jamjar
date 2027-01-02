@@ -365,14 +365,16 @@ func (s *server) levelIsKnown(w http.ResponseWriter, r *http.Request, field, lev
 }
 
 func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
-	var before string
+	var before *store.PageMark
 	if raw := r.URL.Query().Get("before"); raw != "" {
-		parsed, err := uuid.Parse(raw)
-		if err != nil {
-			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "before must be a job's id.")
+		at, id, _ := strings.Cut(raw, ",")
+		updatedAt, timeErr := time.Parse(time.RFC3339, at)
+		parsed, idErr := uuid.Parse(id)
+		if timeErr != nil || idErr != nil {
+			s.writeError(w, r, http.StatusBadRequest, "invalid_request", "before must be a job's updated_at and id, with a comma between them.")
 			return
 		}
-		before = parsed.String()
+		before = &store.PageMark{UpdatedAt: updatedAt, PublicID: parsed.String()}
 	}
 	jobs, err := s.store.ListJobs(r.Context(), before, jobsPerPage+1)
 	if err != nil {
@@ -387,7 +389,7 @@ func (s *server) getJobs(w http.ResponseWriter, r *http.Request) {
 	for _, job := range jobs {
 		list.Jobs = append(list.Jobs, toJobJSON(job))
 	}
-	if before == "" {
+	if before == nil {
 		needing, err := s.store.ListJobsNeedingTheOwner(r.Context())
 		if err != nil {
 			s.writeInternalError(w, r, err)
