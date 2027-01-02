@@ -4,6 +4,7 @@ import {
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
+  pickInternet,
   signedInTest,
   startChat,
 } from "./core";
@@ -70,23 +71,35 @@ signedInTest(
     await expect(
       page.getByRole("switch", { name: "Safety check" }),
     ).toBeHidden();
-    await page.getByText("Full", { exact: true }).click();
+    await pickInternet(page, "Full");
     await expect(
       page.getByRole("switch", { name: "Safety check" }),
     ).toBeVisible();
-    await page.getByText("Offline", { exact: true }).click();
+    await expect(
+      page.locator(
+        'button[title^="What this chat can do: commands, with full internet."]',
+      ),
+    ).toBeVisible();
+    await pickInternet(page, "Offline");
     await expect(
       page.getByRole("switch", { name: "Safety check" }),
     ).toBeHidden();
     await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
-    await expect(can(page, "commands")).toBeVisible();
+    await expect(can(page, "commands. Safety")).toBeVisible();
 
     await page.getByRole("textbox", { name: /this chat/ }).fill("Again");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByRole("main")).toContainText("Second.");
     expect(JSON.stringify(standIn.asked[0])).toContain('"web_search"');
     expect(JSON.stringify(standIn.asked[1])).not.toContain('"web_search"');
+
+    await can(page, "commands").click();
+    await flip(page, "Commands");
+    await page.keyboard.press("Escape");
+    await expect(can(page, "only answer")).toBeVisible();
+    await expectAccessible(page);
+    await expectNoSidewaysScroll(page);
   },
 );
 

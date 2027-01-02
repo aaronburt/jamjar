@@ -34,7 +34,7 @@ export function Select({
       }}
     >
       <Label className="block text-ui font-semibold text-ink">{label}</Label>
-      <Button className="flex h-control w-full cursor-pointer items-center justify-between gap-3 rounded-pill border-2 border-ink bg-page px-5 text-body text-ink -outline-offset-2 hover:bg-surface-hover">
+      <Button className="flex h-control w-full cursor-pointer items-center justify-between gap-3 rounded-pill border-2 border-ink bg-page px-4 text-body text-ink -outline-offset-2 hover:bg-surface-hover wide:px-5">
         <SelectValue className="min-w-0 truncate data-placeholder:text-ink-muted" />
         <CaretDownIcon
           weight="bold"

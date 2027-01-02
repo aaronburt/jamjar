@@ -1,10 +1,12 @@
 import {
   BrainIcon,
   CaretDownIcon,
+  ChatCircleDotsIcon,
   GlobeIcon,
   ShieldCheckIcon,
   ShieldSlashIcon,
   TerminalWindowIcon,
+  WifiHighIcon,
 } from "@phosphor-icons/react";
 import type {
   ChatChoices,
@@ -15,7 +17,7 @@ import type {
 } from "../core/jobs";
 import { BrainSlashIcon } from "../parts/BrainSlashIcon";
 import { Panel } from "../parts/Panel";
-import { Segmented } from "../parts/Segmented";
+import { Select } from "../parts/Select";
 import { Switch } from "../parts/Switch";
 import { ModelPicker, modelWords } from "./ModelPicker";
 
@@ -88,35 +90,19 @@ export const internetLevels: { value: InternetLevel; label: string }[] = [
   { value: "full", label: "Full" },
 ];
 
-function internetHint(
-  { internet, safety_check }: Permissions,
-  web: boolean,
-): string {
-  switch (internet) {
-    case "offline":
-      return "Commands can’t go online.";
-    case "limited":
-      if (!web) {
-        return "Commands can only reach pip and npm while Web is off.";
-      }
-      return safety_check
-        ? "Commands can only reach pip and npm. The safety check can open other sites."
-        : "Commands can only reach pip and npm. You allow or deny other sites.";
-    case "full":
-      return safety_check
-        ? "Commands can reach any public site. Each one is checked first."
-        : "Commands can reach any public site, and nothing checks them.";
-  }
-}
-
 interface PermissionsProps {
   chat: Permissions;
   settings: Settings;
   onChange: Change;
 }
 
-export function isLimited(chat: Permissions) {
-  return !chat.web || !chat.commands || !chat.safety_check;
+const hasFullInternet = ({ commands, internet }: Permissions) =>
+  commands && internet === "full";
+
+export function showsShield(chat: Permissions) {
+  return (
+    !chat.web || !chat.commands || !chat.safety_check || hasFullInternet(chat)
+  );
 }
 
 export function PermissionSwitches({
@@ -163,13 +149,18 @@ export function PermissionSwitches({
       />
       {chat.commands ? (
         <div className="flex flex-col gap-2 pb-2">
-          <Segmented
+          <Select
             label="Internet for commands"
-            options={internetLevels}
+            prompt="Choose a level"
+            choices={internetLevels.map(({ value, label }) => ({
+              id: value,
+              label,
+            }))}
             value={chat.internet}
-            onChange={(chosen) => void onChange({ internet: chosen })}
+            onChange={(chosen) =>
+              void onChange({ internet: chosen as InternetLevel })
+            }
           />
-          <p className="text-small text-ink-muted">{internetHint(chat, web)}</p>
           {web && chat.opened_sites.length > 0 ? (
             <p className="text-small wrap-anywhere text-ink-muted">
               Opened: {chat.opened_sites.join(", ")}
@@ -217,14 +208,21 @@ export function ChatPermissions({
   onChange,
 }: PermissionsProps) {
   const Shield = chat.safety_check ? ShieldCheckIcon : ShieldSlashIcon;
-  const limited = !chat.web || !chat.commands;
-  const allowed = [
-    { on: chat.web, name: "web", icon: GlobeIcon },
-    { on: chat.commands, name: "commands", icon: TerminalWindowIcon },
+  const { web, commands } = chat;
+  const marks = [
+    { on: web && !commands, name: "web", icon: GlobeIcon },
+    { on: commands && !web, name: "commands", icon: TerminalWindowIcon },
+    { on: !web && !commands, name: "only answer", icon: ChatCircleDotsIcon },
+    {
+      on: hasFullInternet(chat),
+      name: "with full internet",
+      icon: WifiHighIcon,
+    },
   ].filter(({ on }) => on);
-  const names = limited
-    ? allowed.map(({ name }) => name).join(", ") || "only answer"
-    : "everything";
+  const names = [
+    ...(web && commands ? ["everything"] : []),
+    ...marks.map(({ name }) => name),
+  ].join(", ");
   return (
     <Panel
       name="What this chat can do"
@@ -232,19 +230,17 @@ export function ChatPermissions({
       width="form"
       face={
         <span
-          className={`flex items-center gap-2 ${limited && allowed.length > 0 ? "px-3" : ""}`}
+          className={`flex items-center gap-2 ${marks.length > 0 ? "px-3" : ""}`}
         >
           <Shield weight="bold" className="size-5" aria-hidden="true" />
-          {limited
-            ? allowed.map(({ name, icon: Drawing }) => (
-                <Drawing
-                  key={name}
-                  weight="bold"
-                  className="size-5"
-                  aria-hidden="true"
-                />
-              ))
-            : null}
+          {marks.map(({ name, icon: Drawing }) => (
+            <Drawing
+              key={name}
+              weight="bold"
+              className="size-5"
+              aria-hidden="true"
+            />
+          ))}
         </span>
       }
     >

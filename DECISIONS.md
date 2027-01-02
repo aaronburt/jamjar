@@ -3003,6 +3003,50 @@ Ask level: Strict
 - Revisit when: A chat needs one site for its commands but no search or browser.
 - Check: internal/agent/site_test.go, internal/store/internet_test.go and ui/tests/internet.spec.ts
 
+### D281 The shield shows a chat that can only answer, and full internet
+- Date: 2027-01-02
+- Decided by: user
+- Area: interfaces
+- Context: A critique of the page found that a chat with the web and commands off looked the same as one with everything on, and that nothing outside the panel showed full internet (D262). The owner asked to see the fixes drawn. Answered on card cmsg_01F22mS2wV35v5vJWLbhpnt37HpcrbsusqRomjmKqLtSD8, and two comments by the owner on the drawing: the picker, message cmsg_01F22mS2wV35v5vJWLbhpnt3WhkZ6eJ4qGrtbDAwSUTpiz, and no line, message cmsg_01F22mS2wV35v5vJWLbhpnt3BrQtFSmAkp7ba2vq7ZGBEG.
+- Decision: With the web and commands off, a speech bubble stands beside the shield. While commands have full internet, a signal icon stands last on the button, also when nothing else is off. Offline, Limited and Full are in a picker, the same Select as Thinking in the model panel, with the visible name "Internet for commands". The line under it that explained each level is gone.
+- Options considered: Speech bubble (follows the rule that icons show what is on; its meaning has to be learned). The globe and terminal window struck through (shows exactly what is off; wider and busier).
+- Consequences: On a phone, a chat with full internet shows the shield beside its menu, which takes room from the title. Changes the screens approved in D268: the picker takes one more tap than three buttons side by side. Settings keeps the three buttons for new chats. Without the line, a chat on Full with the safety check off no longer says "nothing checks them", and the words that D280 added for a chat with the web off are gone; the struck-through shield and the opened sites still change.
+- Revisit when: The button gets a fourth icon, or the icons are not understood.
+- Check: ui/tests/permissions.spec.ts and ui/tests/internet.spec.ts
+
+### D282 A half-written message is kept on the device
+- Date: 2027-01-02
+- Decided by: user; the small details by claude, told to the owner
+- Area: data
+- Context: Words typed in a chat, and the files added to them, were lost on opening another chat or reloading the page. Approved on card cmsg_01F22mS2wV35v5vJWLbhpnt37HpcrbsusqRomjmKqLtSD8.
+- Decision: The message box of each chat and of the Start screen keeps its words and files on that device until they are sent or cleared. Files still go after the time in Settings for files that were never sent, 24 hours at first.
+- Options considered: Keep them on the device. Leave it as it was.
+- Consequences: Kept in the browser's localStorage, under one `jamjar-draft-` key for each chat, so another device does not see them. Claude's calls, not on the card: they stay after signing out; an upload goes on while another chat is open, but one cut off by closing the page is lost; a file that is too old is shown with "Only kept for 24 hours. Add it again."; deleting a chat drops its words on every device that has JamJar open, and on others they stay, unseen, in the browser.
+- Revisit when: A message should move between devices, or JamJar is used on a shared computer.
+- Check: ui/src/core/drafts.test.ts and ui/tests/drafts.spec.ts
+
+### D283 The page makes room for very large text
+- Date: 2027-01-02
+- Decided by: user
+- Area: interfaces
+- Context: At 200% text on a phone a chat's title had no width left and the switches overlapped their names, which breaks D97. Approved on card cmsg_01F22mS2wV35v5vJWLbhpnt37HpcrbsusqRomjmKqLtSD8.
+- Decision: When there is no room beside them, the buttons of a chat's heading go under the title, a switch goes on the line under its name, and the levels of a choice stack. A panel taller than the screen scrolls.
+- Options considered: Make room as drawn. Leave it as it was.
+- Consequences: The same parts do this in Settings. On the narrowest phones, a chat with several things switched off has its buttons under the title at normal text size too.
+- Revisit when: A part is found that does not fit at 200%.
+- Check: ui/tests/large-text.spec.ts
+
+### D284 The chat list shows no times
+- Date: 2027-01-02
+- Decided by: user
+- Area: interfaces
+- Context: The owner commented on a time in the drawn chat list: "Remove the time from this. Instead just sort it by time order", message cmsg_01F22mS2wV35v5vJWLbhpnt3GEwraotmMdFQy65KBg6aY5.
+- Decision: A row in the chat list shows its title, and a lid when D200 asks for one, but no time. Hovering a row still tells its state and time. The results of a search keep theirs.
+- Options considered: None; the owner asked for it as written.
+- Consequences: Changes D200: a working chat and a done one now look the same in the list, except on hover and to screen readers. Chats stay in the order they were started (D158) until the owner answers which time they should be sorted by, asked on card cmsg_01F22mS2wV35v5vJWLbhpnt384j4UCYw2a6sQ6FGzYDmP8.
+- Revisit when: The owner can't tell which chats are working.
+- Check: ui/tests/controls.spec.ts
+
 ## Proposed
 
 ## Asked for

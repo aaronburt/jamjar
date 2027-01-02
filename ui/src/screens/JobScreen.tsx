@@ -1,6 +1,7 @@
 import { CheckIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState, type Ref } from "react";
 import { fileLimits } from "../core/added-files";
+import type { Drafts } from "../core/drafts";
 import {
   conversation,
   waitingCheck,
@@ -34,9 +35,9 @@ import {
   ChatModel,
   ChatMemory,
   ChatPermissions,
-  isLimited,
   MemorySwitch,
   PermissionSwitches,
+  showsShield,
 } from "./ChatControls";
 import { problemWords } from "./StartScreen";
 
@@ -45,6 +46,7 @@ interface JobScreenProps {
   open: OpenJob;
   job: Job;
   jobs: Jobs;
+  drafts: Drafts;
   found?: number;
   titleRef: Ref<HTMLHeadingElement>;
   onDeleted: () => void;
@@ -101,6 +103,7 @@ export function JobScreen({
   open,
   job,
   jobs,
+  drafts,
   found,
   titleRef,
   onDeleted,
@@ -238,23 +241,23 @@ export function JobScreen({
       data-jam={job.jam}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
     >
-      <header className="flex min-h-control-lg flex-none items-center gap-3 border-b-2 border-hairline py-1 pr-2 pl-4 wide:min-h-16 wide:py-2 wide:pr-5 wide:pl-6">
+      <header className="flex min-h-control-lg flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-hairline py-1 pr-2 pl-4 wide:min-h-16 wide:flex-nowrap wide:py-2 wide:pr-5 wide:pl-6">
         <span title={statusLine(job.status, job.updated_at, now)}>
           <Lid status={job.status} size="heading" />
         </span>
         <h1
           ref={titleRef}
           tabIndex={-1}
-          className="min-w-0 flex-1 text-ui font-bold wrap-anywhere wide:text-title-xs"
+          className="min-w-0 flex-1 basis-number text-ui font-bold wrap-anywhere wide:text-title-xs"
         >
           {job.title}
           <span className="sr-only">
             , {statusLine(job.status, job.updated_at, now)}
           </span>
         </h1>
-        <div className="flex max-w-field min-w-0 items-center gap-2">
+        <div className="ml-auto flex max-w-field min-w-0 items-center gap-2">
           <div
-            className={`flex-none ${isLimited(job) ? "" : "max-wide:hidden"}`}
+            className={`flex-none ${showsShield(job) ? "" : "max-wide:hidden"}`}
           >
             {state.settings ? (
               <ChatPermissions
@@ -457,7 +460,8 @@ export function JobScreen({
                 ? () => void end("stop")
                 : undefined
             }
-            uploads={jobs}
+            drafts={drafts}
+            chat={job.id}
             takes={
               job.commands && state.settings
                 ? fileLimits(state.settings)

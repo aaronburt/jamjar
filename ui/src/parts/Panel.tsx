@@ -20,7 +20,7 @@ export function PanelBody({ name, width, children }: PanelBodyProps) {
   return (
     <Popover
       placement="bottom end"
-      className={`rounded-md border-2 border-outline bg-page font-sans text-ink shadow-float ${widths[width]}`}
+      className={`overflow-y-auto rounded-md border-2 border-outline bg-page font-sans text-ink shadow-float ${widths[width]}`}
     >
       <Dialog
         aria-label={name}

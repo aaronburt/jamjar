@@ -54,24 +54,6 @@ export function statusLine(
     : `${word} on ${dayOf(ended, now)}`;
 }
 
-export function timeBeside(
-  status: JobStatus,
-  updatedAt: string,
-  now: Date,
-): string | undefined {
-  const moment = new Date(updatedAt);
-  if (status === "running") {
-    const minutes = Math.floor((now.getTime() - moment.getTime()) / 60_000);
-    return minutes < 1 ? undefined : durationWords(minutes * 60_000);
-  }
-  if (!isEnded(status)) {
-    return undefined;
-  }
-  return moment.toDateString() === now.toDateString()
-    ? clockTime(moment)
-    : moment.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
 export function durationWords(milliseconds: number): string {
   const seconds = Math.max(1, Math.round(milliseconds / 1000));
   if (seconds < 60) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Devices, DevicesState } from "./core/devices";
+import type { Drafts } from "./core/drafts";
 import type { Jobs, JobsState } from "./core/jobs";
 import type { Router, Screen } from "./core/router";
 import type { Session, SessionState } from "./core/session";
@@ -22,6 +23,7 @@ interface AppProps {
   sessionStore: Store<SessionState>;
   jobs: Jobs;
   jobsStore: Store<JobsState>;
+  drafts: Drafts;
   devices: Devices;
   devicesStore: Store<DevicesState>;
   theme: Theme;
@@ -47,6 +49,7 @@ export function App({
   sessionStore,
   jobs,
   jobsStore,
+  drafts,
   devices,
   devicesStore,
   theme,
@@ -138,6 +141,7 @@ export function App({
               router={router}
               screen={screen}
               jobs={jobs}
+              drafts={drafts}
               state={jobsState}
               session={session}
               devices={devices}

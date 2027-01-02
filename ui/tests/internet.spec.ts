@@ -4,6 +4,8 @@ import {
   expect,
   expectAccessible,
   expectNoSidewaysScroll,
+  internetPicker,
+  pickInternet,
   signedInTest,
   startChat,
 } from "./core";
@@ -14,11 +16,6 @@ const openPermissions = (page: Page, isMobile: boolean) =>
     : page.getByRole("button", { name: /^What this chat can do/ })
   ).click();
 
-const level = (page: Page, name: string) =>
-  page
-    .getByRole("group", { name: "Internet for commands", exact: true })
-    .getByRole("radio", { name });
-
 signedInTest(
   "a new chat starts on Limited and can start on another level",
   async ({ page, standIn, complaints }) => {
@@ -28,14 +25,10 @@ signedInTest(
       .getByRole("button", { name: /^What this chat can do/ })
       .filter({ visible: true })
       .click();
-    await expect(level(page, "Limited")).toBeChecked();
-    await expect(
-      page.getByText(/^Commands can only reach pip and npm\./),
-    ).toBeVisible();
+    await expect(internetPicker(page)).toContainText("Limited");
     await expectAccessible(page, { searching: true });
     await expectNoSidewaysScroll(page);
-    await level(page, "Offline").press("Space");
-    await expect(page.getByText("Commands can’t go online.")).toBeVisible();
+    await pickInternet(page, "Offline");
     await page.keyboard.press("Escape");
 
     await page
@@ -73,21 +66,18 @@ signedInTest(
     await expect(page.getByText("Opened: github.com")).toBeVisible();
     const web = page.getByRole("switch", { name: "Web" });
     await web.press("Space");
-    await expect(
-      page.getByText("Commands can only reach pip and npm while Web is off."),
-    ).toBeVisible();
     await expect(page.getByText("Opened: github.com")).toBeHidden();
     await web.press("Space");
     await expect(page.getByText("Opened: github.com")).toBeVisible();
     await expectAccessible(page, { searching: true });
     await expectNoSidewaysScroll(page);
-    await level(page, "Full").press("Space");
-    await expect(level(page, "Full")).toBeChecked();
+    await pickInternet(page, "Full");
     await expect(page.getByText("Opened: github.com")).toBeHidden();
+    await page.keyboard.press("Escape");
     await expect(
-      page.getByText(
-        "Commands can reach any public site. Each one is checked first.",
-      ),
+      page.getByRole("button", {
+        name: "What this chat can do: everything, with full internet.",
+      }),
     ).toBeVisible();
   },
 );

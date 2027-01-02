@@ -145,6 +145,15 @@ export async function openModel(page: Page, use: string) {
   return page.getByRole("dialog", { name: use });
 }
 
+export const internetPicker = (page: Page) =>
+  page.getByRole("button", { name: /Internet for commands/ });
+
+export async function pickInternet(page: Page, level: string) {
+  await internetPicker(page).click();
+  await page.getByRole("option", { name: level }).click();
+  await expect(internetPicker(page)).toContainText(level);
+}
+
 export async function openSteps(page: Page) {
   await page
     .getByRole("button", { name: /\d steps?/, expanded: false })

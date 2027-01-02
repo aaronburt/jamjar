@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode, type Ref } from "react";
 import type { ChatChoices, Jobs, JobsState } from "../core/jobs";
 import { addressOf, type Router, type Screen } from "../core/router";
 import type { Devices, DevicesState } from "../core/devices";
+import type { Drafts } from "../core/drafts";
 import type { Session } from "../core/session";
 import type { Theme } from "../core/theme";
 import { Banner } from "../parts/Banner";
@@ -20,6 +21,7 @@ interface SignedInProps {
   router: Router;
   screen: Screen;
   jobs: Jobs;
+  drafts: Drafts;
   state: JobsState;
   session: Session;
   devices: Devices;
@@ -74,6 +76,7 @@ export function SignedIn({
   router,
   screen,
   jobs,
+  drafts,
   state,
   session,
   devices,
@@ -146,6 +149,7 @@ export function SignedIn({
           <StartScreen
             state={state}
             jobs={jobs}
+            drafts={drafts}
             titleRef={titleRef}
             choices={choices}
             onChoose={choose}
@@ -221,6 +225,7 @@ export function SignedIn({
             open={open}
             job={job}
             jobs={jobs}
+            drafts={drafts}
             found={screen.message}
             titleRef={titleRef}
             onDeleted={() => router.go(wide ? "/" : "/chats")}

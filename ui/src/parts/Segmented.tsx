@@ -16,30 +16,32 @@ export function Segmented<Value extends string>({
 }: SegmentedProps<Value>) {
   const name = useId();
   return (
-    <fieldset className="flex w-full min-w-0 rounded-pill bg-surface">
+    <fieldset className="w-full min-w-0 max-wide:@container">
       <legend className="sr-only">{label}</legend>
-      {options.map(({ value: option, label: words, icon: Drawing }) => (
-        <label
-          key={option}
-          className="relative flex h-control flex-1 cursor-pointer items-center justify-center gap-2 rounded-pill px-2 text-small font-semibold has-checked:bg-ink has-checked:font-bold has-checked:text-on-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink wide:h-control-sm wide:px-4"
-        >
-          <input
-            type="radio"
-            name={name}
-            checked={option === value}
-            className="sr-only"
-            onChange={() => onChange(option)}
-          />
-          {Drawing ? (
-            <Drawing
-              weight="bold"
-              className="size-5 flex-none"
-              aria-hidden="true"
+      <div className="flex rounded-pill bg-surface @max-name:flex-col @max-name:rounded-md">
+        {options.map(({ value: option, label: words, icon: Drawing }) => (
+          <label
+            key={option}
+            className="relative flex min-h-control flex-1 cursor-pointer items-center justify-center gap-2 rounded-pill px-2 text-small font-semibold has-checked:bg-ink has-checked:font-bold has-checked:text-on-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink wide:min-h-control-sm wide:px-4"
+          >
+            <input
+              type="radio"
+              name={name}
+              checked={option === value}
+              className="sr-only"
+              onChange={() => onChange(option)}
             />
-          ) : null}
-          {words}
-        </label>
-      ))}
+            {Drawing ? (
+              <Drawing
+                weight="bold"
+                className="size-5 flex-none"
+                aria-hidden="true"
+              />
+            ) : null}
+            {words}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

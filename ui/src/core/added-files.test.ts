@@ -20,10 +20,10 @@ function adding() {
       return Promise.resolve({ ok: true });
     },
   };
-  return { started, removed, files: createAddedFiles(uploads) };
+  return { started, removed, files: createAddedFiles(uploads, () => 5) };
 }
 
-const limits = { megabytes: 100, files: 20 };
+const limits = { megabytes: 100, files: 20, hours: 24 };
 
 const held = (id: string, file: File): UploadOutcome => ({
   ok: true,
@@ -155,20 +155,24 @@ test("once sent, the files are forgotten but stay in JamJar", async () => {
   expect(removed).toEqual([]);
 });
 
-test("leaving stops every upload", () => {
+test("forgetting the files stops every upload", () => {
   const { started, files } = adding();
   files.add([named("one"), named("two")], limits);
-  files.leave();
+  files.forget();
   expect(started.map(({ signal }) => signal.aborted)).toEqual([true]);
   expect(files.get()).toEqual([]);
 });
 
 test("a file is measured against the limits that stand when it is added", () => {
   const { started, files } = adding();
-  files.add([sized("film.mov", 1_000_000_000)], { megabytes: 1000, files: 1 });
+  files.add([sized("film.mov", 1_000_000_000)], {
+    ...limits,
+    megabytes: 1000,
+    files: 1,
+  });
   expect(started).toHaveLength(1);
-  files.add([named("notes.txt")], { megabytes: 1000, files: 1 });
-  files.add([sized("song.mp3", 1_000_001)], { megabytes: 1, files: 20 });
+  files.add([named("notes.txt")], { ...limits, megabytes: 1000, files: 1 });
+  files.add([sized("song.mp3", 1_000_001)], { ...limits, megabytes: 1 });
   expect(files.get().slice(1)).toMatchObject([
     { state: "refused", why: "More than 1 file" },
     { state: "refused", why: "Over 1 MB" },

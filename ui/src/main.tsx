@@ -5,6 +5,7 @@ import { createApi } from "./core/api";
 import { browserPasskeys } from "./core/browser-passkeys";
 import { browserUploads } from "./core/browser-uploads";
 import { createDevices, noDevices, type DevicesState } from "./core/devices";
+import { createDrafts } from "./core/drafts";
 import { createJobs, emptyJobs, type JobsState } from "./core/jobs";
 import { createLive } from "./core/live";
 import { createRouter } from "./core/router";
@@ -46,6 +47,31 @@ const jobs = createJobs(
   jobsStore,
   () => void session.check(),
 );
+
+const draftKey = (chat: string) => `jamjar-draft-${chat}`;
+const drafts = createDrafts(
+  jobs,
+  {
+    read: (chat) => localStorage.getItem(draftKey(chat)),
+    write(chat, draft) {
+      try {
+        localStorage.setItem(draftKey(chat), draft);
+      } catch {
+        localStorage.removeItem(draftKey(chat));
+      }
+    },
+    remove: (chat) => localStorage.removeItem(draftKey(chat)),
+  },
+  Date.now,
+);
+let deletedBefore = jobsStore.get().deleted;
+jobsStore.subscribe(() => {
+  const { deleted } = jobsStore.get();
+  if (deleted !== deletedBefore) {
+    deletedBefore = deleted;
+    drafts.drop(deleted);
+  }
+});
 
 const devicesStore = createStore<DevicesState>(noDevices);
 const devices = createDevices(
@@ -119,6 +145,7 @@ createRoot(root).render(
       sessionStore={sessionStore}
       jobs={jobs}
       jobsStore={jobsStore}
+      drafts={drafts}
       devices={devices}
       devicesStore={devicesStore}
       theme={theme}
